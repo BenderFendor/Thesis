@@ -63,19 +63,20 @@ pub use verification_cache::{
     verification_claim_hash, VerificationCacheRecord, VerificationCacheWrite,
 };
 pub use wiki::{
-    sha256_hex, PersistedSourceCatalogRecord, SourceCatalogPromotion, WikiArticleAuthorLinkInput,
-    WikiArticleBehaviorStats, WikiCredibilityOrganizationRecord, WikiFundingBiasData,
-    WikiFundingBiasTrace, WikiFundingPreregistration, WikiGdeltCredibilityStats,
-    WikiIndexStatusRecord, WikiIngestRunRecord, WikiOrganizationRecord,
-    WikiOrganizationResearchRecord, WikiOrganizationWriteRecord, WikiReporterArticleRecord,
-    WikiReporterBylineSummaryRecord, WikiReporterCardRecord, WikiReporterDossierData,
-    WikiReporterDossierRecord, WikiReporterProfileWriteRecord, WikiReporterResearchRecord,
-    WikiSourceAnalysisScoreInput, WikiSourceAnalysisScoreRecord, WikiSourceClaimEvidenceInput,
-    WikiSourceClaimEvidenceRecord, WikiSourceClaimInput, WikiSourceClaimRecord,
-    WikiSourceClaimWithEvidence, WikiSourceCredibilityData, WikiSourceCredibilityMetadataRecord,
-    WikiSourceCredibilityRecord, WikiSourceLedgerArticleRecord, WikiSourceLedgerData,
-    WikiSourceLedgerRelationCount, WikiSourceMetadataRecord, WikiSourceOrganizationRecord,
-    WikiSourceReporterSummaryRecord, WikiUnresolvedAuthorArticle, WikiUnresolvedAuthorCandidate,
+    sha256_hex, FundingBiasCatalogOutlet, FundingBiasSample, PersistedSourceCatalogRecord,
+    SourceCatalogPromotion, WikiArticleAuthorLinkInput, WikiArticleBehaviorStats,
+    WikiCredibilityOrganizationRecord, WikiFundingBiasData, WikiFundingBiasTrace,
+    WikiFundingPreregistration, WikiGdeltCredibilityStats, WikiIndexStatusRecord,
+    WikiIngestRunRecord, WikiOrganizationRecord, WikiOrganizationResearchRecord,
+    WikiOrganizationWriteRecord, WikiReporterArticleRecord, WikiReporterBylineSummaryRecord,
+    WikiReporterCardRecord, WikiReporterDossierData, WikiReporterDossierRecord,
+    WikiReporterProfileWriteRecord, WikiReporterResearchRecord, WikiSourceAnalysisScoreInput,
+    WikiSourceAnalysisScoreRecord, WikiSourceClaimEvidenceInput, WikiSourceClaimEvidenceRecord,
+    WikiSourceClaimInput, WikiSourceClaimRecord, WikiSourceClaimWithEvidence,
+    WikiSourceCredibilityData, WikiSourceCredibilityMetadataRecord, WikiSourceCredibilityRecord,
+    WikiSourceLedgerArticleRecord, WikiSourceLedgerData, WikiSourceLedgerRelationCount,
+    WikiSourceMetadataRecord, WikiSourceOrganizationRecord, WikiSourceReporterSummaryRecord,
+    WikiUnresolvedAuthorArticle, WikiUnresolvedAuthorCandidate,
 };
 
 use chrono::{DateTime, NaiveDateTime, Utc};
