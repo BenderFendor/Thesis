@@ -7,7 +7,6 @@ use axum::routing::post;
 use axum::{Json, Router};
 use serde_json::json;
 use thesis_db::{ImageBackfillUpdate, MentionedCountryUpdate};
-use utoipa::IntoParams;
 
 use super::{
     parse_integer_query, provider_failed, provider_unavailable, query_validation_response,
@@ -24,20 +23,15 @@ pub(super) fn router(state: DebugState) -> Router {
         .with_state(state)
 }
 
-#[derive(Clone, Debug, IntoParams)]
-struct ImageBackfillQuery {
-    #[param(minimum = 10, maximum = 500, example = 100)]
-    batch_size: Option<i64>,
-    #[param(minimum = 1)]
-    max_batches: Option<i64>,
-}
-
 #[utoipa::path(
     post,
     path = "/debug/backfill/images",
     operation_id = "backfill_article_images_debug_backfill_images_post",
     tag = "debug",
-    params(ImageBackfillQuery),
+    params(
+        ("batch_size" = Option<i64>, Query, minimum = 10, maximum = 500, example = 100),
+        ("max_batches" = Option<i64>, Query, minimum = 1),
+    ),
     responses(
         (status = 200, description = "Image backfill completed", body = inline(super::FreeFormObjectSchema)),
         (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
@@ -179,20 +173,15 @@ pub(crate) async fn backfill_article_images(
     .into_response()
 }
 
-#[derive(Clone, Debug, IntoParams)]
-struct MentionedCountryBackfillQuery {
-    #[param(minimum = 10, maximum = 2000, example = 500)]
-    batch_size: Option<i64>,
-    #[param(minimum = 1)]
-    max_batches: Option<i64>,
-}
-
 #[utoipa::path(
     post,
     path = "/debug/backfill/mentioned-countries",
     operation_id = "backfill_article_mentions_debug_backfill_mentioned_countries_post",
     tag = "debug",
-    params(MentionedCountryBackfillQuery),
+    params(
+        ("batch_size" = Option<i64>, Query, minimum = 10, maximum = 2000, example = 500),
+        ("max_batches" = Option<i64>, Query, minimum = 1),
+    ),
     responses(
         (status = 200, description = "Mentioned-country backfill completed", body = inline(super::FreeFormObjectSchema)),
         (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),

@@ -13,7 +13,7 @@ pub(super) enum ProviderStreamState {
         input: NewsResearchStreamRequest,
         retrieval: RetrievalResult,
     },
-    Agent(ResearchAgent),
+    Agent(Box<ResearchAgent>),
     Done,
 }
 
@@ -85,13 +85,15 @@ impl ProviderStreamState {
                     provider,
                     chat,
                     model,
-                    requested_model,
-                    input.query,
-                    retrieval.articles,
-                    input.include_thinking,
-                    input.history,
+                    AgentSetup {
+                        requested_model,
+                        query: input.query,
+                        articles: retrieval.articles,
+                        include_thinking: input.include_thinking,
+                        history: input.history,
+                    },
                 );
-                let mut agent = agent;
+                let mut agent = Box::new(agent);
                 match agent.next_stream_event().await {
                     Ok(Some(event)) => Some((Ok(sse_chunk(&event)), Self::Agent(agent))),
                     Ok(None) => None,

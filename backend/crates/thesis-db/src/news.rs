@@ -88,18 +88,9 @@ pub struct NewsArticleRecord {
     pub updated_at: Option<DateTime<Utc>>,
 }
 
+/// Persisted factual and credibility ratings of one source.
 #[derive(Clone, Debug)]
-pub struct NewsSourceRecord {
-    pub name: String,
-    /// A persisted source domain, not a URL from a live provider catalog.
-    pub domain: Option<String>,
-    pub category: String,
-    pub country: String,
-    pub funding_type: Option<String>,
-    pub source_type: Option<String>,
-    pub is_paywalled: bool,
-    pub bias_rating: Option<String>,
-    pub ownership_label: Option<String>,
+pub struct SourceRating {
     pub factual_rating: Option<String>,
     pub credibility_score: Option<f64>,
 }
@@ -132,30 +123,8 @@ struct NewsArticleRow {
     updated_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, FromRow)]
-struct NewsSourceRow {
-    name: String,
-    domain: Option<String>,
-    category: Option<String>,
-    country: Option<String>,
-    funding_type: Option<String>,
-    source_type: Option<String>,
-    is_paywalled: Option<bool>,
-    bias_rating: Option<String>,
-    ownership_label: Option<String>,
-    factual_rating: Option<String>,
-    credibility_score: Option<f64>,
-}
-
-#[derive(Debug, FromRow)]
-struct PersistedSourceRow {
-    name: String,
-    category: Option<String>,
-    country: Option<String>,
-}
-
 const ARTICLE_SELECT: &str = "SELECT \
-    a.id, a.title, a.source, a.source_id, a.country, a.credibility, a.bias, \
+    a.id::bigint AS id, a.title, a.source, a.source_id, a.country, a.credibility, a.bias, \
     a.summary, a.content, a.image_url, a.published_at::timestamptz AS published_at, a.category, a.url, \
     a.author, a.authors, a.author_urls, a.tags, a.mentioned_countries, \
     a.original_language, a.translated, a.chroma_id, a.embedding_generated, \
@@ -246,38 +215,6 @@ fn non_empty_or(value: Option<String>, default: &str) -> String {
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| default.to_owned())
-}
-
-fn source_from_row(row: NewsSourceRow) -> NewsSourceRecord {
-    NewsSourceRecord {
-        name: row.name,
-        domain: row.domain.filter(|value| !value.trim().is_empty()),
-        category: non_empty_or(row.category, "general"),
-        country: non_empty_or(row.country, "US"),
-        funding_type: row.funding_type,
-        source_type: row.source_type,
-        is_paywalled: row.is_paywalled.unwrap_or(false),
-        bias_rating: row.bias_rating,
-        ownership_label: row.ownership_label,
-        factual_rating: row.factual_rating,
-        credibility_score: row.credibility_score,
-    }
-}
-
-fn persisted_source_from_row(row: PersistedSourceRow) -> NewsSourceRecord {
-    NewsSourceRecord {
-        name: row.name,
-        domain: None,
-        category: non_empty_or(row.category, "general"),
-        country: non_empty_or(row.country, "US"),
-        funding_type: None,
-        source_type: None,
-        is_paywalled: false,
-        bias_rating: None,
-        ownership_label: None,
-        factual_rating: None,
-        credibility_score: None,
-    }
 }
 
 fn is_missing_source_metadata(error: &sqlx::Error) -> bool {
@@ -375,52 +312,32 @@ pub(crate) async fn list_recent_news(
     .await
 }
 
-pub(crate) async fn list_news_sources(pool: &PgPool) -> Result<Vec<NewsSourceRecord>, sqlx::Error> {
-    let result = sqlx::query_as::<_, NewsSourceRow>(
-        "SELECT a.source AS name, sm.domain, \
-                COALESCE(NULLIF(MAX(a.category), ''), 'general') AS category, \
-                COALESCE(NULLIF(sm.country, ''), NULLIF(MAX(a.country), ''), 'US') AS country, \
-                sm.funding_type, sm.source_type, sm.is_paywalled, \
-                sm.political_bias AS bias_rating, sm.parent_company AS ownership_label, \
-                sm.factual_rating, sm.credibility_score \
-         FROM articles a \
-         LEFT JOIN source_metadata sm ON sm.source_name = a.source \
-         WHERE a.source IS NOT NULL AND BTRIM(a.source) <> '' \
-         GROUP BY a.source, sm.domain, sm.country, sm.funding_type, sm.source_type, \
-                  sm.is_paywalled, sm.political_bias, sm.parent_company, \
-                  sm.factual_rating, sm.credibility_score \
-         ORDER BY LOWER(a.source), a.source",
+/// Persisted rating columns of `source_metadata`, keyed by source name.
+pub(crate) async fn list_source_ratings(
+    pool: &PgPool,
+) -> Result<std::collections::HashMap<String, SourceRating>, sqlx::Error> {
+    let result = sqlx::query_as::<_, (String, Option<String>, Option<f64>)>(
+        "SELECT source_name, factual_rating, credibility_score FROM source_metadata \
+         WHERE source_name IS NOT NULL AND source_name <> ''",
     )
     .fetch_all(pool)
     .await;
     match result {
-        Ok(rows) => Ok(rows.into_iter().map(source_from_row).collect()),
-        Err(error) if is_missing_source_metadata(&error) => {
-            let rows = sqlx::query_as::<_, PersistedSourceRow>(
-                "SELECT a.source AS name, \
-                        COALESCE(NULLIF(MAX(a.category), ''), 'general') AS category, \
-                        COALESCE(NULLIF(MAX(a.country), ''), 'US') AS country \
-                 FROM articles a \
-                 WHERE a.source IS NOT NULL AND BTRIM(a.source) <> '' \
-                 GROUP BY a.source \
-                 ORDER BY LOWER(a.source), a.source",
-            )
-            .fetch_all(pool)
-            .await?;
-            Ok(rows.into_iter().map(persisted_source_from_row).collect())
-        }
+        Ok(rows) => Ok(rows
+            .into_iter()
+            .map(|(name, factual_rating, credibility_score)| {
+                (
+                    name,
+                    SourceRating {
+                        factual_rating,
+                        credibility_score,
+                    },
+                )
+            })
+            .collect()),
+        Err(error) if is_missing_source_metadata(&error) => Ok(Default::default()),
         Err(error) => Err(error),
     }
-}
-
-pub(crate) async fn list_news_categories(pool: &PgPool) -> Result<Vec<String>, sqlx::Error> {
-    sqlx::query_scalar::<_, String>(
-        "SELECT DISTINCT COALESCE(NULLIF(BTRIM(category), ''), 'general') AS category \
-         FROM articles \
-         ORDER BY category",
-    )
-    .fetch_all(pool)
-    .await
 }
 
 #[derive(Clone, Debug)]

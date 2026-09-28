@@ -1,14 +1,17 @@
 use std::env;
 
+use thesis_api::websocket::{self, WebSocketHub};
 use thesis_api::{router_with_sidecars, ApiDoc};
 use thesis_db::Database;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use utoipa::OpenApi;
 
+mod catalog;
 mod config;
 mod debug_setup;
 mod health;
+mod ingest;
 mod monitor;
 mod providers;
 mod queue_digest_provider;
@@ -49,8 +52,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.readiness_interval,
     ));
 
-    let sidecars = wiring::build_sidecars(&database, &clients);
-    let app = router_with_sidecars(database, sidecars).merge(health::router(readiness));
+    let hub = WebSocketHub::new();
+    let cache = wiring::build_cache(hub.clone());
+    if config.ingestion_enabled {
+        tokio::spawn(ingest::run_scheduler(cache.clone()));
+    }
+    let sidecars = wiring::build_sidecars(&database, &clients, cache);
+    let app = router_with_sidecars(database, sidecars)
+        .merge(health::router(readiness))
+        .merge(websocket::router(hub));
     let listener = TcpListener::bind(config.bind_address).await?;
     tracing::info!(bind_address = %config.bind_address, "Rust API service listening");
 

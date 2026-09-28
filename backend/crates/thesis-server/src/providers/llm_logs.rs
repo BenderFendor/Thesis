@@ -23,6 +23,16 @@ struct LlmLogFiles {
     errors: File,
 }
 
+/// What one LLM call looked like, shared by success and failure log lines.
+#[derive(Clone, Copy)]
+pub(crate) struct LlmCallRecord<'a> {
+    pub(crate) request_id: &'a str,
+    pub(crate) service: &'a str,
+    pub(crate) model: &'a str,
+    pub(crate) messages: &'a [Value],
+    pub(crate) duration_ms: u64,
+}
+
 #[derive(Debug)]
 pub(crate) struct LlmLoggingError(io::Error);
 
@@ -71,13 +81,16 @@ impl LlmCallLogger {
 
     pub(crate) fn success(
         &self,
-        request_id: &str,
-        service: &str,
-        model: &str,
-        messages: &[Value],
-        duration_ms: u64,
+        call: LlmCallRecord<'_>,
         finish_reason: Option<&str>,
     ) -> Result<(), LlmLoggingError> {
+        let LlmCallRecord {
+            request_id,
+            service,
+            model,
+            messages,
+            duration_ms,
+        } = call;
         self.append(
             json_line(LlmCallLog {
                 timestamp: timestamp(),
@@ -97,14 +110,17 @@ impl LlmCallLogger {
 
     pub(crate) fn failure(
         &self,
-        request_id: &str,
-        service: &str,
-        model: &str,
-        messages: &[Value],
-        duration_ms: u64,
+        call: LlmCallRecord<'_>,
         error_type: &str,
         error_message: &str,
     ) -> Result<(), LlmLoggingError> {
+        let LlmCallRecord {
+            request_id,
+            service,
+            model,
+            messages,
+            duration_ms,
+        } = call;
         let calls = json_line(LlmCallLog {
             timestamp: timestamp(),
             request_id,
@@ -226,6 +242,8 @@ mod tests {
     use std::path::PathBuf;
     use std::thread;
 
+    use super::LlmCallRecord;
+
     use serde_json::json;
 
     use super::{next_request_id, LlmCallLogger};
@@ -255,22 +273,26 @@ mod tests {
                 if index % 2 == 0 {
                     logger
                         .success(
-                            &request_id,
-                            "test_service",
-                            "test-model",
-                            &messages,
-                            12,
+                            LlmCallRecord {
+                                request_id: &request_id,
+                                service: "test_service",
+                                model: "test-model",
+                                messages: &messages,
+                                duration_ms: 12,
+                            },
                             Some("stop"),
                         )
                         .expect("success log");
                 } else {
                     logger
                         .failure(
-                            &request_id,
-                            "test_service",
-                            "test-model",
-                            &messages,
-                            12,
+                            LlmCallRecord {
+                                request_id: &request_id,
+                                service: "test_service",
+                                model: "test-model",
+                                messages: &messages,
+                                duration_ms: 12,
+                            },
                             "UpstreamError",
                             "upstream failed",
                         )

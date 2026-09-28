@@ -270,6 +270,19 @@ enum ConnectionActivity<Incoming> {
     Cancelled,
 }
 
+impl crate::cache_stream::CacheUpdatePublisher for WebSocketHub {
+    fn publish_cache_updated(&self, event: &serde_json::Value) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let hub = self.clone();
+        let event = event.clone();
+        runtime.spawn(async move {
+            let _ = hub.broadcast_json(&event).await;
+        });
+    }
+}
+
 /// Router for the FastAPI-compatible `/ws` endpoint.
 pub fn router(hub: WebSocketHub) -> Router {
     Router::new()

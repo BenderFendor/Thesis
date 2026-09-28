@@ -5,6 +5,9 @@ use axum::http::header::{HeaderValue, CACHE_CONTROL, VARY};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use base64::alphabet;
+use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+use base64::Engine as _;
 use chrono::{DateTime, NaiveDateTime, SecondsFormat, TimeZone, Utc};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -60,26 +63,24 @@ const MAX_LIMIT: i64 = 500;
 pub(super) struct NewsArticleResponse {
     pub id: i64,
     pub title: String,
-    pub link: String,
-    pub description: String,
-    pub published: String,
     pub source: String,
-    pub author: Option<String>,
-    pub authors: Vec<String>,
-    pub author_urls: Vec<String>,
-    #[schema(required = false, default = "general")]
-    pub category: String,
-    pub country: Option<String>,
-    pub image: Option<String>,
-    pub mentioned_countries: Vec<String>,
     pub source_id: Option<String>,
+    pub country: Option<String>,
     pub credibility: Option<String>,
     pub bias: Option<String>,
     pub summary: Option<String>,
     pub content: Option<String>,
+    pub description: String,
+    pub image: Option<String>,
     pub image_url: Option<String>,
+    pub published: String,
     pub published_at: String,
+    #[schema(required = false, default = "general")]
+    pub category: String,
     pub url: String,
+    pub link: String,
+    pub author: Option<String>,
+    pub authors: Vec<String>,
     pub tags: Vec<String>,
     pub original_language: Option<String>,
     pub translated: bool,
@@ -88,6 +89,31 @@ pub(super) struct NewsArticleResponse {
     pub created_at: Option<String>,
     pub updated_at: Option<String>,
     pub source_country: Option<String>,
+    pub mentioned_countries: Vec<String>,
+}
+
+/// The lightweight card `/news/index` returns (`_browse_article_to_dict`).
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub(super) struct BrowseArticleResponse {
+    pub id: i64,
+    pub title: String,
+    pub source: String,
+    pub source_id: Option<String>,
+    pub country: Option<String>,
+    pub credibility: Option<String>,
+    pub bias: Option<String>,
+    pub summary: Option<String>,
+    pub description: Option<String>,
+    pub image: Option<String>,
+    pub image_url: Option<String>,
+    pub published: String,
+    pub published_at: String,
+    pub category: String,
+    pub url: String,
+    pub link: String,
+    pub author: Option<String>,
+    pub authors: Vec<String>,
+    pub author_urls: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -107,7 +133,7 @@ pub(super) struct PaginatedNewsResponse {
 #[schema(as = BrowseIndexResponse)]
 pub(super) struct BrowseIndexNewsResponse {
     #[schema(schema_with = free_form_articles_schema)]
-    pub articles: Vec<NewsArticleResponse>,
+    pub articles: Vec<BrowseArticleResponse>,
     pub total: i64,
 }
 
@@ -355,54 +381,109 @@ fn timestamp(value: &DateTime<Utc>) -> String {
     value.to_rfc3339_opts(SecondsFormat::AutoSi, false)
 }
 
+/// Python `datetime.isoformat()` of a naive value: six fractional digits only when non-zero.
+fn python_isoformat(value: &DateTime<Utc>) -> String {
+    let naive = value.naive_utc();
+    let microseconds = naive.and_utc().timestamp_subsec_micros();
+    let base = naive.format("%Y-%m-%dT%H:%M:%S");
+    if microseconds == 0 {
+        base.to_string()
+    } else {
+        format!("{base}.{microseconds:06}")
+    }
+}
+
 fn description(article: &NewsArticleRecord) -> String {
     article
         .summary
         .as_deref()
-        .filter(|value| !value.trim().is_empty())
-        .or_else(|| {
-            article
-                .content
-                .as_deref()
-                .filter(|value| !value.trim().is_empty())
-        })
+        .filter(|value| !value.is_empty())
+        .or(article.content.as_deref())
         .unwrap_or_default()
         .to_owned()
 }
 
+/// `_compact_summary`: collapse whitespace and cut at 280 characters on a word boundary.
+fn compact_summary(summary: &str) -> String {
+    const LIMIT: usize = 280;
+    let normalized = summary.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.chars().count() <= LIMIT {
+        return normalized;
+    }
+    let head: String = normalized.chars().take(LIMIT).collect();
+    let truncated = match head.rsplit_once(' ') {
+        Some((words, _)) if !words.trim().is_empty() => words.trim().to_owned(),
+        _ => head.trim().to_owned(),
+    };
+    format!("{truncated}...")
+}
+
+fn or_default(value: String, default: &str) -> String {
+    if value.is_empty() {
+        default.to_owned()
+    } else {
+        value
+    }
+}
+
 fn article_response(article: NewsArticleRecord) -> NewsArticleResponse {
-    let published = timestamp(&article.published_at);
+    let published = python_isoformat(&article.published_at);
     let article_description = description(&article);
     NewsArticleResponse {
         id: article.id,
-        title: article.title,
-        link: article.url.clone(),
-        description: article_description,
-        published: published.clone(),
-        source: article.source,
-        author: article.author,
-        authors: article.authors,
-        author_urls: article.author_urls,
-        category: article.category,
-        country: article.country.clone(),
-        image: article.image_url.clone(),
-        mentioned_countries: article.mentioned_countries,
+        title: or_default(article.title, "Untitled article"),
+        source: or_default(article.source, "Unknown"),
         source_id: article.source_id,
+        country: article.country.clone(),
         credibility: article.credibility,
         bias: article.bias,
         summary: article.summary,
         content: article.content,
+        description: article_description,
+        image: article.image_url.clone(),
         image_url: article.image_url,
+        published: published.clone(),
         published_at: published,
-        url: article.url,
+        category: or_default(article.category, "general"),
+        url: article.url.clone(),
+        link: article.url,
+        author: article.author,
+        authors: article.authors,
         tags: article.tags,
         original_language: article.original_language,
         translated: article.translated,
         chroma_id: article.chroma_id,
         embedding_generated: article.embedding_generated,
-        created_at: article.created_at.as_ref().map(timestamp),
-        updated_at: article.updated_at.as_ref().map(timestamp),
+        created_at: article.created_at.as_ref().map(python_isoformat),
+        updated_at: article.updated_at.as_ref().map(python_isoformat),
         source_country: article.country,
+        mentioned_countries: article.mentioned_countries,
+    }
+}
+
+fn browse_article_response(article: NewsArticleRecord) -> BrowseArticleResponse {
+    let published = python_isoformat(&article.published_at);
+    let summary = article.summary.as_deref().map(compact_summary);
+    BrowseArticleResponse {
+        id: article.id,
+        title: or_default(article.title, "Untitled article"),
+        source: or_default(article.source, "Unknown"),
+        source_id: article.source_id,
+        country: article.country,
+        credibility: article.credibility,
+        bias: article.bias,
+        description: summary.clone(),
+        summary,
+        image: article.image_url.clone(),
+        image_url: article.image_url,
+        published: published.clone(),
+        published_at: published,
+        category: or_default(article.category, "general"),
+        url: article.url.clone(),
+        link: article.url,
+        author: article.author,
+        authors: article.authors,
+        author_urls: article.author_urls,
     }
 }
 
@@ -414,36 +495,6 @@ fn slug(value: &str) -> String {
         .join("-")
 }
 
-fn source_url(domain: Option<&str>) -> String {
-    let Some(domain) = domain.map(str::trim).filter(|value| !value.is_empty()) else {
-        return String::new();
-    };
-    if domain.starts_with("http://") || domain.starts_with("https://") {
-        domain.to_owned()
-    } else {
-        format!("https://{domain}")
-    }
-}
-
-fn source_response(source: thesis_db::NewsSourceRecord) -> NewsSourceResponse {
-    let source_slug = slug(&source.name);
-    NewsSourceResponse {
-        id: Some(source_slug.clone()),
-        slug: Some(source_slug),
-        name: source.name,
-        url: source_url(source.domain.as_deref()),
-        category: source.category,
-        country: source.country,
-        funding_type: source.funding_type,
-        source_type: source.source_type,
-        is_paywalled: source.is_paywalled,
-        bias_rating: source.bias_rating,
-        ownership_label: source.ownership_label,
-        factual_rating: source.factual_rating,
-        credibility_score: source.credibility_score,
-        extra: None,
-    }
-}
 fn with_cache_headers(mut response: Response, cache_control: &'static str) -> Response {
     response
         .headers_mut()
@@ -513,69 +564,18 @@ fn parse_timestamp(value: &str) -> Option<DateTime<Utc>> {
         })
 }
 
+/// URL-safe base64 with padding on output; padding is optional on input.
+const CURSOR_BASE64: GeneralPurpose = GeneralPurpose::new(
+    &alphabet::URL_SAFE,
+    GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
+);
+
 fn encode_base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let mut output = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let first = chunk[0] as usize;
-        output.push(ALPHABET[first >> 2] as char);
-        let second = if chunk.len() > 1 {
-            chunk[1] as usize
-        } else {
-            0
-        };
-        output.push(ALPHABET[((first & 0x03) << 4) | (second >> 4)] as char);
-        if chunk.len() > 1 {
-            output.push(ALPHABET[((second & 0x0f) << 2) | (chunk[2] as usize >> 6)] as char);
-        } else {
-            output.push('=');
-        }
-        if chunk.len() > 2 {
-            output.push(ALPHABET[chunk[2] as usize & 0x3f] as char);
-        } else {
-            output.push('=');
-        }
-    }
-    output
+    CURSOR_BASE64.encode(bytes)
 }
 
 fn decode_base64(value: &str) -> Option<Vec<u8>> {
-    if value.is_empty() || value.len() % 4 == 1 {
-        return None;
-    }
-    let mut output = Vec::with_capacity(value.len() * 3 / 4);
-    let mut buffer = 0u32;
-    let mut bits = 0u8;
-    let mut padding = false;
-    for byte in value.bytes() {
-        if byte == b'=' {
-            padding = true;
-            continue;
-        }
-        if padding {
-            return None;
-        }
-        let digit = match byte {
-            b'A'..=b'Z' => byte - b'A',
-            b'a'..=b'z' => byte - b'a' + 26,
-            b'0'..=b'9' => byte - b'0' + 52,
-            b'-' => 62,
-            b'_' => 63,
-            _ => return None,
-        } as u32;
-        buffer = (buffer << 6) | digit;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            output.push((buffer >> bits) as u8);
-            if bits > 0 {
-                buffer &= (1 << bits) - 1;
-            } else {
-                buffer = 0;
-            }
-        }
-    }
-    Some(output)
+    CURSOR_BASE64.decode(value).ok()
 }
 
 #[utoipa::path(
@@ -658,7 +658,7 @@ pub(crate) async fn get_browse_index(
         Ok(articles) => with_cache_headers(
             Json(BrowseIndexNewsResponse {
                 total: articles.len() as i64,
-                articles: articles.into_iter().map(article_response).collect(),
+                articles: articles.into_iter().map(browse_article_response).collect(),
             })
             .into_response(),
             "public, max-age=30, stale-while-revalidate=60",
@@ -722,14 +722,46 @@ pub(crate) async fn get_recent_news(
     )
 )]
 pub(crate) async fn get_sources(State(state): State<AppState>) -> Response {
-    match state.database.list_news_sources().await {
-        Ok(sources) => {
-            Json(sources.into_iter().map(source_response).collect::<Vec<_>>()).into_response()
-        }
+    match state.database.list_source_ratings().await {
+        Ok(ratings) => Json(
+            crate::source_catalog::configured_catalog()
+                .iter()
+                .map(|entry| catalog_source_response(entry, ratings.get(&entry.name)))
+                .collect::<Vec<_>>(),
+        )
+        .into_response(),
         Err(error) => {
-            tracing::error!(%error, "persisted news sources query failed");
+            tracing::error!(%error, "persisted source ratings query failed");
             (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response()
         }
+    }
+}
+
+/// `_source_info`: configured catalog fields plus the persisted ratings of the source.
+fn catalog_source_response(
+    entry: &crate::source_catalog::SourceCatalogEntry,
+    rating: Option<&thesis_db::SourceRating>,
+) -> NewsSourceResponse {
+    let source_slug = slug(&entry.name);
+    NewsSourceResponse {
+        id: Some(source_slug.clone()),
+        slug: Some(source_slug),
+        name: entry.name.clone(),
+        url: entry.site_url.clone(),
+        category: entry.category.clone(),
+        country: if entry.country.is_empty() {
+            "US".to_owned()
+        } else {
+            entry.country.clone()
+        },
+        funding_type: Some(entry.funding_type.clone()),
+        source_type: None,
+        is_paywalled: false,
+        bias_rating: Some(entry.bias_rating.clone()),
+        ownership_label: Some(entry.ownership_label.clone()),
+        factual_rating: rating.and_then(|rating| rating.factual_rating.clone()),
+        credibility_score: rating.and_then(|rating| rating.credibility_score),
+        extra: None,
     }
 }
 
@@ -741,12 +773,41 @@ pub(crate) async fn get_sources(State(state): State<AppState>) -> Response {
         (status = 200, description = "Successful Response", body = inline(CategoriesMapSchema))
     )
 )]
-pub(crate) async fn get_categories(State(state): State<AppState>) -> Response {
-    match state.database.list_news_categories().await {
-        Ok(categories) => Json(CategoriesResponse { categories }).into_response(),
-        Err(error) => {
-            tracing::error!(%error, "persisted news categories query failed");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response()
+pub(crate) async fn get_categories() -> Response {
+    let mut categories: Vec<String> = Vec::new();
+    for entry in crate::source_catalog::configured_catalog() {
+        if !categories.contains(&entry.category) {
+            categories.push(entry.category.clone());
         }
+    }
+    Json(CategoriesResponse { categories }).into_response()
+}
+
+#[cfg(test)]
+mod payload_format_tests {
+    use chrono::{TimeZone, Utc};
+
+    use super::{compact_summary, python_isoformat};
+
+    #[test]
+    fn isoformat_matches_python_naive_datetimes() {
+        let whole = Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).unwrap();
+        assert_eq!(python_isoformat(&whole), "2026-01-02T03:04:05");
+        let half = whole + chrono::Duration::milliseconds(500);
+        assert_eq!(python_isoformat(&half), "2026-01-02T03:04:05.500000");
+        let micros = whole + chrono::Duration::microseconds(957_105);
+        assert_eq!(python_isoformat(&micros), "2026-01-02T03:04:05.957105");
+    }
+
+    #[test]
+    fn compact_summary_matches_python_word_boundary_cut() {
+        assert_eq!(compact_summary("  a   b\n c "), "a b c");
+        let long = vec!["word"; 100].join(" ");
+        let compact = compact_summary(&long);
+        assert_eq!(compact.chars().count(), 282);
+        assert!(compact.ends_with("word word..."));
+        let unbroken = compact_summary(&"x".repeat(300));
+        assert_eq!(unbroken.chars().count(), 283);
+        assert!(unbroken.ends_with("xx..."));
     }
 }

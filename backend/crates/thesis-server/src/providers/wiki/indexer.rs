@@ -21,7 +21,7 @@ use thesis_ingest::source_url_guard::{hosts_match, normalize_host};
 
 use super::{
     validate_source_scores, WikiSourceOrganizationUpdates, WikiSourceScorer,
-    WikiSourceScoringError, WikiSourceScoringMetadata, WikiSourceScoringRequest,
+    WikiSourceScoringMetadata, WikiSourceScoringRequest,
 };
 
 #[derive(Clone)]
@@ -163,15 +163,7 @@ impl WikiIndexerProvider {
                 organization_data: Arc::clone(&organization_data),
                 source_metadata: scoring_metadata(request.source_config.as_ref()),
             })
-            .await
-            .map_err(|error| match error {
-                WikiSourceScoringError::Unavailable => {
-                    "source analysis scorer is unavailable".to_owned()
-                }
-                WikiSourceScoringError::Failed(message) => {
-                    format!("source analysis scoring failed: {message}")
-                }
-            })?;
+            .await;
         validate_source_scores(&scoring.scores).map_err(str::to_owned)?;
         apply_organization_updates(
             Arc::make_mut(&mut organization_data),
@@ -353,7 +345,6 @@ pub(crate) fn scoring_metadata(
         funding_type: config.funding_type.clone(),
         political_bias: config.bias_rating.clone(),
         source_type: config.category.clone(),
-        site_url: config.site_url.clone().unwrap_or_default(),
     }
 }
 

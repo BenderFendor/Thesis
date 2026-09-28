@@ -18,7 +18,7 @@ use serde_json::Value;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-use super::llm_logs::{next_request_id, LlmCallLogger};
+use super::llm_logs::{next_request_id, LlmCallLogger, LlmCallRecord};
 
 const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
 const OPENROUTER_DEFAULT_MODEL: &str = "z-ai/glm-4.5-air:free";
@@ -332,11 +332,13 @@ impl ChatCompletionClient {
             Ok(completion) => {
                 self.logs
                     .success(
-                        &request_id,
-                        &request.service,
-                        &model,
-                        &messages,
-                        duration_ms,
+                        LlmCallRecord {
+                            request_id: &request_id,
+                            service: &request.service,
+                            model: &model,
+                            messages: &messages,
+                            duration_ms,
+                        },
                         completion.finish_reason.as_deref(),
                     )
                     .map_err(|_| ChatClientError::Logging)?;
@@ -493,11 +495,13 @@ impl ChatCompletionClient {
         let message = error_log_message(error);
         self.logs
             .failure(
-                request_id,
-                service,
-                model,
-                messages,
-                duration_ms,
+                LlmCallRecord {
+                    request_id,
+                    service,
+                    model,
+                    messages,
+                    duration_ms,
+                },
                 error.error_type(),
                 &message,
             )

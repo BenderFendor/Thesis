@@ -1,0 +1,409 @@
+//! RSS refresh runtime: fetches the catalog, builds cache articles and source stats, and
+//! publishes the result through the cache stream (port of `app/services/rss_ingestion.py`).
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use chrono::{DateTime, Utc};
+use serde_json::{json, Value};
+use thesis_api::cache_stream::{
+    CacheRefreshObserver, CacheRefreshProvider, CacheSnapshot, CacheStreamError, CacheStreamState,
+    RefreshResult,
+};
+use thesis_api::source_catalog::{configured_catalog, SourceCatalogEntry, SourceUrlValue};
+use thesis_ingest::feed::parser::parse_sources;
+use thesis_ingest::feed::types::{ParseResult, ParsedArticle, SourceRequest, SourceStats};
+use thesis_ingest::refresh::{
+    adaptive_fetch_timeout_ms, coerce_int, normalize_article_image, poll_schedule,
+    preserve_incomplete_source_articles, Activity, DEFAULT_POLL_INTERVAL_SECONDS,
+    MIN_POLL_INTERVAL_SECONDS,
+};
+use thesis_search::country_mentions::CountryAliases;
+
+/// Launches detached RSS refresh workers for the cache stream.
+pub(crate) struct RssRefreshProvider {
+    state: CacheStreamState,
+    aliases: Arc<CountryAliases>,
+}
+
+impl RssRefreshProvider {
+    pub(crate) fn new(state: CacheStreamState, aliases: Arc<CountryAliases>) -> Self {
+        Self { state, aliases }
+    }
+}
+
+impl CacheRefreshProvider for RssRefreshProvider {
+    fn launch(&self, observer: CacheRefreshObserver) -> Result<(), CacheStreamError> {
+        let state = self.state.clone();
+        let aliases = Arc::clone(&self.aliases);
+        tokio::spawn(async move {
+            let snapshot = refresh_once(&state, configured_catalog(), &aliases, &observer).await;
+            let _ = observer.finish(Ok(RefreshResult { snapshot }));
+        });
+        Ok(())
+    }
+}
+
+fn source_urls(url: &SourceUrlValue) -> Vec<String> {
+    match url {
+        SourceUrlValue::String(url) => vec![url.clone()],
+        SourceUrlValue::List(urls) => urls.clone(),
+    }
+}
+
+/// Seconds until the next scheduled refresh: the soonest per-source interval, never below
+/// the five-minute floor.
+pub(crate) fn next_refresh_delay(stats: &[Value]) -> Duration {
+    let seconds = stats
+        .iter()
+        .filter_map(|stat| stat.get("poll_interval_seconds").and_then(Value::as_i64))
+        .min()
+        .unwrap_or(DEFAULT_POLL_INTERVAL_SECONDS)
+        .max(MIN_POLL_INTERVAL_SECONDS);
+    Duration::from_secs(seconds.unsigned_abs())
+}
+
+/// Refresh at startup, then whenever the soonest source is due.
+pub(crate) async fn run_scheduler(state: CacheStreamState) {
+    loop {
+        if let Err(error) = state.trigger_refresh() {
+            tracing::warn!(?error, "scheduled RSS refresh was not admitted");
+        }
+        tokio::time::sleep(next_refresh_delay(&state.snapshot().source_stats)).await;
+    }
+}
+
+async fn refresh_once(
+    state: &CacheStreamState,
+    sources: &[SourceCatalogEntry],
+    aliases: &CountryAliases,
+    observer: &CacheRefreshObserver,
+) -> CacheSnapshot {
+    let previous = state.snapshot();
+    let timeout_ms = adaptive_fetch_timeout_ms(&previous.source_stats);
+    let requests: Vec<SourceRequest> = sources
+        .iter()
+        .map(|entry| SourceRequest {
+            name: entry.name.clone(),
+            urls: source_urls(&entry.url),
+        })
+        .filter(|request| !request.urls.is_empty())
+        .collect();
+    let concurrency = requests.iter().map(|r| r.urls.len()).sum::<usize>().max(1);
+    let result = parse_sources(
+        requests,
+        concurrency,
+        Duration::from_millis(timeout_ms.unsigned_abs()),
+    )
+    .await;
+
+    let now = Utc::now();
+    let by_source = articles_by_source(&result, sources, aliases);
+    let mut stats = Vec::with_capacity(sources.len());
+    for entry in sources {
+        let name = &entry.name;
+        let articles = by_source.get(name).map_or(&[][..], Vec::as_slice);
+        let stat = source_stat(
+            entry,
+            result.source_stats.get(name),
+            articles,
+            &previous.source_stats,
+            now,
+        );
+        observer.source_complete(Some(entry.name.clone()), articles.len(), stat.clone());
+        stats.push(stat);
+    }
+    let fresh: Vec<Value> = by_source.into_values().flatten().collect();
+    let mut published = preserve_incomplete_source_articles(fresh, &stats, &previous.articles);
+    published.sort_by(|a, b| published_of(b).cmp(published_of(a)));
+    CacheSnapshot::new(published, stats, 0.0, now.to_rfc3339())
+}
+
+fn published_of(article: &Value) -> &str {
+    article
+        .get("published")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+}
+
+fn clean_strings(values: &[String]) -> Vec<String> {
+    values
+        .iter()
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// `_build_article_from_rust_payload`.
+fn build_article(
+    item: &ParsedArticle,
+    source_info: Option<&SourceCatalogEntry>,
+    aliases: &CountryAliases,
+) -> Value {
+    let authors = clean_strings(&item.authors);
+    let category = item
+        .category
+        .clone()
+        .filter(|category| !category.is_empty())
+        .or_else(|| source_info.map(|entry| entry.category.clone()))
+        .unwrap_or_else(|| "general".to_owned());
+    json!({
+        "id": null,
+        "title": item.title,
+        "link": item.link,
+        "description": item.description,
+        "published": item.published,
+        "source": item.source,
+        "author": authors.first(),
+        "authors": authors,
+        "author_urls": clean_strings(&item.author_urls),
+        "category": category,
+        "country": source_info.map(|entry| entry.country.as_str()),
+        "image": normalize_article_image(item.image.as_deref(), &item.link),
+        "mentioned_countries": aliases.extract_article(
+            Some(&item.title),
+            Some(&item.description),
+            Some(&item.description),
+        ),
+    })
+}
+
+/// Articles grouped per source, newest first (`_articles_from_rust_result`).
+fn articles_by_source(
+    result: &ParseResult,
+    sources: &[SourceCatalogEntry],
+    aliases: &CountryAliases,
+) -> BTreeMap<String, Vec<Value>> {
+    let mut grouped: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for item in &result.articles {
+        let info = sources.iter().find(|entry| entry.name == item.source);
+        grouped
+            .entry(item.source.clone())
+            .or_default()
+            .push(build_article(item, info, aliases));
+    }
+    for articles in grouped.values_mut() {
+        articles.sort_by(|a, b| published_of(b).cmp(published_of(a)));
+    }
+    grouped
+}
+
+fn parse_published(value: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(value)
+        .or_else(|_| DateTime::parse_from_rfc2822(value))
+        .ok()
+        .map(|parsed| parsed.with_timezone(&Utc))
+}
+
+/// `_get_source_activity_snapshot` over this refresh's articles.
+fn activity(articles: &[Value], now: DateTime<Utc>) -> (Activity, Option<String>) {
+    let times: Vec<DateTime<Utc>> = articles
+        .iter()
+        .filter_map(|article| parse_published(published_of(article)))
+        .collect();
+    let Some(freshest) = times.iter().max().copied() else {
+        return (
+            Activity {
+                recent_count: 0,
+                freshest_age_hours: None,
+            },
+            None,
+        );
+    };
+    let cutoff = now - chrono::Duration::hours(24);
+    let recent = times.iter().filter(|time| **time >= cutoff).count();
+    let age = ((now - freshest).num_milliseconds() as f64 / 3_600_000.0).max(0.0);
+    (
+        Activity {
+            recent_count: recent as i64,
+            freshest_age_hours: Some(age),
+        },
+        Some(freshest.to_rfc3339()),
+    )
+}
+
+/// `_rust_source_stat` including `_next_poll_metadata`.
+fn source_stat(
+    entry: &SourceCatalogEntry,
+    parsed: Option<&SourceStats>,
+    articles: &[Value],
+    previous_stats: &[Value],
+    now: DateTime<Utc>,
+) -> Value {
+    let name = entry.name.as_str();
+    let previous = previous_stats
+        .iter()
+        .find(|stat| stat.get("name").and_then(Value::as_str) == Some(name));
+    let field = |key: &str| previous.and_then(|stat| stat.get(key));
+    let status = parsed.map_or("success", |stats| stats.status.as_str());
+    let article_count = parsed.map_or(articles.len(), |stats| stats.article_count);
+    let (recent, freshest_at) = activity(articles, now);
+    let schedule = poll_schedule(
+        status,
+        article_count as i64,
+        recent,
+        coerce_int(field("consecutive_failures")),
+        coerce_int(field("consecutive_idle_checks")),
+        DEFAULT_POLL_INTERVAL_SECONDS,
+    );
+    json!({
+        "name": name,
+        "url": entry.url,
+        "category": entry.category,
+        "country": entry.country,
+        "funding_type": entry.funding_type,
+        "bias_rating": entry.bias_rating,
+        "ownership_label": entry.ownership_label,
+        "article_count": article_count,
+        "status": status,
+        "error_message": parsed.and_then(|stats| stats.error_message.clone()),
+        "last_checked": now.to_rfc3339(),
+        "is_consolidated": matches!(entry.url, SourceUrlValue::List(_)),
+        "sub_feeds": parsed.and_then(|stats| stats.sub_feeds.as_ref()).map(|subs| {
+            subs.iter().map(|sub| json!({
+                "url": sub.url,
+                "status": sub.status,
+                "article_count": sub.article_count,
+                "error_message": sub.error_message,
+                "fetch_duration_ms": sub.fetch_duration_ms,
+                "timed_out": sub.timed_out,
+            })).collect::<Vec<_>>()
+        }),
+        "poll_interval_seconds": schedule.interval_seconds,
+        "next_check_at": (now + chrono::Duration::seconds(schedule.interval_seconds)).to_rfc3339(),
+        "adaptive_reason": schedule.reason,
+        "consecutive_failures": schedule.failures,
+        "consecutive_idle_checks": schedule.idle_checks,
+        "recent_publication_count_24h": recent.recent_count,
+        "freshest_article_age_hours": recent.freshest_age_hours,
+        "latest_article_published_at": freshest_at,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use thesis_ingest::feed::types::SubFeedStat;
+
+    fn catalog_entry(name: &str) -> SourceCatalogEntry {
+        let url = SourceUrlValue::String("https://f".to_owned());
+        SourceCatalogEntry {
+            id: name.to_owned(),
+            slug: name.to_owned(),
+            name: name.to_owned(),
+            rss_url: url.clone(),
+            url,
+            category: "world".to_owned(),
+            country: "GB".to_owned(),
+            source_type: String::new(),
+            is_paywalled: false,
+            funding_type: String::new(),
+            bias_rating: String::new(),
+            ownership_label: String::new(),
+            site_url: String::new(),
+        }
+    }
+
+    fn aliases() -> CountryAliases {
+        let raw = [("US".to_owned(), vec!["United States".to_owned()])].into();
+        CountryAliases::new(&raw)
+    }
+
+    fn parsed(source: &str, published: &str, image: Option<&str>) -> ParsedArticle {
+        ParsedArticle {
+            title: "Storm hits United States".into(),
+            link: "https://news.example/a/1".into(),
+            description: "desc".into(),
+            published: published.into(),
+            source: source.into(),
+            authors: vec![" Ann ".into(), "  ".into()],
+            author_urls: vec![],
+            image: image.map(str::to_owned),
+            category: None,
+        }
+    }
+
+    #[test]
+    fn article_matches_python_builder_fields() {
+        let info = catalog_entry("BBC");
+        let article = build_article(
+            &parsed("BBC", "2026-01-01T00:00:00+00:00", Some("/i.jpg")),
+            Some(&info),
+            &aliases(),
+        );
+        assert_eq!(article["author"], "Ann");
+        assert_eq!(article["authors"], json!(["Ann"]));
+        assert_eq!(article["category"], "world");
+        assert_eq!(article["country"], "GB");
+        assert_eq!(article["image"], "https://news.example/i.jpg");
+        assert_eq!(article["mentioned_countries"], json!(["US"]));
+        assert!(article["id"].is_null());
+    }
+
+    #[test]
+    fn source_stat_carries_poll_metadata_and_counters() {
+        let now = Utc::now();
+        let recent = (now - chrono::Duration::hours(1)).to_rfc3339();
+        let articles = vec![json!({"published": recent})];
+        let stats = SourceStats {
+            name: "BBC".into(),
+            status: "success".into(),
+            article_count: 1,
+            error_message: None,
+            sub_feeds: Some(vec![SubFeedStat {
+                url: "https://f".into(),
+                status: "success".into(),
+                article_count: 1,
+                error_message: None,
+                fetch_duration_ms: 120,
+                timed_out: false,
+            }]),
+        };
+        let entry = catalog_entry("BBC");
+        let stat = source_stat(&entry, Some(&stats), &articles, &[], now);
+        assert_eq!(stat["adaptive_reason"], "high_activity");
+        assert_eq!(stat["poll_interval_seconds"], 300);
+        assert_eq!(stat["country"], "GB");
+        assert_eq!(stat["sub_feeds"][0]["fetch_duration_ms"], 120);
+        assert_eq!(stat["recent_publication_count_24h"], 1);
+
+        let failing = SourceStats {
+            status: "error".into(),
+            article_count: 0,
+            ..stats
+        };
+        let previous = vec![json!({"name": "BBC", "consecutive_failures": 1})];
+        let stat = source_stat(&entry, Some(&failing), &[], &previous, now);
+        assert_eq!(stat["adaptive_reason"], "error_backoff");
+        assert_eq!(stat["consecutive_failures"], 2);
+    }
+
+    #[test]
+    fn scheduler_waits_for_the_soonest_source_with_a_floor() {
+        assert_eq!(next_refresh_delay(&[]), Duration::from_secs(600));
+        let stats = [
+            json!({"poll_interval_seconds": 1800}),
+            json!({"poll_interval_seconds": 900}),
+        ];
+        assert_eq!(next_refresh_delay(&stats), Duration::from_secs(900));
+        assert_eq!(
+            next_refresh_delay(&[json!({"poll_interval_seconds": 5})]),
+            Duration::from_secs(300)
+        );
+    }
+
+    #[test]
+    fn articles_group_per_source_newest_first() {
+        let result = ParseResult {
+            articles: vec![
+                parsed("A", "2026-01-01T00:00:00+00:00", None),
+                parsed("A", "2026-02-01T00:00:00+00:00", None),
+            ],
+            ..ParseResult::default()
+        };
+        let grouped = articles_by_source(&result, &[], &aliases());
+        assert_eq!(grouped["A"][0]["published"], "2026-02-01T00:00:00+00:00");
+    }
+}

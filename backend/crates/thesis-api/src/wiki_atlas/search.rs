@@ -3,6 +3,7 @@ use axum::http::{StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::Utc;
+
 use utoipa::IntoParams;
 
 use crate::models::HttpValidationError;
@@ -120,7 +121,7 @@ struct AtlasSearchParameters {
     q: String,
     /// Maximum number of results per entity type
     #[param(required = false, default = 8, minimum = 1, maximum = 20)]
-    limit: Option<i64>,
+    limit: i64,
 }
 
 #[utoipa::path(
@@ -141,8 +142,8 @@ pub(crate) async fn get_atlas_search(State(state): State<AppState>, uri: Uri) ->
         Ok(values) => values,
         Err(error) => return error.into_response(),
     };
-    let (query, limit) = match super::query_search(&values) {
-        Ok(query) => query,
+    let params = match super::query_search(&values) {
+        Ok((q, limit)) => AtlasSearchParameters { q, limit },
         Err(error) => return error.into_response(),
     };
 
@@ -175,7 +176,7 @@ pub(crate) async fn get_atlas_search(State(state): State<AppState>, uri: Uri) ->
         filters,
         generated_at,
     );
-    Json(search_nodes(graph.nodes, &query, limit)).into_response()
+    Json(search_nodes(graph.nodes, &params.q, params.limit)).into_response()
 }
 
 #[cfg(test)]

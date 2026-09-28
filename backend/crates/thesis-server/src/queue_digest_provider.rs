@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use thesis_api::queue_digest::{QueueDigestError, QueueDigestFuture, QueueDigestProvider};
 
-use crate::providers::llm_logs::{next_request_id, LlmCallLogger};
+use crate::providers::llm_logs::{next_request_id, LlmCallLogger, LlmCallRecord};
 
 /// Service name Python's shared LLM client records for digest calls.
 const LOG_SERVICE: &str = "queue_digest";
@@ -90,19 +90,23 @@ impl QueueDigestHttpProvider {
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let logged = match &result {
             Ok((_, finish_reason)) => self.logs.success(
-                &request_id,
-                LOG_SERVICE,
-                &model,
-                &messages,
-                duration_ms,
+                LlmCallRecord {
+                    request_id: &request_id,
+                    service: LOG_SERVICE,
+                    model: &model,
+                    messages: &messages,
+                    duration_ms,
+                },
                 finish_reason.as_deref(),
             ),
             Err(failure) => self.logs.failure(
-                &request_id,
-                LOG_SERVICE,
-                &model,
-                &messages,
-                duration_ms,
+                LlmCallRecord {
+                    request_id: &request_id,
+                    service: LOG_SERVICE,
+                    model: &model,
+                    messages: &messages,
+                    duration_ms,
+                },
                 failure.error_type(),
                 &failure.to_string(),
             ),

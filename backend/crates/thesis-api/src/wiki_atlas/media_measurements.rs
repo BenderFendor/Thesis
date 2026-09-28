@@ -14,9 +14,7 @@ use thesis_db::{
 use crate::models::HttpValidationError;
 use crate::{wiki, AppState};
 
-use super::{
-    AtlasMeasurementResponse, AtlasMeasurementsResponse, AtlasMediaMeasurementQueryParameters,
-};
+use super::{AtlasMeasurementResponse, AtlasMeasurementsResponse};
 
 const METHOD_VERSION: &str = "media_measurements/1.0";
 const CORRECTION_MARKERS: [&str; 4] =
@@ -622,7 +620,9 @@ fn response_from_records(
     get,
     path = "/api/wiki/atlas/analysis/media-measurements",
     operation_id = "get_media_measurements_api_wiki_atlas_analysis_media_measurements_get",
-    params(AtlasMediaMeasurementQueryParameters),
+    params(
+        ("source_name" = Option<String>, Query, max_length = 200),
+    ),
     responses(
         (status = 200, description = "Successful Response", body = AtlasMeasurementsResponse),
         (status = 422, description = "Validation Error", body = HttpValidationError)

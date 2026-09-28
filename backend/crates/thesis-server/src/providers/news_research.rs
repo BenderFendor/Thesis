@@ -108,11 +108,13 @@ impl NewsResearchProvider for NewsResearchProviderImpl {
                 provider,
                 chat,
                 model,
-                requested_model,
-                input.query,
-                input.articles,
-                input.include_thinking,
-                None,
+                AgentSetup {
+                    requested_model,
+                    query: input.query,
+                    articles: input.articles,
+                    include_thinking: input.include_thinking,
+                    history: None,
+                },
             );
             agent.run_to_completion().await
         })
@@ -363,17 +365,29 @@ struct ResearchAgent {
     final_events_queued: bool,
 }
 
+/// Per-request inputs of a research agent.
+struct AgentSetup {
+    requested_model: Option<String>,
+    query: String,
+    articles: Vec<Value>,
+    include_thinking: bool,
+    history: Option<Value>,
+}
+
 impl ResearchAgent {
     fn new(
         provider: NewsResearchProviderImpl,
         chat: ChatCompletionClient,
         model: ResearchModelOption,
-        requested_model: Option<String>,
-        query: String,
-        articles: Vec<Value>,
-        include_thinking: bool,
-        history: Option<Value>,
+        setup: AgentSetup,
     ) -> Self {
+        let AgentSetup {
+            requested_model,
+            query,
+            articles,
+            include_thinking,
+            history,
+        } = setup;
         let mut article_lookup = HashMap::new();
         for article in &articles {
             register_article_lookup(&mut article_lookup, article);
@@ -1045,9 +1059,7 @@ impl ResearchAgent {
         if self.tool_history.contains(&key) {
             return Some(key);
         }
-        let Some(query) = search_query_for_tool(name, arguments) else {
-            return None;
-        };
+        let query = search_query_for_tool(name, arguments)?;
         let query = normalize_search_query(query);
         self.search_query_keys
             .iter()
@@ -1165,7 +1177,7 @@ impl ResearchAgent {
                 .map(|article| (article_search_score(article, &terms), article.clone()))
                 .filter(|(score, _)| *score > 0)
                 .collect::<Vec<_>>();
-            ranked.sort_by(|left, right| right.0.cmp(&left.0));
+            ranked.sort_by_key(|entry| std::cmp::Reverse(entry.0));
             let cached = if ranked.is_empty() {
                 self.articles
                     .iter()

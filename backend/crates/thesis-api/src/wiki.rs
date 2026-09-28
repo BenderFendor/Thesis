@@ -17,7 +17,7 @@ use crate::models::{HttpValidationError, ValidationError, ValidationLocation};
 use crate::AppState;
 
 #[path = "wiki_indexing.rs"]
-mod indexing;
+pub(crate) mod indexing;
 pub use indexing::{
     ReporterEnrichment, ReporterEnrichmentError, ReporterEnrichmentProvider,
     ReporterEnrichmentRequest, WikiIndexError, WikiIndexFuture, WikiIndexer, WikiIndexingState,

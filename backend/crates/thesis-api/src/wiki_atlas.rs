@@ -220,7 +220,7 @@ pub(crate) enum AtlasRelationType {
     SiblingViaOwner,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, ToSchema)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum AtlasConfidenceTier {
     Verified,
@@ -231,7 +231,7 @@ pub(crate) enum AtlasConfidenceTier {
     Stale,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, ToSchema)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum AtlasFactStatus {
     Candidate,
@@ -260,29 +260,6 @@ pub(crate) enum AtlasLayout {
     Ownership,
     Geography,
     Radial,
-}
-
-#[derive(Clone, Copy, Debug, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum AtlasDossierState {
-    Known,
-    Unknown,
-    NotResearched,
-    SourceUnavailable,
-    ChainIncomplete,
-}
-
-#[derive(Clone, Copy, Debug, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum AtlasDossierSectionKey {
-    Summary,
-    IdentityPublicRecords,
-    OwnershipControl,
-    NewsroomPeople,
-    FundingGovernmentAwards,
-    AdvertisingSponsorship,
-    PublishingDistribution,
-    EvidenceConflictsFreshnessGaps,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, ToSchema)]
@@ -464,51 +441,10 @@ pub(crate) struct AtlasSearchResponse {
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
-#[schema(as = AtlasDossierStatement)]
-pub(crate) struct AtlasDossierStatementResponse {
-    label: String,
-    answer: String,
-    state: AtlasDossierState,
-    predicate: Option<String>,
-    lifecycle_state: Option<AtlasLifecycleState>,
-    evidence: Vec<AtlasEvidenceRefResponse>,
-    #[schema(schema_with = free_form_object_schema)]
-    qualifiers: Value,
-}
-
-#[derive(Clone, Debug, Serialize, ToSchema)]
-#[schema(as = AtlasDossierSection)]
-pub(crate) struct AtlasDossierSectionResponse {
-    key: AtlasDossierSectionKey,
-    title: String,
-    statements: Vec<AtlasDossierStatementResponse>,
-}
-
-#[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(as = AtlasConnectionRecord)]
 pub(crate) struct AtlasConnectionResponse {
     edge: AtlasEdgeResponse,
     entity: AtlasNodeResponse,
-}
-
-#[derive(Clone, Debug, Serialize, ToSchema)]
-#[schema(as = AtlasEntityRecord)]
-pub(crate) struct AtlasEntityResponse {
-    id: String,
-    entity_type: AtlasEntityType,
-    label: String,
-    subtitle: Option<String>,
-    country_code: Option<String>,
-    status: Option<String>,
-    confidence_tier: Option<AtlasConfidenceTier>,
-    last_verified_at: Option<NaiveDateTime>,
-    profile_path: Option<String>,
-    #[schema(schema_with = free_form_object_schema)]
-    details: Value,
-    entity_kind: Option<String>,
-    dossier_sections: Vec<AtlasDossierSectionResponse>,
-    evidence: Vec<AtlasEvidenceRefResponse>,
-    connections: Vec<AtlasConnectionResponse>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -567,52 +503,6 @@ enum AtlasIndexSort {
     MostArticles,
     RecentlyIndexed,
     LowestConfidence,
-}
-
-#[derive(IntoParams)]
-#[into_params(parameter_in = Query)]
-struct AtlasGraphQueryParameters {
-    q: Option<String>,
-    entity_types: Option<String>,
-    relation_types: Option<String>,
-    country: Option<String>,
-    funding: Option<String>,
-    bias: Option<String>,
-    min_confidence: Option<f64>,
-    selected: Option<String>,
-    neighbors: Option<i64>,
-    limit_nodes: Option<i64>,
-    limit_edges: Option<i64>,
-    layout: Option<AtlasLayout>,
-    include_evidence_preview: Option<bool>,
-    as_of: Option<String>,
-    known_at: Option<String>,
-    accepted_only: Option<bool>,
-}
-
-#[derive(IntoParams)]
-#[into_params(parameter_in = Query)]
-struct AtlasIndexQueryParameters {
-    entity_types: Option<String>,
-    #[param(required = false, max_length = 200)]
-    q: Option<String>,
-    country: Option<String>,
-    funding: Option<String>,
-    bias: Option<String>,
-    kind: Option<String>,
-    #[param(required = false, default = "name")]
-    sort: Option<AtlasIndexSort>,
-    #[param(required = false, max_length = 100)]
-    cursor: Option<String>,
-    #[param(required = false, minimum = 1, maximum = 100, default = 60)]
-    limit: Option<i64>,
-}
-
-#[derive(IntoParams)]
-#[into_params(parameter_in = Query)]
-struct AtlasMediaMeasurementQueryParameters {
-    #[param(required = false, max_length = 200)]
-    source_name: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
@@ -1531,9 +1421,38 @@ pub(crate) async fn get_funding_bias_analysis(State(state): State<AppState>) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::{freshness_label, funding_statistic, AtlasFreshness};
+    use super::{
+        freshness_label, funding_statistic, AtlasConfidenceTier, AtlasFactStatus, AtlasFreshness,
+    };
     use chrono::{Duration, Utc};
     use serde_json::json;
+
+    #[test]
+    fn wire_vocabulary_round_trips_every_tier_and_status() {
+        let tiers = [
+            "verified",
+            "strong",
+            "likely",
+            "unresolved",
+            "conflicting",
+            "stale",
+        ];
+        for name in tiers {
+            let tier: AtlasConfidenceTier = serde_json::from_value(json!(name)).expect(name);
+            assert_eq!(serde_json::to_value(tier).unwrap(), json!(name));
+        }
+        let statuses = [
+            "candidate",
+            "accepted",
+            "disputed",
+            "rejected",
+            "superseded",
+        ];
+        for name in statuses {
+            let status: AtlasFactStatus = serde_json::from_value(json!(name)).expect(name);
+            assert_eq!(serde_json::to_value(status).unwrap(), json!(name));
+        }
+    }
 
     #[test]
     fn funding_statistic_uses_persisted_trace_projection() {

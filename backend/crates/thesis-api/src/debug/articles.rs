@@ -28,20 +28,15 @@ pub(super) fn router(state: DebugState) -> Router {
         .with_state(state)
 }
 
-#[derive(Clone, Debug, IntoParams)]
-struct ChromaArticlesQuery {
-    #[param(minimum = 1, maximum = 500, example = 50)]
-    limit: Option<i64>,
-    #[param(minimum = 0, example = 0)]
-    offset: Option<i64>,
-}
-
 #[utoipa::path(
     get,
     path = "/debug/chromadb/articles",
     operation_id = "list_chromadb_articles_debug_chromadb_articles_get",
     tag = "debug",
-    params(ChromaArticlesQuery),
+    params(
+        ("limit" = Option<i64>, Query, minimum = 1, maximum = 500, example = 50),
+        ("offset" = Option<i64>, Query, minimum = 0, example = 0),
+    ),
     responses(
         (status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)),
         (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
@@ -134,35 +129,6 @@ fn chroma_error_response(error: &ChromaError) -> Response {
         Json(json!({"detail": "Vector store request failed"})),
     )
         .into_response()
-}
-
-#[derive(Clone, Debug, IntoParams)]
-struct DatabaseArticlesQuery {
-    #[param(
-        required = false,
-        minimum = 1,
-        maximum = 200,
-        default = 50,
-        example = 50
-    )]
-    limit: Option<i64>,
-    #[param(required = false, minimum = 0, default = 0, example = 0)]
-    offset: Option<i64>,
-    /// Filter by RSS source key.
-    #[param(required = false, nullable = true)]
-    source: Option<String>,
-    /// Return only articles without generated embeddings.
-    #[param(required = false, default = false)]
-    missing_embeddings_only: Option<bool>,
-    /// Sort by publication date (`asc` or `desc`).
-    #[param(required = false, default = "desc")]
-    sort_direction: Option<String>,
-    /// Include articles published at or before this timestamp.
-    #[param(required = false, nullable = true)]
-    published_before: Option<DateTime<chrono::FixedOffset>>,
-    /// Include articles published at or after this timestamp.
-    #[param(required = false, nullable = true)]
-    published_after: Option<DateTime<chrono::FixedOffset>>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -331,6 +297,35 @@ fn format_datetime_with_offset(value: DateTime<chrono::FixedOffset>) -> String {
     )
 }
 
+#[derive(Clone, Debug, IntoParams)]
+struct DatabaseArticlesQuery {
+    #[param(
+        required = false,
+        minimum = 1,
+        maximum = 200,
+        default = 50,
+        example = 50
+    )]
+    limit: i64,
+    #[param(required = false, minimum = 0, default = 0, example = 0)]
+    offset: i64,
+    /// Filter by RSS source key.
+    #[param(required = false, nullable = true)]
+    source: Option<String>,
+    /// Return only articles without generated embeddings.
+    #[param(required = false, default = false)]
+    missing_embeddings_only: bool,
+    /// Sort by publication date (`asc` or `desc`).
+    #[param(required = false, default = "desc")]
+    sort_direction: String,
+    /// Include articles published at or before this timestamp.
+    #[param(required = false, nullable = true, value_type = Option<DateTime<chrono::FixedOffset>>)]
+    published_before: Option<String>,
+    /// Include articles published at or after this timestamp.
+    #[param(required = false, nullable = true, value_type = Option<DateTime<chrono::FixedOffset>>)]
+    published_after: Option<String>,
+}
+
 #[utoipa::path(
     get,
     path = "/debug/database/articles",
@@ -381,14 +376,23 @@ pub(crate) async fn list_database_articles(
     if !state.database_enabled {
         return provider_unavailable("Database unavailable");
     }
-    let request = DebugArticleRequest {
-        source: source.clone(),
-        missing_embeddings_only,
-        published_before: published_before.as_ref().map(|bound| bound.sql),
-        published_after: published_after.as_ref().map(|bound| bound.sql),
-        sort_desc: sort_direction == "desc",
+    let query = DatabaseArticlesQuery {
         limit,
         offset,
+        source,
+        missing_embeddings_only,
+        sort_direction,
+        published_before: published_before.as_ref().map(|bound| bound.echo.clone()),
+        published_after: published_after.as_ref().map(|bound| bound.echo.clone()),
+    };
+    let request = DebugArticleRequest {
+        source: query.source.clone(),
+        missing_embeddings_only: query.missing_embeddings_only,
+        published_before: published_before.as_ref().map(|bound| bound.sql),
+        published_after: published_after.as_ref().map(|bound| bound.sql),
+        sort_desc: query.sort_direction == "desc",
+        limit: query.limit,
+        offset: query.offset,
     };
     let page = match state.database.debug_articles(request).await {
         Ok(page) => page,
@@ -414,13 +418,13 @@ pub(crate) async fn list_database_articles(
         })
         .collect();
     Json(DatabaseDebugArticlesResponse {
-        limit,
-        offset,
-        source,
-        missing_embeddings_only,
-        sort_direction,
-        published_before: published_before.map(|bound| bound.echo),
-        published_after: published_after.map(|bound| bound.echo),
+        limit: query.limit,
+        offset: query.offset,
+        source: query.source,
+        missing_embeddings_only: query.missing_embeddings_only,
+        sort_direction: query.sort_direction,
+        published_before: query.published_before,
+        published_after: query.published_after,
         articles,
         total: page.total,
         returned: page.returned,
@@ -438,23 +442,17 @@ fn database_failed() -> Response {
         .into_response()
 }
 
-#[derive(Clone, Debug, IntoParams)]
-struct CacheDeltaQuery {
-    #[param(minimum = 10, maximum = 1000, example = 200)]
-    sample_limit: Option<i64>,
-    #[param(minimum = 0, example = 0)]
-    sample_offset: Option<i64>,
-    source: Option<String>,
-    #[param(minimum = 0, maximum = 200, example = 50)]
-    sample_preview_limit: Option<i64>,
-}
-
 #[utoipa::path(
     get,
     path = "/debug/cache/delta",
     operation_id = "get_cache_db_delta_debug_cache_delta_get",
     tag = "debug",
-    params(CacheDeltaQuery),
+    params(
+        ("sample_limit" = Option<i64>, Query, minimum = 10, maximum = 1000, example = 200),
+        ("sample_offset" = Option<i64>, Query, minimum = 0, example = 0),
+        ("source" = Option<String>, Query),
+        ("sample_preview_limit" = Option<i64>, Query, minimum = 0, maximum = 200, example = 50),
+    ),
     responses(
         (status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)),
         (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
@@ -549,18 +547,14 @@ pub(crate) async fn get_cache_db_delta(
     .into_response()
 }
 
-#[derive(Clone, Debug, IntoParams)]
-struct StorageDriftQuery {
-    #[param(minimum = 5, maximum = 500, example = 50)]
-    sample_limit: Option<i64>,
-}
-
 #[utoipa::path(
     get,
     path = "/debug/storage/drift",
     operation_id = "get_storage_drift_debug_storage_drift_get",
     tag = "debug",
-    params(StorageDriftQuery),
+    params(
+        ("sample_limit" = Option<i64>, Query, minimum = 5, maximum = 500, example = 50),
+    ),
     responses(
         (status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)),
         (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),

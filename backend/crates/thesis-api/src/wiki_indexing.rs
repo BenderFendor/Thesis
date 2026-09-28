@@ -367,7 +367,7 @@ pub(crate) async fn trigger_reporter_index(
     };
     let request = WikiReporterIndexRequest {
         limit: params.limit,
-        mode,
+        mode: params.mode,
     };
     let result = match provider.index_reporters(request).await {
         Ok(result) => result,
@@ -377,7 +377,7 @@ pub(crate) async fn trigger_reporter_index(
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    let result = reporter_index_response(mode, result);
+    let result = reporter_index_response(params.mode, result);
     Json(result).into_response()
 }
 
@@ -448,7 +448,7 @@ fn source_index_config(source_name: &str) -> Option<WikiSourceIndexConfig> {
     Some(config)
 }
 
-fn normalized_site_url(url_value: &Value) -> Option<String> {
+pub(crate) fn normalized_site_url(url_value: &Value) -> Option<String> {
     let urls = match url_value {
         Value::String(url) if !url.trim().is_empty() => vec![url.as_str()],
         Value::Array(urls) => urls

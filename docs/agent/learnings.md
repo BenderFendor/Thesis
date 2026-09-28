@@ -1119,3 +1119,9 @@ or test, run the FastAPI route or Python helper on the same input
 (`app.services.evidence_spine.stable_hash`, `app/api/routes/*.py`) and follow
 its behavior.
 
+
+## 2026-09-28: Rewrite by regex needs a compile pass per step
+
+Scripted signature rewrites (`fn edge(` matched the call pattern and clobbered
+its own definition) are fast but must be followed by a build before the next
+script. Anchor call patterns with a negative look-behind for `fn `.

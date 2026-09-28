@@ -295,7 +295,7 @@ pub async fn load_available_countries(pool: &PgPool) -> Result<Vec<CountrySummar
     }
 
     let rows = sqlx::query_as::<_, CountrySummaryRow>(
-        "SELECT country AS code, COUNT(*)::bigint AS article_count, MAX(published_at) AS latest_article \
+        "SELECT country AS code, COUNT(*)::bigint AS article_count, MAX(published_at) AT TIME ZONE 'UTC' AS latest_article \
          FROM articles \
          WHERE country IS NOT NULL AND country <> '' \
          GROUP BY country \

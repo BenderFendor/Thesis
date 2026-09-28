@@ -116,6 +116,21 @@ impl CacheSnapshot {
             .collect()
     }
 
+    /// Seconds since `last_updated` at `now`, falling back to the stored age when either
+    /// timestamp is unparseable or the cache was never populated.
+    fn age_at(&self, now: &str) -> f64 {
+        if self.last_updated == INITIAL_LAST_UPDATED {
+            return self.cache_age_seconds;
+        }
+        let parse = |value: &str| chrono::DateTime::parse_from_rfc3339(value).ok();
+        match (parse(now), parse(&self.last_updated)) {
+            (Some(now), Some(updated)) => {
+                ((now - updated).num_milliseconds() as f64 / 1000.0).max(0.0)
+            }
+            _ => self.cache_age_seconds,
+        }
+    }
+
     fn is_fresh_for(&self, category: Option<&str>) -> bool {
         self.cache_age_seconds < 120.0 && !self.filtered_articles(category).is_empty()
     }
@@ -650,7 +665,7 @@ impl CacheStreamState {
     pub fn status(&self) -> CacheStatusResponse {
         let inner = self.inner.lock().expect("cache state lock");
         CacheStatusResponse {
-            cache_age_seconds: inner.cache.cache_age_seconds,
+            cache_age_seconds: inner.cache.age_at(&self.clock.timestamp()),
             category_breakdown: inner.cache.category_breakdown(),
             last_updated: inner.cache.last_updated.clone(),
             sources_with_errors: inner.cache.source_count_by_status("error"),
@@ -680,6 +695,11 @@ impl CacheStreamState {
         inner.refresh_queue.enqueue().map_err(map_queue_error)?;
         inner.refresh_queue.start().map_err(map_queue_error)?;
         Ok(RefreshAdmission::Started)
+    }
+
+    /// Start a background refresh without an SSE client (scheduler and startup ingestion).
+    pub fn trigger_refresh(&self) -> Result<RefreshAdmission, CacheStreamError> {
+        self.launch_cache_refresh(None)
     }
 
     fn launch_cache_refresh(
@@ -1930,6 +1950,18 @@ mod tests {
             receiver_task.abort();
         }
         assert!(disconnected, "channel closure must wake its receiver");
+    }
+
+    #[test]
+    fn snapshot_age_follows_the_clock_but_not_for_an_empty_cache() {
+        let snapshot = CacheSnapshot::new(vec![], vec![], 7.0, "2026-01-01T00:00:00+00:00");
+        assert_eq!(snapshot.age_at("2026-01-01T00:00:30+00:00"), 30.0);
+        assert_eq!(snapshot.age_at("2025-12-31T00:00:00+00:00"), 0.0);
+        assert_eq!(snapshot.age_at("not a timestamp"), 7.0);
+        assert_eq!(
+            CacheSnapshot::empty().age_at("2026-01-01T00:00:30+00:00"),
+            0.0
+        );
     }
 
     #[test]

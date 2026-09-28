@@ -200,6 +200,11 @@ pub struct SourceCatalogEntry {
     pub funding_type: String,
     pub bias_rating: String,
     pub ownership_label: String,
+    /// `site_url` of Python's flattened config: the explicit catalog value, else the
+    /// normalized feed host, else empty. Not part of the `/sources` payload.
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub site_url: String,
 }
 
 /// FastAPI's `AddRssRequest` body.
@@ -681,6 +686,7 @@ fn source_entry(
     config: &Map<String, Value>,
     url: SourceUrlValue,
 ) -> SourceCatalogEntry {
+    let site_url = configured_site_url(config, &url);
     SourceCatalogEntry {
         id: source_slug(name),
         slug: source_slug(name),
@@ -694,7 +700,20 @@ fn source_entry(
         funding_type: string_or(config.get("funding_type"), ""),
         bias_rating: string_or(config.get("bias_rating"), ""),
         ownership_label: string_or(config.get("ownership_label"), ""),
+        site_url,
     }
+}
+
+fn configured_site_url(config: &Map<String, Value>, url: &SourceUrlValue) -> String {
+    let explicit = string_or(config.get("site_url"), "");
+    if !explicit.is_empty() {
+        return explicit;
+    }
+    let url_value = match url {
+        SourceUrlValue::String(url) => json!(url),
+        SourceUrlValue::List(urls) => json!(urls),
+    };
+    crate::wiki::indexing::normalized_site_url(&url_value).unwrap_or_default()
 }
 
 fn source_slug(name: &str) -> String {
@@ -1253,6 +1272,7 @@ mod tests {
             funding_type: String::new(),
             bias_rating: String::new(),
             ownership_label: String::new(),
+            site_url: String::new(),
         }
     }
 

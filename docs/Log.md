@@ -3076,3 +3076,38 @@ directly, matching the already-correct Rust `funding_bias_population` in
 `funding_type` claim and asserting it (not the legacy/catalog value) appears
 in the population.
 
+
+## 2026-09-28 — Rust RSS ingestion, live cache, and news payload parity
+
+`thesis-server` now runs the RSS refresh itself. `thesis-ingest::refresh`
+holds the pure policy ported from `rss_ingestion.py` (adaptive fetch deadline,
+poll schedule and backoff, image normalization, keeping the previous articles of
+timed-out sources) with unit tests. `thesis-server::ingest` fetches the catalog
+through `thesis-ingest::feed`, builds cache articles and source stats, and
+publishes through `CacheStreamState`. A scheduler refreshes at startup and then
+at the soonest per-source interval (5 minute floor); `THESIS_RUST_INGESTION=0`
+turns it off. `/ws` is mounted and cache updates reach it. A live run produced
+261 sources and about 8.2k articles against 261 and 8.2k from FastAPI.
+
+Parity fixes found by `scripts/rust_parity_probe.py` against the same database:
+
+- `/news/page`, `/news/recent`, `/news/index` returned 500 or a different shape.
+  Production `articles.id` is `INT4`; queries now cast `id::bigint`. A base64
+  cursor encoder indexed out of bounds and panicked; it now uses the `base64`
+  crate. Article payloads use Python's field set, key order, and naive
+  `isoformat()` timestamps; `/news/index` returns the lightweight card.
+- `/news/sources` and `/news/categories` read the configured catalog plus
+  `source_metadata` ratings, as FastAPI does, instead of grouping `articles`.
+- `/news/countries/list`: `MAX(published_at)` is `timestamp`, now read as UTC.
+- `/cache/status` reports a live cache age.
+
+Cleanup: the last 20 `dead_code` errors in `thesis-api` are gone. Doc-only
+`IntoParams` structs became inline `params(...)` (which also fixed debug
+parameters that were emitted as required path parameters), or are now read by
+their handlers. Unused Atlas dossier types were removed and will return with
+the entity-detail route. Workspace Clippy passes with `-D warnings`; 650 tests pass.
+
+Open: article persistence and embedding queue (cache articles have no `id`),
+debug runtime providers, blind spots, `/api/wiki/organizations` (500), and five
+duplicate copies of the RSS catalog loader (`core.rs`, `wiki_indexing.rs`,
+`legacy.rs`, `thesis-server/catalog.rs`, plus `source_catalog.rs`, the shared one).

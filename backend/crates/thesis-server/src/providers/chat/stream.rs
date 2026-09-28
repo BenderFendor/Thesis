@@ -5,7 +5,7 @@ use reqwest::header::CONTENT_TYPE;
 use reqwest::Response;
 use serde_json::{json, Value};
 
-use super::super::llm_logs::next_request_id;
+use super::super::llm_logs::{next_request_id, LlmCallRecord};
 use super::openai;
 use super::{
     elapsed_millis, error_log_message, map_reqwest_error, ChatBackend, ChatClientError,
@@ -366,11 +366,13 @@ impl ChatStreamState {
         self.client
             .logs
             .success(
-                &self.request_id,
-                &self.request.service,
-                self.model.as_deref().unwrap_or(&self.request.model),
-                &self.messages,
-                duration,
+                LlmCallRecord {
+                    request_id: &self.request_id,
+                    service: &self.request.service,
+                    model: self.model.as_deref().unwrap_or(&self.request.model),
+                    messages: &self.messages,
+                    duration_ms: duration,
+                },
                 self.finish_reason.as_deref(),
             )
             .map_err(|_| ChatClientError::Logging)?;
@@ -387,11 +389,13 @@ impl ChatStreamState {
                 .client
                 .logs
                 .failure(
-                    &self.request_id,
-                    &self.request.service,
-                    self.model.as_deref().unwrap_or(&self.request.model),
-                    &self.messages,
-                    duration,
+                    LlmCallRecord {
+                        request_id: &self.request_id,
+                        service: &self.request.service,
+                        model: self.model.as_deref().unwrap_or(&self.request.model),
+                        messages: &self.messages,
+                        duration_ms: duration,
+                    },
                     error.error_type(),
                     &message,
                 )
@@ -413,11 +417,13 @@ impl Drop for ChatStreamState {
         }
         let duration = self.started.map(elapsed_millis).unwrap_or_default();
         let _ = self.client.logs.failure(
-            &self.request_id,
-            &self.request.service,
-            self.model.as_deref().unwrap_or(&self.request.model),
-            &self.messages,
-            duration,
+            LlmCallRecord {
+                request_id: &self.request_id,
+                service: &self.request.service,
+                model: self.model.as_deref().unwrap_or(&self.request.model),
+                messages: &self.messages,
+                duration_ms: duration,
+            },
             "Cancelled",
             "chat response stream was cancelled before completion",
         );

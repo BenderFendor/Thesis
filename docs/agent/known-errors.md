@@ -981,3 +981,19 @@ wait for the sqlx acquire timeout, so `cargo test -p thesis-api` takes about
 server works: `initdb -D <dir> -U postgres --auth=trust` then
 `pg_ctl -D <dir> -o "-p 55432 -c unix_socket_directories='' -c listen_addresses=127.0.0.1" start`.
 
+
+## 2026-09-28: Production ids are INT4, sqlx migrations create BIGINT
+
+Databases at the Alembic head have `INT4` `id` columns; databases created by the
+SQLx migrations have `INT8`. `#[sqlx::test]` databases hide the mismatch, and a
+query that decodes `id` into `i64` fails at runtime with "mismatched types; Rust
+type `i64` (as SQL type `INT8`) is not compatible with SQL type `INT4`".
+Select `id::bigint AS id` and cast `timestamp` columns before decoding as
+`DateTime<Utc>`. Run `scripts/rust_parity_probe.py` against a copy of a real
+database before claiming a route works.
+
+## 2026-09-28: FastAPI `dict[str, Any]` articles drop nothing
+
+`/news/page` and `/news/index` declare `articles: list[dict[str, Any]]`, so the
+response is exactly what `article_record_to_dict` and `_browse_article_to_dict`
+build, with naive ISO timestamps. Mirror those builders, not the ORM model.

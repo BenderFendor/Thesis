@@ -16,8 +16,8 @@ use crate::{wiki, AppState};
 
 use super::{
     AtlasCoverageMetricResponse, AtlasEdgeResponse, AtlasEntityType, AtlasFactStatus,
-    AtlasGraphFiltersInput, AtlasGraphQueryParameters, AtlasGraphResponse, AtlasGraphStatsResponse,
-    AtlasLifecycleState, AtlasNodeResponse, AtlasRelationType,
+    AtlasGraphFiltersInput, AtlasGraphResponse, AtlasGraphStatsResponse, AtlasLifecycleState,
+    AtlasNodeResponse, AtlasRelationType,
 };
 
 #[path = "connections.rs"]
@@ -675,7 +675,24 @@ fn normalized_filter_datetime(raw: &str) -> String {
     get,
     path = "/api/wiki/atlas/graph",
     operation_id = "get_atlas_graph_api_wiki_atlas_graph_get",
-    params(AtlasGraphQueryParameters),
+    params(
+        ("q" = Option<String>, Query),
+        ("entity_types" = Option<String>, Query),
+        ("relation_types" = Option<String>, Query),
+        ("country" = Option<String>, Query),
+        ("funding" = Option<String>, Query),
+        ("bias" = Option<String>, Query),
+        ("min_confidence" = Option<f64>, Query),
+        ("selected" = Option<String>, Query),
+        ("neighbors" = Option<i64>, Query),
+        ("limit_nodes" = Option<i64>, Query),
+        ("limit_edges" = Option<i64>, Query),
+        ("layout" = Option<super::AtlasLayout>, Query),
+        ("include_evidence_preview" = Option<bool>, Query),
+        ("as_of" = Option<String>, Query),
+        ("known_at" = Option<String>, Query),
+        ("accepted_only" = Option<bool>, Query),
+    ),
     responses(
         (status = 200, description = "Successful Response", body = AtlasGraphResponse),
         (status = 422, description = "Validation Error", body = HttpValidationError)

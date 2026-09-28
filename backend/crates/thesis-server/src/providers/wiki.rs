@@ -22,7 +22,6 @@ pub(crate) struct WikiSourceScoringMetadata {
     pub funding_type: String,
     pub political_bias: String,
     pub source_type: String,
-    pub site_url: String,
 }
 
 /// The five persisted source-analysis axes. The scorer must return one result for
@@ -120,12 +119,6 @@ pub(crate) struct WikiSourceScoringResult {
     pub organization_updates: Option<WikiSourceOrganizationUpdates>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum WikiSourceScoringError {
-    Unavailable,
-    Failed(String),
-}
-
 /// Production source scorer boundary. Implementations must match the live
 /// FastAPI route: deterministic funding and credibility axes always, three
 /// configured-LLM axes when available, neutral defaults for those three only
@@ -136,7 +129,7 @@ pub(crate) trait WikiSourceScorer: Send + Sync {
     fn score_source(
         &self,
         request: WikiSourceScoringRequest,
-    ) -> WikiScoreFuture<Result<WikiSourceScoringResult, WikiSourceScoringError>>;
+    ) -> WikiScoreFuture<WikiSourceScoringResult>;
 }
 #[cfg(test)]
 mod tests {

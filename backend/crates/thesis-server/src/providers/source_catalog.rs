@@ -121,6 +121,7 @@ fn promoted_entry(source: PersistedSourceCatalogRecord) -> SourceCatalogEntry {
         funding_type: source.funding_type,
         bias_rating: source.bias_rating,
         ownership_label: source.ownership_label,
+        site_url: String::new(),
     }
 }
 
@@ -345,8 +346,10 @@ fn funding_transparency(data: &WikiSourceCredibilityData, now: &str) -> Value {
         round_to_precision(score, 1),
         round_to_precision(0.4 + (signals_available as f64 / 5.0) * 0.6, 2),
         format!("Funding transparency assessed from {signals_available} signals."),
-        signals_available,
-        5 - signals_available,
+        Signals {
+            available: signals_available,
+            missing: 5 - signals_available,
+        },
         provenance,
         if signals_available < 3 {
             "partial_data"
@@ -387,8 +390,10 @@ fn source_network_diversity(data: &WikiSourceCredibilityData, now: &str) -> Valu
         round_to_precision(weighted_score(&scores), 1),
         round_to_precision(0.4 + (signals_available as f64 / 3.0) * 0.6, 2),
         format!("Network diversity from {signals_available} GDELT signals."),
-        signals_available,
-        3 - signals_available,
+        Signals {
+            available: signals_available,
+            missing: 3 - signals_available,
+        },
         provenance,
         if signals_available < 2 {
             "partial_data"
@@ -430,8 +435,10 @@ fn political_orientation(data: &WikiSourceCredibilityData, now: &str) -> Value {
         round_to_precision(weighted_score(&scores), 1),
         round_to_precision(0.3 + (signals_available as f64 / 4.0) * 0.7, 2),
         format!("Political orientation assessed from {signals_available} signals."),
-        signals_available,
-        4 - signals_available,
+        Signals {
+            available: signals_available,
+            missing: 4 - signals_available,
+        },
         provenance,
         "partial_data",
     )
@@ -461,16 +468,17 @@ fn correction_record(data: &WikiSourceCredibilityData, now: &str) -> Value {
     if scores.is_empty() {
         return empty_dimension("correction_record");
     }
-    dimension_value(
-        "correction_record",
-        round_to_precision(weighted_score(&scores).min(100.0), 1),
-        round_to_precision((signals_available as f64 / 2.0).min(1.0), 2),
-        "Correction accountability assessed from published correction-policy or scored source-analysis evidence.".to_owned(),
-        signals_available,
-        3_usize.saturating_sub(signals_available),
-        provenance,
-        "data_available",
-    )
+    dimension_value("correction_record",
+round_to_precision(weighted_score(&scores).min(100.0), 1),
+round_to_precision((signals_available as f64 / 2.0).min(1.0), 2),
+"Correction accountability assessed from published correction-policy or scored source-analysis evidence.".to_owned(),
+Signals {
+ available: signals_available,
+ missing: 3_usize.saturating_sub(signals_available),
+ },
+provenance,
+"data_available",
+)
 }
 
 fn methodology_transparency(data: &WikiSourceCredibilityData, now: &str) -> Value {
@@ -497,16 +505,17 @@ fn methodology_transparency(data: &WikiSourceCredibilityData, now: &str) -> Valu
     if scores.is_empty() {
         return empty_dimension("methodology_transparency");
     }
-    dimension_value(
-        "methodology_transparency",
-        round_to_precision(weighted_score(&scores).min(100.0), 1),
-        round_to_precision((signals_available as f64 / 4.0).min(1.0), 2),
-        "Methodology transparency assessed from editorial standards, sourcing, staff disclosure, and policy evidence.".to_owned(),
-        signals_available,
-        4_usize.saturating_sub(signals_available),
-        provenance,
-        "data_available",
-    )
+    dimension_value("methodology_transparency",
+round_to_precision(weighted_score(&scores).min(100.0), 1),
+round_to_precision((signals_available as f64 / 4.0).min(1.0), 2),
+"Methodology transparency assessed from editorial standards, sourcing, staff disclosure, and policy evidence.".to_owned(),
+Signals {
+ available: signals_available,
+ missing: 4_usize.saturating_sub(signals_available),
+ },
+provenance,
+"data_available",
+)
 }
 
 fn cross_verification_alignment(data: &WikiSourceCredibilityData, now: &str) -> Value {
@@ -523,7 +532,7 @@ fn cross_verification_alignment(data: &WikiSourceCredibilityData, now: &str) -> 
         .unwrap_or(1.0);
     let deviation = (source_avg_tone - global_avg_tone) / global_stddev.max(0.01);
     let sigma_abs = deviation.abs();
-    let score = (100.0 - sigma_abs * 15.0).max(0.0).min(100.0);
+    let score = (100.0 - sigma_abs * 15.0).clamp(0.0, 100.0);
     let mut signals_available = 1;
     let mut provenance = vec![provenance_entry("gdelt_tone_deviation_vs_global", "", now)];
     if gdelt.source_avg_goldstein.is_some() && gdelt.global_avg_goldstein.is_some() {
@@ -538,8 +547,10 @@ fn cross_verification_alignment(data: &WikiSourceCredibilityData, now: &str) -> 
             "Cross-verification alignment: tone sigma={}",
             round_to_precision(deviation, 2)
         ),
-        signals_available,
-        2 - signals_available,
+        Signals {
+            available: signals_available,
+            missing: 2 - signals_available,
+        },
         provenance,
         if signals_available < 2 {
             "partial_data"
@@ -623,13 +634,18 @@ fn policy_provenance(signals: &[&Map<String, Value>], now: &str) -> Vec<Value> {
     provenance
 }
 
+/// How many of a dimension's signals were present and absent.
+struct Signals {
+    available: usize,
+    missing: usize,
+}
+
 fn dimension_value(
     dimension: &str,
     score: f64,
     confidence: f64,
     explanation: String,
-    signals_available: usize,
-    signals_missing: usize,
+    signals: Signals,
     provenance: Vec<Value>,
     status: &str,
 ) -> Value {
@@ -637,8 +653,8 @@ fn dimension_value(
         "score": score,
         "confidence": confidence,
         "explanation": explanation,
-        "signals_available": signals_available,
-        "signals_missing": signals_missing,
+        "signals_available": signals.available,
+        "signals_missing": signals.missing,
         "provenance": provenance,
         "status": status,
         "dimension": dimension,
@@ -787,6 +803,7 @@ mod tests {
             funding_type: String::new(),
             bias_rating: String::new(),
             ownership_label: String::new(),
+            site_url: String::new(),
         }
     }
 

@@ -5,7 +5,7 @@ use crate::providers::{ChatClientError, ChatCompletionClient};
 
 use super::{
     WikiScoreFuture, WikiSourceAnalysisAxis, WikiSourceAxisScore, WikiSourceOrganizationUpdates,
-    WikiSourceScorer, WikiSourceScoringError, WikiSourceScoringRequest, WikiSourceScoringResult,
+    WikiSourceScorer, WikiSourceScoringRequest, WikiSourceScoringResult,
 };
 
 const SCORER_SYSTEM_PROMPT: &str = "You are a media systems analyst. Score a news source against a source-analysis rubric using supplied context. Return valid JSON only, without markdown fences or extra prose. Keep prose direct, specific, and evidence-based.";
@@ -122,9 +122,9 @@ impl WikiSourceScorer for ConfiguredWikiSourceScorer {
     fn score_source(
         &self,
         request: WikiSourceScoringRequest,
-    ) -> WikiScoreFuture<Result<WikiSourceScoringResult, WikiSourceScoringError>> {
+    ) -> WikiScoreFuture<WikiSourceScoringResult> {
         let scorer = self.clone();
-        Box::pin(async move { Ok(scorer.score(request).await) })
+        Box::pin(async move { scorer.score(request).await })
     }
 }
 

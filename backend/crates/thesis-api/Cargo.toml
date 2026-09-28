@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+base64 = "0.22"
 axum = { version = "0.8", features = ["json", "ws"] }
 regex = "=1.13.1"
 chrono = { version = "0.4", features = ["serde"] }

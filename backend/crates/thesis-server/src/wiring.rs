@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use thesis_api::article_analysis::ArticleAnalysisState;
+use thesis_api::cache_stream::CacheStreamState;
 use thesis_api::gdelt::GdeltSyncState;
 use thesis_api::queue_digest::QueueDigestState;
 use thesis_api::source_catalog::SourceCatalogState;
@@ -10,6 +11,9 @@ use thesis_api::wiki::WikiState;
 use thesis_api::RouterSidecars;
 use thesis_db::Database;
 
+use thesis_api::websocket::WebSocketHub;
+
+use crate::ingest::RssRefreshProvider;
 use crate::providers::article_analysis::build_article_analysis_sidecars;
 use crate::providers::discovery::build_discovery_state;
 use crate::providers::entity_research::{entity_research_provider, entity_research_state};
@@ -28,8 +32,13 @@ use crate::providers::ProviderClients;
 ///
 /// Sidecars without one (semantic search, inline definitions, blind spots) keep
 /// their explicit "unavailable" responses until their providers are ported.
-pub(crate) fn build_sidecars(database: &Database, clients: &ProviderClients) -> RouterSidecars {
+pub(crate) fn build_sidecars(
+    database: &Database,
+    clients: &ProviderClients,
+    cache: CacheStreamState,
+) -> RouterSidecars {
     let mut sidecars = RouterSidecars::default()
+        .with_cache_stream(cache)
         .with_discovery(build_discovery_state(database.clone(), clients.clone()))
         .with_article_analysis(article_analysis(clients))
         .with_news_research(build_news_research_state(database.clone(), clients))
@@ -82,4 +91,12 @@ fn wiki(database: &Database, clients: &ProviderClients) -> WikiState {
     WikiState::new(Some(Arc::new(indexer))).with_enrichment(Arc::new(
         ReporterWikiEnrichmentProvider::new(database.clone(), clients.safe_http),
     ))
+}
+
+/// Cache stream state whose refresh worker runs the Rust RSS pipeline and whose updates
+/// reach `/ws` clients.
+pub(crate) fn build_cache(hub: WebSocketHub) -> CacheStreamState {
+    let state = CacheStreamState::new().with_update_publisher(Arc::new(hub));
+    let provider = RssRefreshProvider::new(state.clone(), crate::debug_setup::country_aliases());
+    state.with_refresh_provider(Arc::new(provider))
 }

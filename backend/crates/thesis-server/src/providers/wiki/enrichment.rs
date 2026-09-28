@@ -207,7 +207,6 @@ impl AtlasEntityRef {
 
 #[derive(Clone, Debug)]
 struct OwnershipEdge {
-    owned: AtlasEntityRef,
     owner: AtlasEntityRef,
     percentage: Option<f64>,
     claim_ids: Vec<String>,
@@ -255,31 +254,38 @@ fn shared_owner_findings(
         let mut by_owned = HashMap::<String, OwnershipEdge>::new();
         for record in chain_records {
             let owned = atlas_endpoint_ref(
-                &record.subject_entity_id,
-                &record.subject_record_kind,
-                &record.subject_name,
-                record.subject_rss_catalog_key.as_deref(),
-                record.subject_scoop_reporter_id.as_deref(),
-                &record.outlet_entity_id,
-                &record.outlet_catalog_key,
-                &record.outlet_name,
+                EndpointRecord {
+                    entity_id: &record.subject_entity_id,
+                    record_kind: &record.subject_record_kind,
+                    label: &record.subject_name,
+                    catalog_key: record.subject_rss_catalog_key.as_deref(),
+                    scoop_reporter_id: record.subject_scoop_reporter_id.as_deref(),
+                },
+                OutletIdentity {
+                    entity_id: &record.outlet_entity_id,
+                    catalog_key: &record.outlet_catalog_key,
+                    name: &record.outlet_name,
+                },
             );
             let owner = atlas_endpoint_ref(
-                &record.object_entity_id,
-                &record.object_record_kind,
-                &record.object_name,
-                record.object_rss_catalog_key.as_deref(),
-                record.object_scoop_reporter_id.as_deref(),
-                &record.outlet_entity_id,
-                &record.outlet_catalog_key,
-                &record.outlet_name,
+                EndpointRecord {
+                    entity_id: &record.object_entity_id,
+                    record_kind: &record.object_record_kind,
+                    label: &record.object_name,
+                    catalog_key: record.object_rss_catalog_key.as_deref(),
+                    scoop_reporter_id: record.object_scoop_reporter_id.as_deref(),
+                },
+                OutletIdentity {
+                    entity_id: &record.outlet_entity_id,
+                    catalog_key: &record.outlet_catalog_key,
+                    name: &record.outlet_name,
+                },
             );
             let (Some(owned), Some(owner)) = (owned, owner) else {
                 continue;
             };
             let percentage = record.qualifiers.0.get("pct").and_then(Value::as_f64);
             let edge = OwnershipEdge {
-                owned: owned.clone(),
                 owner,
                 percentage,
                 claim_ids: record.claim_ids.clone(),
@@ -368,16 +374,38 @@ fn atlas_endpoint_id(
     }
 }
 
+/// One end of an ownership edge as stored in the evidence graph.
+struct EndpointRecord<'a> {
+    entity_id: &'a str,
+    record_kind: &'a str,
+    label: &'a str,
+    catalog_key: Option<&'a str>,
+    scoop_reporter_id: Option<&'a str>,
+}
+
+/// The outlet whose ownership chain is being expanded.
+struct OutletIdentity<'a> {
+    entity_id: &'a str,
+    catalog_key: &'a str,
+    name: &'a str,
+}
+
 fn atlas_endpoint_ref(
-    entity_id: &str,
-    record_kind: &str,
-    label: &str,
-    catalog_key: Option<&str>,
-    scoop_reporter_id: Option<&str>,
-    outlet_entity_id: &str,
-    outlet_catalog_key: &str,
-    outlet_name: &str,
+    endpoint: EndpointRecord<'_>,
+    outlet: OutletIdentity<'_>,
 ) -> Option<AtlasEntityRef> {
+    let EndpointRecord {
+        entity_id,
+        record_kind,
+        label,
+        catalog_key,
+        scoop_reporter_id,
+    } = endpoint;
+    let OutletIdentity {
+        entity_id: outlet_entity_id,
+        catalog_key: outlet_catalog_key,
+        name: outlet_name,
+    } = outlet;
     if entity_id == outlet_entity_id {
         return Some(AtlasEntityRef {
             entity_id: format!("outlet:{outlet_catalog_key}"),
@@ -536,7 +564,7 @@ fn count_values(articles: &[Value], key: &str) -> Vec<(String, usize)> {
             counts.push((value.to_owned(), 1));
         }
     }
-    counts.sort_by(|left, right| right.1.cmp(&left.1));
+    counts.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     counts
 }
 
@@ -558,7 +586,7 @@ fn count_domains(articles: &[Value]) -> Vec<(String, usize)> {
             counts.push((host, 1));
         }
     }
-    counts.sort_by(|left, right| right.1.cmp(&left.1));
+    counts.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     counts
 }
 
@@ -996,6 +1024,7 @@ mod tests {
     use super::{
         atlas_endpoint_ref, build_activity_summary, build_career_timeline, extract_article_signals,
         fetchable_article_urls, shared_owner_findings, timeline_sort_key, AtlasEntityRef,
+        EndpointRecord, OutletIdentity,
     };
     use thesis_db::{AtlasReporterOwnershipEdgeRecord, WikiReporterBylineSummaryRecord};
 
@@ -1082,49 +1111,33 @@ mod tests {
     fn shared_owner_findings_require_two_outlets_and_aggregate_unique_claims() {
         let records = vec![
             edge(
-                "outlet-1",
-                "Example One",
-                "key-1",
-                "outlet-1",
-                "Example One",
-                "owner",
-                "Owner",
+                ("outlet-1", "Example One", "key-1"),
+                ("outlet-1", "Example One"),
+                ("owner", "Owner"),
                 0,
                 &["c1"],
                 2,
             ),
             edge(
-                "outlet-1",
-                "Example One",
-                "key-1",
-                "owner",
-                "Owner",
-                "ultimate",
-                "Ultimate",
+                ("outlet-1", "Example One", "key-1"),
+                ("owner", "Owner"),
+                ("ultimate", "Ultimate"),
                 1,
                 &["c2"],
                 3,
             ),
             edge(
-                "outlet-2",
-                "Example Two",
-                "key-2",
-                "outlet-2",
-                "Example Two",
-                "owner",
-                "Owner",
+                ("outlet-2", "Example Two", "key-2"),
+                ("outlet-2", "Example Two"),
+                ("owner", "Owner"),
                 0,
                 &["c1"],
                 5,
             ),
             edge(
-                "outlet-2",
-                "Example Two",
-                "key-2",
-                "owner",
-                "Owner",
-                "ultimate",
-                "Ultimate",
+                ("outlet-2", "Example Two", "key-2"),
+                ("owner", "Owner"),
+                ("ultimate", "Ultimate"),
                 1,
                 &["c2"],
                 7,
@@ -1149,13 +1162,9 @@ mod tests {
     }
 
     fn edge(
-        outlet_entity_id: &str,
-        outlet_name: &str,
-        outlet_catalog_key: &str,
-        subject_id: &str,
-        subject_name: &str,
-        object_id: &str,
-        object_name: &str,
+        (outlet_entity_id, outlet_name, outlet_catalog_key): (&str, &str, &str),
+        (subject_id, subject_name): (&str, &str),
+        (object_id, object_name): (&str, &str),
         depth: i32,
         claim_ids: &[&str],
         evidence_count: i64,
@@ -1244,14 +1253,18 @@ mod tests {
     #[test]
     fn endpoint_refs_keep_reporter_and_outlet_identity_and_profile_paths() {
         let reporter = atlas_endpoint_ref(
-            "person-1",
-            "person",
-            "Alice Smith",
-            None,
-            Some("reporter-17"),
-            "outlet-1",
-            "source-key",
-            "Example News",
+            EndpointRecord {
+                entity_id: "person-1",
+                record_kind: "person",
+                label: "Alice Smith",
+                catalog_key: None,
+                scoop_reporter_id: Some("reporter-17"),
+            },
+            OutletIdentity {
+                entity_id: "outlet-1",
+                catalog_key: "source-key",
+                name: "Example News",
+            },
         )
         .expect("reporter endpoint");
         assert_eq!(reporter.entity_id, "reporter:reporter-17");
@@ -1259,14 +1272,18 @@ mod tests {
         assert_eq!(reporter.profile_path, "/wiki/reporter/reporter-17");
 
         let outlet = atlas_endpoint_ref(
-            "outlet-1",
-            "publication",
-            "Example News",
-            Some("source-key"),
-            None,
-            "outlet-1",
-            "source-key",
-            "Example News",
+            EndpointRecord {
+                entity_id: "outlet-1",
+                record_kind: "publication",
+                label: "Example News",
+                catalog_key: Some("source-key"),
+                scoop_reporter_id: None,
+            },
+            OutletIdentity {
+                entity_id: "outlet-1",
+                catalog_key: "source-key",
+                name: "Example News",
+            },
         )
         .expect("outlet endpoint");
         assert_eq!(outlet.entity_id, "outlet:source-key");

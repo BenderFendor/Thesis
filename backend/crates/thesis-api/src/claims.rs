@@ -159,13 +159,6 @@ impl TryFrom<ClaimRecord> for ClaimResponse {
     }
 }
 
-#[derive(IntoParams)]
-#[into_params(parameter_in = Query)]
-struct MaterializeClaimQueryParameters {
-    #[param(required = false, default = false)]
-    complete_control_path: Option<bool>,
-}
-
 const MATERIALIZE_TOKEN_DISABLED: &str =
     "materialization is disabled: SCOOP_MATERIALIZE_TOKEN is not configured";
 const MATERIALIZE_TOKEN_INVALID: &str = "missing or invalid materialize token";
@@ -293,6 +286,13 @@ fn validate_reviewer(reviewer: &str) -> Result<(), Rejection> {
     }
 }
 
+#[derive(IntoParams)]
+#[into_params(parameter_in = Query)]
+struct MaterializeClaimQueryParameters {
+    #[param(required = false, default = false)]
+    complete_control_path: Option<bool>,
+}
+
 #[utoipa::path(
     post,
     path = "/api/wiki/evidence/claims/{claim_id}/materialize",
@@ -317,8 +317,10 @@ pub(crate) async fn materialize_claim(
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
-    let complete_control_path = match parse_complete_control_path(&uri) {
-        Ok(value) => value,
+    let params = match parse_complete_control_path(&uri) {
+        Ok(value) => MaterializeClaimQueryParameters {
+            complete_control_path: Some(value),
+        },
         Err(error) => return error.into_response(),
     };
     let reviewer = match reviewer_from_headers(&headers) {
@@ -339,7 +341,11 @@ pub(crate) async fn materialize_claim(
 
     let materialized = match state
         .database
-        .materialize_claim(&claim_id, reviewer, complete_control_path)
+        .materialize_claim(
+            &claim_id,
+            reviewer,
+            params.complete_control_path.unwrap_or(false),
+        )
         .await
     {
         Ok(record) => record,

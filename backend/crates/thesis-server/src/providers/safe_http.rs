@@ -27,7 +27,6 @@ pub(crate) struct SafeHttpResponse {
     pub(crate) headers: HeaderMap,
     pub(crate) body: Vec<u8>,
     pub(crate) final_url: String,
-    pub(crate) resolved_addresses: Vec<IpAddr>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,12 +102,10 @@ impl SafeHttpFetcher {
 
         let mut current_url = parse_http_url(url)?;
         let mut redirect_count = 0_u8;
-        let mut all_resolved_addresses = Vec::new();
 
         loop {
             let (host, port) = host_and_port(&current_url)?;
             let socket_addresses = resolve_public_addresses(host, port, timeout).await?;
-            all_resolved_addresses.extend(socket_addresses.iter().map(SocketAddr::ip));
 
             let client = Client::builder()
                 .no_proxy()
@@ -178,14 +175,11 @@ impl SafeHttpFetcher {
                 body.extend_from_slice(&chunk);
             }
 
-            all_resolved_addresses.sort_unstable();
-            all_resolved_addresses.dedup();
             return Ok(SafeHttpResponse {
                 status,
                 headers,
                 body,
                 final_url: current_url.to_string(),
-                resolved_addresses: all_resolved_addresses,
             });
         }
     }

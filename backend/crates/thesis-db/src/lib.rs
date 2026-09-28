@@ -46,7 +46,7 @@ pub use news::{
     ArticleChromaMapping, DebugArticlePage, DebugArticleRecord, DebugArticleRequest,
     ImageBackfillArticle, ImageBackfillSource, ImageBackfillUpdate, MentionedCountryArticle,
     MentionedCountryUpdate, NewsArticleRecord, NewsCursor, NewsFilter, NewsIndexRequest, NewsPage,
-    NewsPageRequest, NewsSortOrder, NewsSourceRecord, RecentNewsRequest, SearchArticleRecord,
+    NewsPageRequest, NewsSortOrder, RecentNewsRequest, SearchArticleRecord, SourceRating,
 };
 pub use news_by_country::{
     CountryArticlePage, CountryArticleRecord, CountryCountSnapshot, CountryMatchKind,
@@ -406,12 +406,10 @@ impl Database {
         news::list_recent_news(&self.pool, request).await
     }
 
-    pub async fn list_news_sources(&self) -> Result<Vec<NewsSourceRecord>, sqlx::Error> {
-        news::list_news_sources(&self.pool).await
-    }
-
-    pub async fn list_news_categories(&self) -> Result<Vec<String>, sqlx::Error> {
-        news::list_news_categories(&self.pool).await
+    pub async fn list_source_ratings(
+        &self,
+    ) -> Result<std::collections::HashMap<String, SourceRating>, sqlx::Error> {
+        news::list_source_ratings(&self.pool).await
     }
 
     pub async fn load_country_counts(

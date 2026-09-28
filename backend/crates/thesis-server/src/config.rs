@@ -34,6 +34,8 @@ pub(crate) struct RuntimeConfig {
     pub(crate) bind_address: SocketAddr,
     pub(crate) shutdown_timeout: Duration,
     pub(crate) readiness_interval: Duration,
+    /// Whether the RSS refresh scheduler runs (`THESIS_RUST_INGESTION`, default on).
+    pub(crate) ingestion_enabled: bool,
 }
 
 impl fmt::Debug for RuntimeConfig {
@@ -44,6 +46,7 @@ impl fmt::Debug for RuntimeConfig {
             .field("bind_address", &self.bind_address)
             .field("shutdown_timeout", &self.shutdown_timeout)
             .field("readiness_interval", &self.readiness_interval)
+            .field("ingestion_enabled", &self.ingestion_enabled)
             .finish()
     }
 }
@@ -117,6 +120,10 @@ impl RuntimeConfig {
             bind_address,
             shutdown_timeout: Duration::from_secs(shutdown_seconds),
             readiness_interval: Duration::from_secs(readiness_seconds),
+            ingestion_enabled: !matches!(
+                get("THESIS_RUST_INGESTION").as_deref(),
+                Some("0" | "false" | "False" | "")
+            ),
         })
     }
 }

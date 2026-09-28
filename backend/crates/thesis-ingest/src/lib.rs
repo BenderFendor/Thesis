@@ -14,5 +14,7 @@ pub mod gdelt;
 pub mod gdelt_taxonomy;
 /// Article body, metadata, and image extraction from HTML documents.
 pub mod html_extract;
+/// Adaptive fetch deadlines, poll scheduling, and cache publication rules for RSS refresh.
+pub mod refresh;
 /// Host normalization and source-host identity matching.
 pub mod source_url_guard;

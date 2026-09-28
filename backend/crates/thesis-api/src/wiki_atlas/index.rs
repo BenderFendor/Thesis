@@ -13,7 +13,7 @@ use crate::{wiki, AppState};
 use super::graph::{build_response, casefold, project};
 use super::{
     AtlasConfidenceTier, AtlasEntityType, AtlasGraphFiltersInput, AtlasIndexQuery,
-    AtlasIndexQueryParameters, AtlasIndexResponse, AtlasIndexSort, AtlasNodeResponse,
+    AtlasIndexResponse, AtlasIndexSort, AtlasNodeResponse,
 };
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
@@ -289,7 +289,17 @@ fn parse_decimal_offset(value: &str) -> Option<usize> {
     get,
     path = "/api/wiki/atlas/index",
     operation_id = "get_atlas_index_api_wiki_atlas_index_get",
-    params(AtlasIndexQueryParameters),
+    params(
+        ("entity_types" = Option<String>, Query),
+        ("q" = Option<String>, Query, max_length = 200),
+        ("country" = Option<String>, Query),
+        ("funding" = Option<String>, Query),
+        ("bias" = Option<String>, Query),
+        ("kind" = Option<String>, Query),
+        ("sort" = Option<AtlasIndexSort>, Query),
+        ("cursor" = Option<String>, Query, max_length = 100),
+        ("limit" = Option<i64>, Query, minimum = 1, maximum = 100),
+    ),
     responses(
         (status = 200, description = "Successful Response", body = AtlasIndexResponse),
         (status = 422, description = "Validation Error", body = HttpValidationError)

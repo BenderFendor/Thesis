@@ -56,9 +56,11 @@ pub(crate) async fn test_rss_parser(
         Err(response) => return response.into_response(),
     };
     let max_entries = match super::parse_integer_query(&params, "max_entries", 5, 1, 20) {
-        Ok(value) => value as usize,
+        Ok(value) => value,
         Err(error) => return super::query_validation_response(error),
     };
+    let request = RssParserTestParameters { url, max_entries };
+    let (url, max_entries) = (request.url, request.max_entries as usize);
     let Some(provider) = state.providers.parsing.as_ref() else {
         return super::provider_unavailable(PARSING_UNAVAILABLE_DETAIL);
     };

@@ -21,16 +21,6 @@ pub(super) fn normalize_reporter_name(name: &str) -> String {
     without_by.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-pub(super) fn reporter_resolver_key(name: &str, organization: Option<&str>) -> String {
-    let normalized_name = normalize_reporter_name(name).to_lowercase();
-    let organization = organization.unwrap_or_default().trim().to_lowercase();
-    if organization.is_empty() {
-        normalized_name
-    } else {
-        format!("{normalized_name}::{organization}")
-    }
-}
-
 pub(super) fn normalize_organization_name(name: &str) -> String {
     let mut without_legal_suffixes = String::with_capacity(name.len());
     let mut cursor = 0;
@@ -96,15 +86,10 @@ fn is_word_character(character: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_organization_name, normalize_reporter_name, reporter_resolver_key};
+    use super::{normalize_organization_name, normalize_reporter_name};
 
     #[test]
-    fn reporter_key_uses_organization_but_not_article_context() {
-        assert_eq!(
-            reporter_resolver_key(" By  Jane\nDoe ", Some(" Reuters ")),
-            "jane doe::reuters"
-        );
-        assert_eq!(reporter_resolver_key("Byron Smith", None), "byron smith");
+    fn reporter_names_drop_a_leading_byline_marker() {
         assert_eq!(normalize_reporter_name("by   Alex Doe"), "Alex Doe");
     }
 
