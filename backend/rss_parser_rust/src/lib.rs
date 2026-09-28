@@ -32,10 +32,8 @@ mod algorithms;
 mod blindspot;
 mod country_mentions;
 mod feed_rank;
-mod fetcher;
 mod gdelt;
 mod gdelt_taxonomy;
-mod parser;
 mod source_url_guard;
 mod topics;
 mod types;
@@ -46,8 +44,9 @@ use crate::algorithms::{
 };
 use crate::feed_rank::rank_articles;
 use crate::gdelt::{filter_gdelt_by_domain, parse_gdelt_csv};
-use crate::parser::parse_sources;
-use crate::types::{ensure_source_requests, parse_result_to_pydict};
+use crate::types::parse_result_to_pydict;
+use thesis_ingest::feed::parser::parse_sources;
+use thesis_ingest::feed::types::ensure_source_requests;
 use thesis_ingest::html_extract::{extract_article_from_html, extract_og_image_from_html};
 
 /// Fetches and parses multiple RSS/Atom feeds concurrently and returns all

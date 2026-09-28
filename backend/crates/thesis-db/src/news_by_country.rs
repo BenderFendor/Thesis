@@ -120,13 +120,13 @@ pub async fn load_country_counts(
     }
 
     let mention_rows = sqlx::query_as::<_, CountryMentionCountRow>(
-        "SELECT country, COUNT(*)::bigint AS count \
-         FROM articles, unnest(mentioned_countries) AS country \
+        "SELECT mention.country, COUNT(*)::bigint AS count \
+         FROM articles, unnest(articles.mentioned_countries) AS mention(country) \
          WHERE published_at >= $1 \
            AND mentioned_countries IS NOT NULL \
            AND cardinality(mentioned_countries) > 0 \
-         GROUP BY country \
-         ORDER BY count DESC, country ASC",
+         GROUP BY mention.country \
+         ORDER BY count DESC, mention.country ASC",
     )
     .bind(since)
     .fetch_all(pool)

@@ -112,16 +112,17 @@ impl GdeltHttpSyncProvider {
             .await?;
             let remaining = limit - records.len();
             let parse_limit = remaining.min(MAX_GDELT_SYNC_EVENT_LIMIT);
-            let parsed = tokio::task::spawn_blocking(move || {
-                parse_gdelt_export_zip(&archive, parse_limit)
-            })
-            .await
-            .map_err(|error| {
-                GdeltSyncError::Failed(format!("GDELT export decoding task failed: {error}"))
-            })?
-            .map_err(|error| {
-                GdeltSyncError::Failed(format!("could not decode GDELT export: {error}"))
-            })?;
+            let parsed =
+                tokio::task::spawn_blocking(move || parse_gdelt_export_zip(&archive, parse_limit))
+                    .await
+                    .map_err(|error| {
+                        GdeltSyncError::Failed(format!(
+                            "GDELT export decoding task failed: {error}"
+                        ))
+                    })?
+                    .map_err(|error| {
+                        GdeltSyncError::Failed(format!("could not decode GDELT export: {error}"))
+                    })?;
             records.extend(parsed);
         }
         Ok(records)
@@ -324,9 +325,11 @@ async fn read_limited_body(
         )));
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|error| {
-        GdeltSyncError::Failed(format!("could not read {resource}: {error}"))
-    })? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| GdeltSyncError::Failed(format!("could not read {resource}: {error}")))?
+    {
         append_limited_body(&mut body, &chunk, max_bytes, resource)?;
     }
     Ok(body)
@@ -377,7 +380,6 @@ fn is_gdelt_url(url: &Url) -> bool {
         && url.password().is_none()
 }
 
-
 fn best_embedding_match(ids: &[String], distances: &[f64]) -> Option<i64> {
     let mut best: Option<(i64, f64)> = None;
     for (id, distance) in ids.iter().zip(distances) {
@@ -388,8 +390,7 @@ fn best_embedding_match(ids: &[String], distances: &[f64]) -> Option<i64> {
             continue;
         };
         let similarity = 1.0 - distance;
-        if similarity > 0.0
-            && similarity >= SEMANTIC_MATCH_THRESHOLD
+        if similarity >= SEMANTIC_MATCH_THRESHOLD
             && best.is_none_or(|(_, best_similarity)| similarity > best_similarity)
         {
             best = Some((article_id, similarity));
@@ -480,7 +481,6 @@ mod tests {
     use chrono::NaiveDate;
     use thesis_api::gdelt::GdeltRecord;
 
-
     fn sample_record() -> GdeltRecord {
         GdeltRecord {
             global_event_id: "event-1".to_owned(),
@@ -497,7 +497,6 @@ mod tests {
             goldstein_scale: "2.0".to_owned(),
         }
     }
-
 
     #[test]
     fn extracts_only_export_urls_from_the_first_three_lines_and_caps_at_two() {

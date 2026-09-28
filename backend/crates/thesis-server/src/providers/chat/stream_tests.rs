@@ -42,12 +42,7 @@ mod tests {
     fn start_sse_server(
         chunks: Vec<String>,
         leave_incomplete: bool,
-    ) -> (
-        String,
-        Receiver<String>,
-        Receiver<()>,
-        JoinHandle<()>,
-    ) {
+    ) -> (String, Receiver<String>, Receiver<()>, JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback fixture");
         let address = listener.local_addr().expect("fixture address");
         let (request_sender, request_receiver) = mpsc::channel();
@@ -112,7 +107,9 @@ mod tests {
             assert_ne!(bytes_read, 0, "client closed before sending the request");
             request.extend_from_slice(&buffer[..bytes_read]);
             if body_start.is_none() {
-                if let Some(header_end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+                if let Some(header_end) =
+                    request.windows(4).position(|window| window == b"\r\n\r\n")
+                {
                     let headers = String::from_utf8_lossy(&request[..header_end]);
                     content_length = headers
                         .lines()
@@ -254,7 +251,11 @@ mod tests {
         let mut stream = client.stream(request("llamacpp"));
 
         assert_eq!(
-            stream.next().await.expect("malformed frame event").unwrap_err(),
+            stream
+                .next()
+                .await
+                .expect("malformed frame event")
+                .unwrap_err(),
             ChatClientError::InvalidResponse
         );
         requests
@@ -290,8 +291,11 @@ mod tests {
             .recv_timeout(Duration::from_secs(2))
             .expect("server captured request");
         drop(stream);
-        disconnected
-            .recv_timeout(Duration::from_secs(3))
+        // Wait off the runtime thread: hyper's connection task must keep running to
+        // close the socket, and a blocking `recv_timeout` here would starve it.
+        tokio::task::spawn_blocking(move || disconnected.recv_timeout(Duration::from_secs(3)))
+            .await
+            .expect("blocking wait joins")
             .expect("dropping stream closes upstream connection");
         server.join().expect("server thread");
 

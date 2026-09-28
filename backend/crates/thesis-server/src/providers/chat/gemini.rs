@@ -1,7 +1,7 @@
 use reqwest::Url;
 use serde_json::{json, Map, Value};
 
-use super::{ChatClientError, ChatCompletion, ChatCompletionRequest, ChatMessage, ChatRole, ChatToolCall};
+use super::{ChatClientError, ChatCompletion, ChatCompletionRequest, ChatRole, ChatToolCall};
 
 pub(super) fn request_body(
     request: &ChatCompletionRequest,
@@ -39,7 +39,10 @@ pub(super) fn request_body(
                 }
             }
             ChatRole::Tool => {
-                let name = message.name.as_deref().ok_or(ChatClientError::InvalidRequest)?;
+                let name = message
+                    .name
+                    .as_deref()
+                    .ok_or(ChatClientError::InvalidRequest)?;
                 let mut response = Map::new();
                 response.insert(
                     "content".to_owned(),

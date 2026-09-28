@@ -2,13 +2,18 @@ use std::env;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::sync::LazyLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use reqwest::header::{AUTHORIZATION, USER_AGENT};
 use reqwest::{Client, RequestBuilder};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use thesis_api::queue_digest::{QueueDigestError, QueueDigestFuture, QueueDigestProvider};
+
+use crate::providers::llm_logs::{next_request_id, LlmCallLogger};
+
+/// Service name Python's shared LLM client records for digest calls.
+const LOG_SERVICE: &str = "queue_digest";
 
 const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
 const OPENROUTER_DEFAULT_MODEL: &str = "z-ai/glm-4.5-air:free";
@@ -49,27 +54,72 @@ struct ProviderConfiguration {
 pub(crate) struct QueueDigestHttpProvider {
     client: Client,
     configuration: Arc<ProviderConfiguration>,
+    logs: LlmCallLogger,
 }
 
 impl QueueDigestHttpProvider {
-    pub(crate) fn from_env(client: Client) -> Option<Self> {
+    pub(crate) fn from_env(client: Client, logs: LlmCallLogger) -> Option<Self> {
         let backend = env::var("LLM_BACKEND").unwrap_or_else(|_| "openrouter".to_owned());
         let configuration = configuration_from_env(&backend, |name| env::var(name).ok())?;
-        Some(Self::new(client, configuration))
+        Some(Self::new(client, configuration, logs))
     }
 
-    fn new(client: Client, configuration: ProviderConfiguration) -> Self {
+    fn new(client: Client, configuration: ProviderConfiguration, logs: LlmCallLogger) -> Self {
         Self {
             client,
             configuration: Arc::new(configuration),
+            logs,
         }
     }
 
+    /// Send one completion and record it in `llm_calls.log`, as Python's
+    /// shared LLM client does for `service_name="queue_digest"`.
     async fn generate_request(
         &self,
         system_prompt: String,
         user_prompt: String,
     ) -> Result<String, QueueDigestError> {
+        let request_id = next_request_id();
+        let model = self.configuration.model.clone();
+        let messages = vec![
+            json!({"role": "system", "content": system_prompt}),
+            json!({"role": "user", "content": user_prompt}),
+        ];
+        let started = Instant::now();
+        let result = self.send_completion(system_prompt, user_prompt).await;
+        let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let logged = match &result {
+            Ok((_, finish_reason)) => self.logs.success(
+                &request_id,
+                LOG_SERVICE,
+                &model,
+                &messages,
+                duration_ms,
+                finish_reason.as_deref(),
+            ),
+            Err(failure) => self.logs.failure(
+                &request_id,
+                LOG_SERVICE,
+                &model,
+                &messages,
+                duration_ms,
+                failure.error_type(),
+                &failure.to_string(),
+            ),
+        };
+        if let Err(error) = logged {
+            tracing::warn!(%error, "queue digest LLM call log write failed");
+        }
+        result
+            .map(|(content, _)| content)
+            .map_err(|_| QueueDigestError)
+    }
+
+    async fn send_completion(
+        &self,
+        system_prompt: String,
+        user_prompt: String,
+    ) -> Result<(String, Option<String>), DigestCallError> {
         let endpoint = format!(
             "{}/chat/completions",
             self.configuration.base_url.trim_end_matches('/')
@@ -96,17 +146,20 @@ impl QueueDigestHttpProvider {
         let response = request
             .send()
             .await
-            .map_err(|_| QueueDigestError)?
+            .map_err(DigestCallError::Request)?
             .error_for_status()
-            .map_err(|_| QueueDigestError)?;
+            .map_err(DigestCallError::Request)?;
         let completion: ChatCompletionResponse =
-            response.json().await.map_err(|_| QueueDigestError)?;
+            response.json().await.map_err(DigestCallError::Request)?;
         let choice = completion
             .choices
             .into_iter()
             .next()
-            .ok_or(QueueDigestError)?;
-        Ok(choice.message.content.unwrap_or_default())
+            .ok_or(DigestCallError::NoChoices)?;
+        Ok((
+            choice.message.content.unwrap_or_default(),
+            choice.finish_reason,
+        ))
     }
 }
 
@@ -194,6 +247,37 @@ struct ChatCompletionResponse {
 #[derive(Deserialize)]
 struct ChatChoice {
     message: ChatMessage,
+    #[serde(default)]
+    finish_reason: Option<String>,
+}
+
+/// Why one digest completion failed, named like Python's exception types in the log.
+#[derive(Debug)]
+enum DigestCallError {
+    Request(reqwest::Error),
+    NoChoices,
+}
+
+impl DigestCallError {
+    fn error_type(&self) -> &'static str {
+        match self {
+            Self::Request(error) if error.is_timeout() => "APITimeoutError",
+            Self::Request(error) if error.is_status() => "APIStatusError",
+            Self::Request(_) => "APIConnectionError",
+            Self::NoChoices => "RuntimeError",
+        }
+    }
+}
+
+impl std::fmt::Display for DigestCallError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Request(error) => write!(formatter, "{error}"),
+            Self::NoChoices => {
+                formatter.write_str("Failed to generate digest: invalid API response")
+            }
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -316,6 +400,9 @@ mod tests {
                 model: model.to_owned(),
                 request_timeout: Duration::from_secs(30),
             },
+            crate::providers::llm_logs::LlmCallLogger::for_session_directory(
+                std::env::temp_dir().join(format!("queue-digest-tests-{}", std::process::id())),
+            ),
         )
     }
 

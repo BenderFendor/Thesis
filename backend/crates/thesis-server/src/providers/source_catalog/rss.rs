@@ -132,7 +132,7 @@ fn last_case_insensitive_end(xml: &str, closing_tag: &str) -> Option<usize> {
                 .filter(|value| value.eq_ignore_ascii_case(closing_tag))
                 .map(|_| start + closing_tag.len())
         })
-        .last()
+        .next_back()
 }
 
 #[cfg(test)]

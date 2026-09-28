@@ -2,23 +2,22 @@ mod external_search;
 mod retrieval;
 mod stream;
 
-pub(super) use external_search::{
+use external_search::{
     is_ddg_challenge, normalize_gdelt_articles, parse_duckduckgo_results, read_limited_body,
 };
-pub(super) use retrieval::{
+use retrieval::{
     article_record_to_value, ArticleDeduper, NewsResearchProviderImpl, RetrievalResult,
 };
-pub(super) use stream::ProviderStreamState;
+use stream::ProviderStreamState;
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
-use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::{Body, Bytes};
 use chrono::{NaiveDateTime, Utc};
-use futures_util::{stream, Stream, StreamExt};
+use futures_util::StreamExt;
 use reqwest::Url;
 use serde_json::{json, Map, Value};
 use thesis_api::chroma::{ChromaInclude, ChromaQueryRequest, ChromaUpsertRequest};
@@ -32,8 +31,8 @@ use thesis_ingest::article_analysis::extract_article_response;
 use tracing::warn;
 
 use super::chat::{
-    ChatCompletion, ChatCompletionRequest, ChatMessage, ChatRole, ChatStreamEvent, ChatTool,
-    ChatToolCall,
+    ChatCompletion, ChatCompletionRequest, ChatCompletionStream, ChatMessage, ChatRole,
+    ChatStreamEvent, ChatTool, ChatToolCall,
 };
 use super::{ChatClientError, ChatCompletionClient, ProviderClients};
 
@@ -75,10 +74,11 @@ const INTERNAL_SEARCH_TOOL_DESCRIPTION: &str = "Find articles in Scoop's databas
 const GDELT_CONTEXT_TOOL_DESCRIPTION: &str = "Search GDELT Context 2.0 for current-event snippets.";
 const GDELT_DOC_TOOL_DESCRIPTION: &str = "Search GDELT DOC 2.0 for current-event articles.";
 const WEB_SEARCH_TOOL_DESCRIPTION: &str = "Perform general web search for recent context.";
-const NEWS_SEARCH_TOOL_DESCRIPTION: &str = "Search GDELT first and fall back to DuckDuckGo news for current stories.";
+const NEWS_SEARCH_TOOL_DESCRIPTION: &str =
+    "Search GDELT first and fall back to DuckDuckGo news for current stories.";
 const FETCH_ARTICLE_TOOL_DESCRIPTION: &str = "Read an article URL returned by search. Uses stored archive text first. Returns source URL, title and text for citation and comparison. Publisher retrieval is used when no archive text exists; errors mean the article was not read. Compare specific claims and framing, not assumed outlet positions.";
-const RAG_INDEX_TOOL_DESCRIPTION: &str = "Persist fresh documents into the vector store for future internal search.";
-
+const RAG_INDEX_TOOL_DESCRIPTION: &str =
+    "Persist fresh documents into the vector store for future internal search.";
 
 pub(crate) fn build_news_research_state(
     database: Database,
@@ -123,7 +123,7 @@ impl NewsResearchProvider for NewsResearchProviderImpl {
             provider: self.clone(),
             input,
         };
-        Body::from_stream(stream::unfold(state, |state| async move {
+        Body::from_stream(futures_util::stream::unfold(state, |state| async move {
             state.next_chunk().await
         }))
     }
@@ -132,7 +132,6 @@ impl NewsResearchProvider for NewsResearchProviderImpl {
         self.clients.chat.is_some() && !self.catalog.models.is_empty()
     }
 }
-
 
 fn truthy_string(value: Option<&Value>) -> Option<String> {
     let value = value?.as_str()?;
@@ -194,9 +193,7 @@ fn finalizer_system_prompt() -> String {
     system_prompt(
         "news analyst",
         "Produce the final response from the research context.",
-        &format!(
-            "{PROVIDED_CONTEXT_ONLY_RULES}\n\nInclude URLs in citations when possible."
-        ),
+        &format!("{PROVIDED_CONTEXT_ONLY_RULES}\n\nInclude URLs in citations when possible."),
         &format!("{ANSWER_SECTION_RULE}\n\n{TEXT_OUTPUT_RULES}"),
     )
 }
@@ -323,7 +320,7 @@ struct ToolCallFragment {
 }
 
 struct ActiveChatStream {
-    stream: Pin<Box<dyn Stream<Item = Result<ChatStreamEvent, ChatClientError>> + Send>>,
+    stream: ChatCompletionStream,
     request: ChatCompletionRequest,
     mode: AgentMode,
     content: String,
@@ -458,7 +455,11 @@ impl ResearchAgent {
             model: self.model.model.clone(),
             session_id: Some(self.session_id.clone()),
             messages,
-            tools: if uses_tools { research_tools() } else { Vec::new() },
+            tools: if uses_tools {
+                research_tools()
+            } else {
+                Vec::new()
+            },
             tool_choice: (mode == AgentMode::ToolRouter).then(|| json!("required")),
             parallel_tool_calls: (self.model.provider == "llamacpp").then_some(false),
             max_tokens: None,
@@ -521,7 +522,7 @@ impl ResearchAgent {
             self.thinking_steps.push(ThinkingStep {
                 r#type: "action".to_owned(),
                 content: action.clone(),
-                timestamp: timestamp(),
+                timestamp: timestamp.clone(),
             });
             if streaming {
                 self.queue_tool_start_event(call, &action);
@@ -567,7 +568,7 @@ impl ResearchAgent {
             self.pending_events.push_back(json!({
                 "type": "thinking",
                 "content": content,
-                "timestamp": timestamp()
+                "timestamp": timestamp.clone()
             }));
         }
         if streaming && call_mode != AgentMode::FinalPending {
@@ -641,13 +642,8 @@ impl ResearchAgent {
             .enumerate()
             .filter_map(|(index, snippet)| {
                 let compact = snippet.trim();
-                (!compact.is_empty()).then(|| {
-                    format!(
-                        "Evidence {}:\n{}",
-                        index + 1,
-                        take_chars(compact, 1_800)
-                    )
-                })
+                (!compact.is_empty())
+                    .then(|| format!("Evidence {}:\n{}", index + 1, take_chars(compact, 1_800)))
             })
             .collect::<Vec<_>>()
             .join("\n\n");
@@ -729,11 +725,15 @@ impl ResearchAgent {
                         name,
                         arguments,
                     })) => {
-                        let fragment = active.fragments.entry(index).or_insert_with(|| ToolCallFragment {
-                            id: None,
-                            name: None,
-                            arguments: String::new(),
-                        });
+                        let fragment =
+                            active
+                                .fragments
+                                .entry(index)
+                                .or_insert_with(|| ToolCallFragment {
+                                    id: None,
+                                    name: None,
+                                    arguments: String::new(),
+                                });
                         if id.is_some() {
                             fragment.id = id;
                         }
@@ -786,7 +786,9 @@ impl ResearchAgent {
                         }
                         return Err(chat_error_message(&error));
                     }
-                    None => return Err("research model stream ended without a finish event".to_owned()),
+                    None => {
+                        return Err("research model stream ended without a finish event".to_owned())
+                    }
                 }
             }
 
@@ -895,7 +897,7 @@ impl ResearchAgent {
             self.pending_events.push_back(json!({
                 "type": "articles_json",
                 "data": serde_json::to_string(&payload).expect("JSON values are serializable"),
-                "timestamp": timestamp()
+                "timestamp": timestamp.clone()
             }));
         }
         self.pending_events.push_back(json!({
@@ -909,7 +911,7 @@ impl ResearchAgent {
                 "referenced_articles": self.referenced_articles,
                 "source_providers": self.source_providers
             },
-            "timestamp": timestamp()
+            "timestamp": timestamp.clone()
         }));
     }
 }
@@ -944,8 +946,7 @@ impl ResearchAgent {
             } else {
                 self.tool_history.insert(tool_key.clone());
                 if let Some(query) = search_query_for_tool(&call.name, &call.arguments) {
-                    self.search_query_keys
-                        .insert(normalize_search_query(query));
+                    self.search_query_keys.insert(normalize_search_query(query));
                 }
                 let result = self.execute_tool(&call.name, &call.arguments).await;
                 let result = self
@@ -1023,21 +1024,16 @@ impl ResearchAgent {
             if self.tool_history.len() >= MAX_RESEARCH_STREAM_TOOL_CALLS {
                 break;
             }
-            let Some(fallback_arguments) =
-                fallback_tool_arguments(fallback_name, arguments)
-            else {
+            let Some(fallback_arguments) = fallback_tool_arguments(fallback_name, arguments) else {
                 continue;
             };
             let fallback_key = tool_call_key(fallback_name, &fallback_arguments);
             if !self.tool_history.insert(fallback_key) {
                 continue;
             }
-            let fallback_result = self
-                .execute_tool(fallback_name, &fallback_arguments)
-                .await;
-            result = format!(
-                "{result}\n\nAutomatic fallback via {fallback_name}:\n{fallback_result}"
-            );
+            let fallback_result = self.execute_tool(fallback_name, &fallback_arguments).await;
+            result =
+                format!("{result}\n\nAutomatic fallback via {fallback_name}:\n{fallback_result}");
             current_name = fallback_name;
             current_result = fallback_result;
         }
@@ -1062,9 +1058,11 @@ impl ResearchAgent {
     async fn execute_tool(&mut self, name: &str, arguments: &Value) -> String {
         match name {
             "search_internal_news" => {
-                let query = argument_string(arguments, "query").unwrap_or(&self.query);
-                let top_k = argument_usize(arguments, "top_k", 5)
-                    .clamp(1, INTERNAL_KEYWORD_LIMIT as usize);
+                let query = argument_string(arguments, "query")
+                    .map_or_else(|| self.query.clone(), str::to_owned);
+                let query = query.as_str();
+                let top_k =
+                    argument_usize(arguments, "top_k", 5).clamp(1, INTERNAL_KEYWORD_LIMIT as usize);
                 match self.search_internal_news(query, top_k).await {
                     Ok(results) if results.is_empty() => {
                         "No relevant articles found in internal archive.".to_owned()
@@ -1078,16 +1076,16 @@ impl ResearchAgent {
             "gdelt_context_search" => {
                 let query = argument_string(arguments, "query").unwrap_or(&self.query);
                 let limit = argument_usize(arguments, "max_results", 10).clamp(1, 10);
-                let timespan = argument_string(arguments, "timespan")
-                    .unwrap_or(GDELT_DEFAULT_TIMESPAN);
+                let timespan =
+                    argument_string(arguments, "timespan").unwrap_or(GDELT_DEFAULT_TIMESPAN);
                 let results = self.gdelt_search(query, limit, timespan, "context").await;
                 self.search_tool_result("gdelt", "GDELT context search", results)
             }
             "gdelt_doc_search" => {
                 let query = argument_string(arguments, "query").unwrap_or(&self.query);
                 let limit = argument_usize(arguments, "max_results", 10).clamp(1, 10);
-                let timespan = argument_string(arguments, "timespan")
-                    .unwrap_or(GDELT_DEFAULT_TIMESPAN);
+                let timespan =
+                    argument_string(arguments, "timespan").unwrap_or(GDELT_DEFAULT_TIMESPAN);
                 let results = self.gdelt_search(query, limit, timespan, "doc").await;
                 self.search_tool_result("gdelt", "GDELT doc search", results)
             }
@@ -1164,17 +1162,16 @@ impl ResearchAgent {
             let mut ranked = self
                 .articles
                 .iter()
-                .map(|article| {
-                    (
-                        article_search_score(article, &terms),
-                        article.clone(),
-                    )
-                })
+                .map(|article| (article_search_score(article, &terms), article.clone()))
                 .filter(|(score, _)| *score > 0)
                 .collect::<Vec<_>>();
             ranked.sort_by(|left, right| right.0.cmp(&left.0));
             let cached = if ranked.is_empty() {
-                self.articles.iter().take(top_k).cloned().collect::<Vec<_>>()
+                self.articles
+                    .iter()
+                    .take(top_k)
+                    .cloned()
+                    .collect::<Vec<_>>()
             } else {
                 ranked
                     .into_iter()
@@ -1189,10 +1186,7 @@ impl ResearchAgent {
                 .map(|record| {
                     let mut article = article_record_to_value(record);
                     if let Some(object) = article.as_object_mut() {
-                        object.insert(
-                            "retrieval_method".to_owned(),
-                            json!("keyword_postgres"),
-                        );
+                        object.insert("retrieval_method".to_owned(), json!("keyword_postgres"));
                     }
                     article
                 })
@@ -1240,7 +1234,6 @@ impl ResearchAgent {
             Err(error) => format!("{label} failed: {error}"),
         }
     }
-
 
     async fn search_current_news(
         &self,
@@ -1312,7 +1305,10 @@ impl ResearchAgent {
         let body = read_limited_body(response, MAX_GDELT_RESPONSE_BYTES).await?;
         if !status.is_success() {
             let detail = String::from_utf8_lossy(&body);
-            return Err(format!("GDELT returned HTTP {status}: {}", take_chars(&detail, 300)));
+            return Err(format!(
+                "GDELT returned HTTP {status}: {}",
+                take_chars(&detail, 300)
+            ));
         }
         let payload: Value = serde_json::from_slice(&body)
             .map_err(|error| format!("GDELT returned invalid JSON: {error}"))?;
@@ -1408,7 +1404,9 @@ impl ResearchAgent {
             extraction.text.as_deref().unwrap_or_default(),
             INTERNAL_ARTICLE_CHARS,
         );
-        let title = extraction.title.unwrap_or_else(|| "Untitled article".to_owned());
+        let title = extraction
+            .title
+            .unwrap_or_else(|| "Untitled article".to_owned());
         let article = json!({
             "url": response.final_url,
             "link": response.final_url,
@@ -1550,18 +1548,28 @@ impl ResearchAgent {
         }
         let mut article = article.clone();
         if let Some(object) = article.as_object_mut() {
-            object.entry("title").or_insert_with(|| json!("Untitled article"));
-            object.entry("category").or_insert_with(|| json!("external"));
+            object
+                .entry("title")
+                .or_insert_with(|| json!("Untitled article"));
+            object
+                .entry("category")
+                .or_insert_with(|| json!("external"));
         }
         self.referenced_articles.push(article);
     }
-
 }
 
 fn initial_messages(query: &str, history: Option<Value>, provider: &str) -> Vec<ChatMessage> {
     let mut messages = vec![message(ChatRole::System, research_system_prompt())];
     if let Some(history) = history.and_then(|value| value.as_array().cloned()) {
-        for entry in history.iter().rev().take(12).collect::<Vec<_>>().into_iter().rev() {
+        for entry in history
+            .iter()
+            .rev()
+            .take(12)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+        {
             let role = match entry.get("role").and_then(Value::as_str) {
                 Some("user") => ChatRole::User,
                 Some("assistant") => ChatRole::Assistant,
@@ -1592,7 +1600,10 @@ fn message(role: ChatRole, content: impl Into<String>) -> ChatMessage {
 }
 
 fn replace_system_message(messages: &mut Vec<ChatMessage>, content: String) {
-    if let Some(index) = messages.iter().position(|message| message.role == ChatRole::System) {
+    if let Some(index) = messages
+        .iter()
+        .position(|message| message.role == ChatRole::System)
+    {
         messages[index].content = Some(content);
         messages[index].tool_calls.clear();
         messages[index].tool_call_id = None;
@@ -1630,7 +1641,10 @@ fn final_model_messages(messages: &[ChatMessage]) -> Vec<ChatMessage> {
         message.name = None;
     }
     result.retain(|message| {
-        message.content.as_deref().is_some_and(|content| !content.trim().is_empty())
+        message
+            .content
+            .as_deref()
+            .is_some_and(|content| !content.trim().is_empty())
     });
     replace_system_message(&mut result, finalizer_system_prompt());
     result
@@ -1638,7 +1652,10 @@ fn final_model_messages(messages: &[ChatMessage]) -> Vec<ChatMessage> {
 
 fn sanitize_messages_for_provider(messages: &mut Vec<ChatMessage>, provider: &str) {
     messages.retain(|message| {
-        message.content.as_deref().is_some_and(|content| !content.trim().is_empty())
+        message
+            .content
+            .as_deref()
+            .is_some_and(|content| !content.trim().is_empty())
             || !message.tool_calls.is_empty()
     });
     if provider == "llamacpp" {
@@ -1725,13 +1742,16 @@ fn timestamp() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
-fn new_tool_calls(
-    calls: &[ChatToolCall],
-    logged: &mut HashSet<String>,
-) -> Vec<ChatToolCall> {
+fn new_tool_calls(calls: &[ChatToolCall], logged: &mut HashSet<String>) -> Vec<ChatToolCall> {
     calls
         .iter()
-        .filter(|call| logged.insert(format!("{}:{}", call.id, tool_call_key(&call.name, &call.arguments))))
+        .filter(|call| {
+            logged.insert(format!(
+                "{}:{}",
+                call.id,
+                tool_call_key(&call.name, &call.arguments)
+            ))
+        })
         .cloned()
         .collect()
 }
@@ -1919,8 +1939,7 @@ fn answer_denies_available_context(answer: &str) -> bool {
 
 fn sanitize_final_answer(answer: &str) -> String {
     let cleaned = answer
-        .replace('—', "-")
-        .replace('–', "-")
+        .replace(['—', '–'], "-")
         .replace("```markdown", "")
         .replace("```", "")
         .trim()
@@ -1950,8 +1969,10 @@ fn grounded_fallback_answer(query: &str, articles: &[Value]) -> String {
 }
 
 fn context_snippet_line(article: &Value) -> String {
-    let title = truthy_string(article.get("title")).unwrap_or_else(|| "Untitled article".to_owned());
-    let source = truthy_string(article.get("source")).unwrap_or_else(|| "Unknown source".to_owned());
+    let title =
+        truthy_string(article.get("title")).unwrap_or_else(|| "Untitled article".to_owned());
+    let source =
+        truthy_string(article.get("source")).unwrap_or_else(|| "Unknown source".to_owned());
     let date = truthy_string(article.get("published"))
         .or_else(|| truthy_string(article.get("published_at")))
         .unwrap_or_default();
@@ -1994,7 +2015,7 @@ fn pretty_structured_articles_block(payload: &Value) -> String {
     if payload
         .get("articles")
         .and_then(Value::as_array)
-        .map_or(true, Vec::is_empty)
+        .is_none_or(Vec::is_empty)
     {
         return String::new();
     }
@@ -2026,7 +2047,9 @@ fn register_article_lookup(lookup: &mut HashMap<String, Value>, article: &Value)
         .map(value_to_string)
         .filter(|id| !id.is_empty())
     {
-        lookup.entry(format!("id:{id}")).or_insert_with(|| article.clone());
+        lookup
+            .entry(format!("id:{id}"))
+            .or_insert_with(|| article.clone());
     }
 }
 
@@ -2035,11 +2058,18 @@ fn article_url(article: &Value) -> Option<String> {
 }
 
 fn article_content(article: &Value) -> Option<&str> {
-    ["content", "text", "summary", "description", "context_snippet", "sentence"]
-        .iter()
-        .find_map(|key| article.get(*key).and_then(Value::as_str))
-        .map(str::trim)
-        .filter(|content| !content.is_empty())
+    [
+        "content",
+        "text",
+        "summary",
+        "description",
+        "context_snippet",
+        "sentence",
+    ]
+    .iter()
+    .find_map(|key| article.get(*key).and_then(Value::as_str))
+    .map(str::trim)
+    .filter(|content| !content.is_empty())
 }
 
 fn search_query_for_tool<'a>(name: &str, arguments: &'a Value) -> Option<&'a str> {
@@ -2189,11 +2219,9 @@ fn normalize_url(url: &str) -> String {
 }
 
 fn stable_hash(value: &str) -> String {
-    let hash = value
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-        });
+    let hash = value.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    });
     format!("{hash:016x}")
 }
 
@@ -2201,7 +2229,6 @@ fn numeric_article_id(identity: &str) -> i64 {
     let value = u64::from_str_radix(&stable_hash(identity), 16).unwrap_or(1);
     (value & i64::MAX as u64).max(1) as i64
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -2219,10 +2246,7 @@ mod tests {
             "search_internal_news",
             &json!({"query": "  Climate  CHANGE "}),
         );
-        let second = tool_call_key(
-            "search_internal_news",
-            &json!({"query": "climate change"}),
-        );
+        let second = tool_call_key("search_internal_news", &json!({"query": "climate change"}));
 
         assert_eq!(first, second);
         assert!(search_queries_similar(
@@ -2248,10 +2272,7 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert_eq!(results[0]["url"], "https://example.com/report");
         assert_eq!(results[0]["title"], "Climate & policy update");
-        assert_eq!(
-            results[0]["summary"],
-            "A new policy was announced today."
-        );
+        assert_eq!(results[0]["summary"], "A new policy was announced today.");
         assert_eq!(results[0]["provider"], "duckduckgo");
     }
 
@@ -2275,8 +2296,14 @@ mod tests {
         );
 
         assert_eq!(results.len(), 1);
-        assert_eq!(results[0]["summary"], "The updated forecast covers the next quarter.");
-        assert_eq!(results[0]["context_snippet"], "The updated forecast covers the next quarter.");
+        assert_eq!(
+            results[0]["summary"],
+            "The updated forecast covers the next quarter."
+        );
+        assert_eq!(
+            results[0]["context_snippet"],
+            "The updated forecast covers the next quarter."
+        );
         assert_eq!(results[0]["provider"], "gdelt");
         assert_eq!(results[0]["url"], results[0]["link"]);
     }
@@ -2307,7 +2334,10 @@ mod tests {
         recover_llamacpp_messages(&mut messages);
 
         assert_eq!(
-            messages.iter().map(|message| message.role.clone()).collect::<Vec<_>>(),
+            messages
+                .iter()
+                .map(|message| message.role)
+                .collect::<Vec<_>>(),
             vec![
                 ChatRole::System,
                 ChatRole::Assistant,
@@ -2315,14 +2345,12 @@ mod tests {
                 ChatRole::Assistant
             ]
         );
-        assert!(messages[2]
-            .content
-            .as_deref()
-            .is_some_and(|content| content.contains("first result") && content.contains("second result")));
-        assert!(messages[3]
-            .content
-            .as_deref()
-            .is_some_and(|content| content.contains("short answer") && content.contains("more detail")));
+        assert!(messages[2].content.as_deref().is_some_and(|content| content
+            .contains("first result")
+            && content.contains("second result")));
+        assert!(messages[3].content.as_deref().is_some_and(|content| content
+            .contains("short answer")
+            && content.contains("more detail")));
     }
 
     #[test]
@@ -2353,7 +2381,9 @@ mod tests {
         let final_messages = final_model_messages(&messages);
 
         assert_eq!(final_messages.len(), 3);
-        assert!(final_messages.iter().all(|message| message.role != ChatRole::Tool));
+        assert!(final_messages
+            .iter()
+            .all(|message| message.role != ChatRole::Tool));
         assert!(final_messages[0]
             .content
             .as_deref()
@@ -2370,7 +2400,9 @@ mod tests {
         assert!(has_answer_section(&answer));
         assert!(answer.starts_with("## Answer"));
         assert!(answer.contains("finding - with a source."));
-        assert!(!has_answer_section("The word answer appears in this paragraph."));
+        assert!(!has_answer_section(
+            "The word answer appears in this paragraph."
+        ));
     }
 
     #[test]

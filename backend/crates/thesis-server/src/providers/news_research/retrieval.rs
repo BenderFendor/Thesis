@@ -65,7 +65,9 @@ impl NewsResearchProviderImpl {
             self.database
                 .search_news_articles_by_keyword(query, KEYWORD_LIMIT)
                 .await
-                .map_err(|error| provider_failed(format!("keyword article search failed: {error}")))?
+                .map_err(|error| {
+                    provider_failed(format!("keyword article search failed: {error}"))
+                })?
         };
 
         let semantic_ids = semantic_hits
@@ -78,7 +80,9 @@ impl NewsResearchProviderImpl {
             self.database
                 .load_news_articles_by_ids(&semantic_ids)
                 .await
-                .map_err(|error| provider_failed(format!("semantic article lookup failed: {error}")))?
+                .map_err(|error| {
+                    provider_failed(format!("semantic article lookup failed: {error}"))
+                })?
         };
         let semantic_record_map = semantic_records
             .into_iter()
@@ -89,7 +93,9 @@ impl NewsResearchProviderImpl {
             self.database
                 .list_recent_news_research_articles(RECENT_LIMIT)
                 .await
-                .map_err(|error| provider_failed(format!("recent article search failed: {error}")))?
+                .map_err(|error| {
+                    provider_failed(format!("recent article search failed: {error}"))
+                })?
         } else {
             Vec::new()
         };
@@ -107,7 +113,9 @@ impl NewsResearchProviderImpl {
                     .iter()
                     .find(|hit| article.get("id").and_then(Value::as_i64) == Some(hit.article_id));
                 if let Some(hit) = hit {
-                    let object = article.as_object_mut().expect("article projection is an object");
+                    let object = article
+                        .as_object_mut()
+                        .expect("article projection is an object");
                     object.insert(
                         "retrieval_method".to_owned(),
                         Value::String("semantic_vector_store".to_owned()),
@@ -253,17 +261,20 @@ impl NewsResearchProviderImpl {
         Ok(hits)
     }
 
-    pub(super) fn resolve_model(&self, model_id: Option<&str>) -> Result<ResearchModelOption, NewsResearchError> {
+    pub(super) fn resolve_model(
+        &self,
+        model_id: Option<&str>,
+    ) -> Result<ResearchModelOption, NewsResearchError> {
         if self.catalog.models.is_empty() {
-            return Err(provider_failed("No research model is configured on the backend."));
+            return Err(provider_failed(
+                "No research model is configured on the backend.",
+            ));
         }
         let selected_id = match model_id {
             Some(id) => id,
-            None => self
-                .catalog
-                .default
-                .as_deref()
-                .ok_or_else(|| provider_failed("No research model is configured on the backend."))?,
+            None => self.catalog.default.as_deref().ok_or_else(|| {
+                provider_failed("No research model is configured on the backend.")
+            })?,
         };
         self.catalog
             .models
@@ -443,16 +454,15 @@ fn naive_datetime_to_value(value: Option<NaiveDateTime>) -> Value {
 }
 
 fn optional_string_value(value: Option<&str>) -> Value {
-    value.map(|value| Value::String(value.to_owned())).unwrap_or(Value::Null)
+    value
+        .map(|value| Value::String(value.to_owned()))
+        .unwrap_or(Value::Null)
 }
 fn vector_store_enabled(value: Option<&str>) -> bool {
     !matches!(value, Some("0" | "false" | "False" | ""))
 }
 
-async fn vector_store_available(
-    enabled: bool,
-    chroma: &thesis_api::chroma::ChromaClient,
-) -> bool {
+async fn vector_store_available(enabled: bool, chroma: &thesis_api::chroma::ChromaClient) -> bool {
     enabled && chroma.heartbeat().await.is_ok()
 }
 

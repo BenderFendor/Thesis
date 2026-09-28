@@ -9,7 +9,7 @@ use super::super::llm_logs::next_request_id;
 use super::openai;
 use super::{
     elapsed_millis, error_log_message, map_reqwest_error, ChatBackend, ChatClientError,
-    ChatCompletionClient, ChatCompletionRequest, ChatMessage, ChatStreamEvent, ChatToolCall,
+    ChatCompletionClient, ChatCompletionRequest, ChatStreamEvent, ChatToolCall,
 };
 
 #[derive(Default)]
@@ -41,11 +41,7 @@ pub(super) struct ChatStreamState {
 
 impl ChatStreamState {
     pub(super) fn new(client: ChatCompletionClient, request: ChatCompletionRequest) -> Self {
-        let messages = request
-            .messages
-            .iter()
-            .map(openai::message_json)
-            .collect();
+        let messages = request.messages.iter().map(openai::message_json).collect();
         Self {
             client,
             request,
@@ -176,7 +172,8 @@ impl ChatStreamState {
         }
         if let Some(data) = raw_line.strip_prefix(b"data:") {
             let data = data.strip_prefix(b" ").unwrap_or(data);
-            self.event_data.push(String::from_utf8_lossy(data).into_owned());
+            self.event_data
+                .push(String::from_utf8_lossy(data).into_owned());
         }
         Ok(())
     }
@@ -191,7 +188,8 @@ impl ChatStreamState {
             self.pending.push_back(self.finish_event()?);
             return Ok(());
         }
-        let value: Value = serde_json::from_str(&data).map_err(|_| ChatClientError::InvalidResponse)?;
+        let value: Value =
+            serde_json::from_str(&data).map_err(|_| ChatClientError::InvalidResponse)?;
         if let Some(id) = value.get("id").and_then(Value::as_str) {
             self.message_id = Some(id.to_owned());
         }
@@ -256,7 +254,12 @@ impl ChatStreamState {
                 }
                 let arguments = function
                     .and_then(|function| function.get("arguments"))
-                    .map(|value| value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string()))
+                    .map(|value| {
+                        value
+                            .as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| value.to_string())
+                    })
                     .unwrap_or_default();
                 partial.arguments.push_str(&arguments);
                 self.pending.push_back(ChatStreamEvent::ToolCallDelta {
@@ -289,11 +292,12 @@ impl ChatStreamState {
         };
         for (index, part) in parts.iter().enumerate() {
             if let Some(text) = part.get("text").and_then(Value::as_str) {
-                let (content, reasoning) = if part.get("thought").and_then(Value::as_bool) == Some(true) {
-                    (String::new(), text.to_owned())
-                } else {
-                    (text.to_owned(), String::new())
-                };
+                let (content, reasoning) =
+                    if part.get("thought").and_then(Value::as_bool) == Some(true) {
+                        (String::new(), text.to_owned())
+                    } else {
+                        (text.to_owned(), String::new())
+                    };
                 if !content.is_empty() || !reasoning.is_empty() {
                     self.pending.push_back(ChatStreamEvent::ContentDelta {
                         message_id: self.message_id.clone(),
@@ -336,7 +340,8 @@ impl ChatStreamState {
             } else if partial.arguments.is_empty() {
                 json!({})
             } else {
-                serde_json::from_str(&partial.arguments).map_err(|_| ChatClientError::InvalidResponse)?
+                serde_json::from_str(&partial.arguments)
+                    .map_err(|_| ChatClientError::InvalidResponse)?
             };
             calls.push(ChatToolCall {
                 id: partial

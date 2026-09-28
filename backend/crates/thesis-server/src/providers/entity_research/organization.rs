@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use thesis_api::entity_research::OrganizationResearchResponse;
 
 use crate::providers::SafeHttpFetcher;
@@ -17,6 +17,9 @@ const SEC_TICKERS_URL: &str = "https://www.sec.gov/files/company_tickers.json";
 pub(super) struct OrganizationFacts {
     pub(super) response: OrganizationResearchResponse,
     pub(super) description: Option<String>,
+    /// Wikidata item URL. Python keeps it in the internal org dict but the
+    /// public `OrganizationResearchResponse` schema does not expose it.
+    pub(super) wikidata_url: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -496,6 +499,9 @@ pub(super) async fn research_organization(
     } else {
         search_sec(fetcher, &normalized_name).await
     };
+    let wikidata_url = wikidata
+        .as_deref()
+        .map(|qid| format!("https://www.wikidata.org/wiki/{qid}"));
     let wikidata = match wikidata {
         Some(candidate) => fetch_wikidata(fetcher, &candidate).await,
         None => None,
@@ -617,6 +623,7 @@ pub(super) async fn research_organization(
     OrganizationFacts {
         response: result,
         description,
+        wikidata_url,
     }
 }
 
@@ -748,8 +755,8 @@ fn value_string(value: &Value) -> Option<String> {
     }
 }
 
-fn nonprofit_name_matches(query: &str, candidate: &str) -> bool {
-    let query = normalize_organization_name(query);
+fn nonprofit_name_matches(raw_query: &str, candidate: &str) -> bool {
+    let query = normalize_organization_name(raw_query);
     let candidate = normalize_organization_name(candidate);
     if query.is_empty() || candidate.is_empty() {
         return false;
@@ -760,9 +767,14 @@ fn nonprofit_name_matches(query: &str, candidate: &str) -> bool {
     let query_tokens: BTreeSet<_> = query.split_whitespace().collect();
     let candidate_tokens: BTreeSet<_> = candidate.split_whitespace().collect();
     if query_tokens.len() == 1 {
-        let acronym = query.chars().filter(char::is_ascii_alphabetic).count();
-        return (2..=4).contains(&acronym)
-            && candidate_tokens.iter().next() == query_tokens.iter().next();
+        // Only an all-caps query of 2-4 letters is an acronym (`raw_query.isupper()` in Python).
+        let letters = raw_query
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .collect::<String>();
+        let is_acronym = (2..=4).contains(&letters.len()) && letters == letters.to_uppercase();
+        return is_acronym
+            && candidate.split_whitespace().next() == query.split_whitespace().next();
     }
     let overlap = query_tokens.intersection(&candidate_tokens).count();
     let union = query_tokens.union(&candidate_tokens).count();
@@ -1137,7 +1149,12 @@ mod tests {
         let reuters = known_organization("Reuters, Inc.").expect("known Reuters profile");
         assert_eq!(reuters.parent, Some("Thomson Reuters"));
         assert_eq!(reuters.factual_reporting, Some("very-high"));
-        assert!(nonprofit_name_matches("NPR", "National Public Radio"));
+        // Matches `_propublica_name_matches`: an acronym must lead the candidate name.
+        assert!(!nonprofit_name_matches("NPR", "National Public Radio"));
+        assert!(nonprofit_name_matches("NPR", "NPR Inc"));
+        // Suffixes such as "Inc" are stripped first, so equal names match regardless of case.
+        assert!(nonprofit_name_matches("npr", "NPR Inc"));
+        assert!(!nonprofit_name_matches("npr", "Nprs Foundation Trust"));
         assert!(nonprofit_name_matches(
             "American Spectator Foundation",
             "American Spectator Foundation Inc."

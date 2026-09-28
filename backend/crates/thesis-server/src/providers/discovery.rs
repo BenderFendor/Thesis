@@ -478,7 +478,7 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
                 }));
             };
             let where_filter = exclude_same_source
-                .then(|| source.source_id.as_deref())
+                .then_some(source.source_id.as_deref())
                 .flatten()
                 .filter(|source_id| !source_id.is_empty())
                 .map(|source_id| json!({"source_id": {"$ne": source_id}}));
@@ -1430,8 +1430,8 @@ async fn build_story_lineage(
                     .unwrap_or_else(|| "Topic".to_owned()),
             ),
             keywords: detail.keywords.clone(),
-            first_seen_at: detail.first_seen.as_deref().and_then(lineage_datetime),
-            last_seen_at: detail.last_seen.as_deref().and_then(lineage_datetime),
+            first_seen_at: lineage_datetime(detail.first_seen.as_deref()),
+            last_seen_at: lineage_datetime(detail.last_seen.as_deref()),
             articles: article_refs,
             article_edges,
             claims,

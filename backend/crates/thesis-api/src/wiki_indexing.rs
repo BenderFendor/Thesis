@@ -37,6 +37,17 @@ pub enum WikiIndexError {
     Failed(String),
 }
 
+impl std::fmt::Display for WikiIndexError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unavailable => formatter.write_str("wiki indexer is not available"),
+            Self::Failed(detail) => formatter.write_str(detail),
+        }
+    }
+}
+
+impl std::error::Error for WikiIndexError {}
+
 /// Source metadata passed to the source indexer, when the name exists in the RSS catalog.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WikiSourceIndexConfig {

@@ -59,6 +59,8 @@ pub use reading_queue::{
     ReadingShelfUpdate,
 };
 pub use relationships::RelationshipRecord;
+/// The SQLx version whose types (`Error`, `types::Json`) appear in this crate's API.
+pub use sqlx;
 pub use verification_cache::{
     verification_claim_hash, VerificationCacheRecord, VerificationCacheWrite,
 };

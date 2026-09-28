@@ -15,8 +15,6 @@ use futures_util::Stream;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
 use reqwest::{Client, RequestBuilder, Response};
 use serde_json::Value;
-#[cfg(test)]
-use serde_json::json;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
@@ -80,7 +78,7 @@ pub(crate) struct ChatCompletionRequest {
     pub parallel_tool_calls: Option<bool>,
     pub response_format: Option<Value>,
     pub max_tokens: Option<u32>,
-    pub temperature: Option<f32>,
+    pub temperature: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -151,8 +149,9 @@ pub(crate) enum ChatStreamEvent {
     },
 }
 
+/// `Sync` so an agent that owns the stream can lend `&self` across awaits.
 pub(crate) type ChatCompletionStream =
-    Pin<Box<dyn Stream<Item = Result<ChatStreamEvent, ChatClientError>> + Send>>;
+    Pin<Box<dyn Stream<Item = Result<ChatStreamEvent, ChatClientError>> + Send + Sync>>;
 
 /// OpenAI-compatible or Gemini chat client for a single configured provider.
 ///
@@ -178,7 +177,10 @@ pub(crate) enum ChatClientError {
     ProviderMismatch,
     Request,
     Timeout,
-    UpstreamStatus { status: u16, message: Option<String> },
+    UpstreamStatus {
+        status: u16,
+        message: Option<String>,
+    },
     InvalidResponse,
     UnsupportedContentType,
     UnsupportedResponseFormat,
@@ -231,8 +233,12 @@ impl fmt::Display for ChatClientError {
                 return write!(formatter, "chat completion upstream returned HTTP {status}");
             }
             Self::InvalidResponse => "chat completion upstream returned an invalid response",
-            Self::UnsupportedContentType => "chat completion response has an unsupported content type",
-            Self::UnsupportedResponseFormat => "chat completion response format is unsupported by this provider",
+            Self::UnsupportedContentType => {
+                "chat completion response has an unsupported content type"
+            }
+            Self::UnsupportedResponseFormat => {
+                "chat completion response format is unsupported by this provider"
+            }
             Self::ResponseTooLarge => "chat completion response exceeded its byte limit",
             Self::Logging => "chat completion could not be recorded in the LLM session log",
         })
@@ -245,7 +251,7 @@ impl ChatCompletionClient {
     pub(crate) fn from_env(client: Client, logs: LlmCallLogger) -> Option<Self> {
         let backend = env::var("LLM_BACKEND").unwrap_or_else(|_| "openrouter".to_owned());
         let configuration = configuration_from_env(&backend, |name| env::var(name).ok())?;
-        let base_url = Url::parse(&configuration.base_url).ok()?;
+        let base_url = reqwest::Url::parse(&configuration.base_url).ok()?;
         if !matches!(base_url.scheme(), "http" | "https")
             || !base_url.username().is_empty()
             || base_url.password().is_some()
@@ -320,9 +326,7 @@ impl ChatCompletionClient {
             .map(openai::message_json)
             .collect::<Vec<_>>();
         let started = Instant::now();
-        let result = self
-            .send_completion(&request, &model, &request_id)
-            .await;
+        let result = self.send_completion(&request, &model, &request_id).await;
         let duration_ms = elapsed_millis(started);
         match result {
             Ok(completion) => {
@@ -372,10 +376,11 @@ impl ChatCompletionClient {
             .request_builder(request, model, request_id, false, body)?
             .send()
             .await
-            .map_err(map_reqwest_error)?;
+            .map_err(|error| map_reqwest_error(&error))?;
         let response = self.check_status(response).await?;
         let bytes = read_json_response(response, MAX_CHAT_RESPONSE_BYTES).await?;
-        let payload: Value = serde_json::from_slice(&bytes).map_err(|_| ChatClientError::InvalidResponse)?;
+        let payload: Value =
+            serde_json::from_slice(&bytes).map_err(|_| ChatClientError::InvalidResponse)?;
         match self.backend {
             ChatBackend::Gemini => gemini::parse_completion(&payload, request_id),
             ChatBackend::OpenRouter | ChatBackend::LlamaCpp | ChatBackend::OpenCode => {
@@ -463,7 +468,10 @@ impl ChatCompletionClient {
                 if self.backend == ChatBackend::OpenCode {
                     builder = opencode_headers(
                         builder,
-                        request.session_id.as_deref().unwrap_or(&self.default_session_id),
+                        request
+                            .session_id
+                            .as_deref()
+                            .unwrap_or(&self.default_session_id),
                         request_id,
                     );
                 }
@@ -501,7 +509,8 @@ fn configuration_from_env(
     backend: &str,
     get: impl Fn(&str) -> Option<String>,
 ) -> Option<ChatConfiguration> {
-    let openrouter_model = get("OPEN_ROUTER_MODEL").unwrap_or_else(|| OPENROUTER_DEFAULT_MODEL.to_owned());
+    let openrouter_model =
+        get("OPEN_ROUTER_MODEL").unwrap_or_else(|| OPENROUTER_DEFAULT_MODEL.to_owned());
     match backend {
         "openrouter" => Some(ChatConfiguration {
             backend: ChatBackend::OpenRouter,
@@ -539,13 +548,7 @@ fn configuration_from_env(
     }
 }
 
-
-
-fn opencode_headers(
-    request: RequestBuilder,
-    session_id: &str,
-    request_id: &str,
-) -> RequestBuilder {
+fn opencode_headers(request: RequestBuilder, session_id: &str, request_id: &str) -> RequestBuilder {
     request
         .header(USER_AGENT, OPENCODE_USER_AGENT)
         .header("x-opencode-client", "scoop")
@@ -563,15 +566,15 @@ async fn discover_llamacpp_model(
         .timeout(LLAMACPP_DISCOVERY_TIMEOUT)
         .send()
         .await
-        .map_err(map_reqwest_error)?;
+        .map_err(|error| map_reqwest_error(&error))?;
     if !response.status().is_success() {
         return Ok(None);
     }
     let bytes = read_json_response(response, MAX_MODEL_RESPONSE_BYTES).await?;
-    let payload: Value = serde_json::from_slice(&bytes).map_err(|_| ChatClientError::InvalidResponse)?;
+    let payload: Value =
+        serde_json::from_slice(&bytes).map_err(|_| ChatClientError::InvalidResponse)?;
     Ok(openai::first_model_id(&payload))
 }
-
 
 async fn read_json_response(
     response: Response,
@@ -598,7 +601,9 @@ async fn read_json_response(
 }
 
 async fn read_error_body(response: Response) -> Option<String> {
-    let bytes = read_limited_body(response, MAX_UPSTREAM_ERROR_BYTES).await.ok()?;
+    let bytes = read_limited_body(response, MAX_UPSTREAM_ERROR_BYTES)
+        .await
+        .ok()?;
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -618,7 +623,11 @@ async fn read_limited_body(
         .map_or(max_bytes.min(4096), |length| length.min(max_bytes));
     let mut bytes = Vec::with_capacity(capacity);
     let mut response = response;
-    while let Some(chunk) = response.chunk().await.map_err(|error| map_reqwest_error(&error))? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| map_reqwest_error(&error))?
+    {
         if bytes
             .len()
             .checked_add(chunk.len())
@@ -671,7 +680,6 @@ fn error_log_message(error: &ChatClientError) -> String {
         .map(str::to_owned)
         .unwrap_or_else(|| error.to_string())
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -798,13 +806,25 @@ mod tests {
             },
         ]);
         let body = gemini::request_body(&request, "gemini-model").expect("Gemini request body");
-        assert_eq!(body["systemInstruction"]["parts"][0]["text"], "system prompt");
+        assert_eq!(
+            body["systemInstruction"]["parts"][0]["text"],
+            "system prompt"
+        );
         assert_eq!(body["contents"][0]["role"], "user");
         assert_eq!(body["contents"][1]["role"], "model");
-        assert_eq!(body["contents"][1]["parts"][0]["functionCall"]["name"], "search_articles");
-        assert_eq!(body["contents"][2]["parts"][0]["functionResponse"]["response"]["id"], "call-1");
+        assert_eq!(
+            body["contents"][1]["parts"][0]["functionCall"]["name"],
+            "search_articles"
+        );
+        assert_eq!(
+            body["contents"][2]["parts"][0]["functionResponse"]["response"]["id"],
+            "call-1"
+        );
         assert_eq!(body["toolConfig"]["functionCallingConfig"]["mode"], "ANY");
-        assert_eq!(body["generationConfig"]["responseMimeType"], "application/json");
+        assert_eq!(
+            body["generationConfig"]["responseMimeType"],
+            "application/json"
+        );
         assert_eq!(body["generationConfig"]["temperature"], 0.2);
     }
 
@@ -833,7 +853,10 @@ mod tests {
         assert_eq!(response.finish_reason.as_deref(), Some("tool_calls"));
         assert_eq!(response.tool_calls.len(), 1);
         assert_eq!(response.tool_calls[0].id, "call-1");
-        assert_eq!(response.tool_calls[0].arguments, json!({"query": "climate"}));
+        assert_eq!(
+            response.tool_calls[0].arguments,
+            json!({"query": "climate"})
+        );
     }
 
     #[test]
@@ -855,15 +878,26 @@ mod tests {
         assert_eq!(response.content.as_deref(), Some("answer"));
         assert_eq!(response.finish_reason.as_deref(), Some("STOP"));
         assert_eq!(response.tool_calls[0].id, "request-2-2");
-        assert_eq!(response.tool_calls[0].arguments, json!({"query": "climate"}));
+        assert_eq!(
+            response.tool_calls[0].arguments,
+            json!({"query": "climate"})
+        );
     }
 
     #[test]
     fn llama_model_discovery_accepts_supported_wire_shapes() {
-        assert_eq!(openai::first_model_id(&json!({"data": [{"id": "server-model"}]})), Some("server-model".to_owned()));
-        assert_eq!(openai::first_model_id(&json!({"models": [{"name": "local-model"}]})), Some("local-model".to_owned()));
-        assert_eq!(openai::first_model_id(&json!({"models": [{"model": "llama"}]})), Some("llama".to_owned()));
+        assert_eq!(
+            openai::first_model_id(&json!({"data": [{"id": "server-model"}]})),
+            Some("server-model".to_owned())
+        );
+        assert_eq!(
+            openai::first_model_id(&json!({"models": [{"name": "local-model"}]})),
+            Some("local-model".to_owned())
+        );
+        assert_eq!(
+            openai::first_model_id(&json!({"models": [{"model": "llama"}]})),
+            Some("llama".to_owned())
+        );
         assert_eq!(openai::first_model_id(&json!({"data": []})), None);
     }
-
 }

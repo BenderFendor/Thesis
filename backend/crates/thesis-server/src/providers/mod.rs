@@ -1,5 +1,6 @@
 pub(crate) mod article_analysis;
 pub(crate) mod chat;
+pub(crate) mod discovery;
 pub(crate) mod entity_research;
 pub(crate) mod gdelt;
 pub(crate) mod llm_logs;
@@ -10,14 +11,14 @@ pub(crate) mod verification;
 pub(crate) mod wiki;
 
 pub(crate) use chat::{ChatClientError, ChatCompletionClient};
-pub(crate) use safe_http::{SafeHttpError, SafeHttpFetcher, SafeHttpResponse};
 pub(crate) use llm_logs::LlmCallLogger;
+pub(crate) use safe_http::SafeHttpFetcher;
 use std::env;
 use std::fmt;
 use std::time::Duration;
 
-use reqwest::Client;
 use reqwest::redirect::Policy;
+use reqwest::Client;
 use thesis_api::chroma::{ChromaClient, ChromaConfig};
 use thesis_api::embedding::{EmbeddingClient, EmbeddingConfig};
 
@@ -135,6 +136,7 @@ fn fixed_upstream_client() -> Result<Client, ProviderClientError> {
 pub(crate) struct ProviderDependencyHealth {
     pub(crate) chroma: bool,
     pub(crate) embedding: bool,
+    pub(crate) queue_digest: bool,
     pub(crate) chat: bool,
 }
 
@@ -189,11 +191,7 @@ mod tests {
     fn timeout_parser_rejects_zero_and_non_integer_values() {
         for raw in [Some("0".to_owned()), Some("1.5".to_owned())] {
             assert_eq!(
-                parse_duration_seconds(
-                    raw,
-                    15,
-                    ProviderClientError::InvalidChromaConfig
-                ),
+                parse_duration_seconds(raw, 15, ProviderClientError::InvalidChromaConfig),
                 Err(ProviderClientError::InvalidChromaConfig)
             );
         }

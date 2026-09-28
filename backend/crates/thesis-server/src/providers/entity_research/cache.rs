@@ -319,7 +319,7 @@ fn json_value<T: serde::de::DeserializeOwned>(value: Option<Value>) -> Option<T>
     value.and_then(|value| serde_json::from_value(value).ok())
 }
 
-fn database_error(operation: &'static str, error: sqlx::Error) -> EntityResearchError {
+fn database_error(operation: &'static str, error: thesis_db::sqlx::Error) -> EntityResearchError {
     tracing::error!(operation, error = %error, "entity research database operation failed");
     EntityResearchError::Failed("Entity research cache operation failed".to_owned())
 }
@@ -328,7 +328,7 @@ fn database_error(operation: &'static str, error: sqlx::Error) -> EntityResearch
 mod tests {
     use super::{organization_response, reporter_response};
     use serde_json::json;
-    use sqlx::types::Json;
+    use thesis_db::sqlx::types::Json;
     use thesis_db::{WikiOrganizationResearchRecord, WikiReporterResearchRecord};
 
     #[test]

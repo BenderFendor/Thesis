@@ -1,4 +1,4 @@
-use std::future::Future;
+use std::future::{Future, IntoFuture};
 use std::io;
 use std::time::Duration;
 
@@ -21,9 +21,11 @@ pub(crate) async fn serve_until_shutdown(
     drain_timeout: Duration,
 ) -> io::Result<ServeExit> {
     let (shutdown, shutdown_rx) = oneshot::channel();
-    let server = axum::serve(listener, app).with_graceful_shutdown(async move {
-        let _ = shutdown_rx.await;
-    });
+    let server = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            let _ = shutdown_rx.await;
+        })
+        .into_future();
     tokio::pin!(server);
 
     tokio::select! {
@@ -82,7 +84,7 @@ mod tests {
         drop(response);
         shutdown.send(()).expect("send shutdown signal");
         assert_eq!(
-            server.await.expect("server task" ).expect("server result"),
+            server.await.expect("server task").expect("server result"),
             ServeExit::Graceful
         );
     }

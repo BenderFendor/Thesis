@@ -143,9 +143,7 @@ mod tests {
     #[tokio::test]
     async fn liveness_does_not_depend_on_readiness() {
         let readiness = ReadinessState::default();
-        readiness
-            .block("database", "database is unavailable")
-            .await;
+        readiness.block("database", "database is unavailable").await;
         let response = router(readiness)
             .oneshot(
                 Request::get("/health/live")

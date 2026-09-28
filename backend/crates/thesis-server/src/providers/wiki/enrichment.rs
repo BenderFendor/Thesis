@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 use serde_json::{json, Map, Value};
-use thesis_api::wiki_indexing::{
+use thesis_api::wiki::{
     ReporterEnrichment, ReporterEnrichmentError, ReporterEnrichmentProvider,
     ReporterEnrichmentRequest, WikiIndexFuture,
 };
@@ -133,7 +133,7 @@ fn build_career_timeline(
     if let Some(affiliations) = affiliations.and_then(Value::as_array) {
         timeline.extend(affiliations.iter().filter_map(affiliation_timeline_entry));
     }
-    timeline.sort_by(|left, right| timeline_sort_key(left).cmp(&timeline_sort_key(right)));
+    timeline.sort_by_key(timeline_sort_key);
     timeline
 }
 
@@ -431,11 +431,12 @@ fn entity_ref(entity_id: String, label: String, entity_type: &'static str) -> At
         ),
         _ => ("source", label.as_str()),
     };
+    let profile_path = format!("/wiki/{path_type}/{path_id}");
     AtlasEntityRef {
         entity_id,
         label: label.clone(),
         entity_type,
-        profile_path: format!("/wiki/{path_type}/{path_id}"),
+        profile_path,
     }
 }
 
@@ -484,7 +485,7 @@ async fn build_activity_summary(
     let mut author_pages = Vec::new();
     let mut social_links = Vec::new();
     let mut meta_author_matches = 0_i64;
-    for article_signals in signals.into_iter().flatten().flatten() {
+    for article_signals in signals.into_iter().flatten() {
         if article_signals
             .metadata_authors
             .first()
@@ -632,13 +633,13 @@ async fn fetch_article_author_signals(
 fn extract_article_signals(html: &str, page_url: &str, reporter_name: &str) -> ArticleSignals {
     let mut signals = ArticleSignals::default();
     for tag in html_elements(html, "meta") {
-        let attributes = parse_html_attributes(&tag.attributes);
+        let attributes = parse_html_attributes(tag.attributes);
         let key = attributes
             .get("name")
             .or_else(|| attributes.get("property"))
             .or_else(|| attributes.get("itemprop"))
             .map(|value| value.trim().to_lowercase());
-        let Some(key) = key.filter(|key| AUTHOR_META_KEYS.contains(&key.as_str())) else {
+        let Some(_key) = key.filter(|key| AUTHOR_META_KEYS.contains(&key.as_str())) else {
             continue;
         };
         let Some(content) = attributes.get("content").map(|value| value.trim()) else {
@@ -656,7 +657,7 @@ fn extract_article_signals(html: &str, page_url: &str, reporter_name: &str) -> A
     }
 
     for tag in html_elements(html, "script") {
-        let attributes = parse_html_attributes(&tag.attributes);
+        let attributes = parse_html_attributes(tag.attributes);
         if !attributes.get("type").is_some_and(|value| {
             value
                 .split(';')
@@ -702,7 +703,7 @@ fn extract_article_signals(html: &str, page_url: &str, reporter_name: &str) -> A
     }
 
     for tag in html_elements(html, "a") {
-        let attributes = parse_html_attributes(&tag.attributes);
+        let attributes = parse_html_attributes(tag.attributes);
         let Some(href) = attributes.get("href") else {
             continue;
         };
@@ -1057,7 +1058,8 @@ mod tests {
         assert_eq!(summary["active_since"], "2024-01-01");
         assert_eq!(summary["latest_article_at"], "2024-03-01");
         assert_eq!(summary["outlets"][0]["name"], "Outlet B");
-        assert_eq!(summary["categories"][0]["name"], "World");
+        // Politics appears twice, World once; `Counter.most_common` orders by count.
+        assert_eq!(summary["categories"][0]["name"], "Politics");
         assert_eq!(summary["meta_author_matches"], 0);
     }
 
@@ -1201,7 +1203,7 @@ mod tests {
             object_privacy_scope: "public".to_owned(),
             object_rss_catalog_key: object_is_outlet.then(|| outlet_catalog_key.to_owned()),
             object_scoop_reporter_id: None,
-            qualifiers: sqlx::types::Json(json!({"pct": 100})),
+            qualifiers: thesis_db::sqlx::types::Json(json!({"pct": 100})),
             valid_from: None,
             valid_to: None,
             recorded_at: chrono::NaiveDate::from_ymd_opt(2024, 1, 1)

@@ -6,12 +6,12 @@ use feed_rs::parser;
 use rayon::prelude::*;
 use regex::Regex;
 
-use crate::fetcher::fetch_all;
-use crate::types::{
+use super::fetcher::fetch_all;
+use super::types::{
     FetchError, FetchResult, ParseResult, ParsedArticle, RawFeed, SourceRequest, SourceStats,
     SubFeedStat,
 };
-use thesis_ingest::cleaner::clean_html;
+use crate::cleaner::clean_html;
 
 #[derive(Debug, Default)]
 struct RssItemMetadata {
@@ -338,7 +338,7 @@ pub async fn parse_sources(
     let parse_duration = parse_start.elapsed();
 
     ParseResult {
-        metrics: crate::types::RustMetrics {
+        metrics: super::types::RustMetrics {
             total_duration_ms: start.elapsed().as_millis(),
             fetch_duration_ms: fetch_duration.as_millis(),
             parse_duration_ms: parse_duration.as_millis(),

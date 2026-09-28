@@ -7,7 +7,7 @@ use thesis_api::entity_research::{
     EntityResearchProvider, OrganizationResearchRequest, ReporterProfileRequest,
     ReporterProfileResponse,
 };
-use thesis_api::wiki_indexing::{
+use thesis_api::wiki::{
     WikiIndexError, WikiIndexFuture, WikiIndexer, WikiReporterIndexMode, WikiReporterIndexPhase,
     WikiReporterIndexRequest, WikiReporterIndexResult, WikiSourceIndexConfig,
     WikiSourceIndexRequest,
@@ -369,7 +369,7 @@ pub(crate) fn source_claim_inputs(
 
     let domain_value = config
         .and_then(|value| nonempty_string(value.site_url.as_deref()))
-        .map(Value::String)
+        .map(|site_url| Value::String(site_url.to_owned()))
         .or_else(|| config.map(|value| value.url.clone()))
         .or_else(|| organization.get("website").cloned())
         .unwrap_or(Value::Null);
@@ -699,7 +699,7 @@ fn extract_raw_feed_host(value: &Value) -> Option<String> {
 fn build_source_url_guard(feed_urls: &Value, website_url: Option<&str>) -> Value {
     let raw_feed_host = extract_raw_feed_host(feed_urls);
     let configured_host = extract_domain(feed_urls);
-    let website_host = website_url.and_then(|value| final_domain(value));
+    let website_host = website_url.and_then(final_domain);
     let mut status = "unknown";
     let mut reason = None;
     if let (Some(configured_host), Some(website_host)) = (&configured_host, &website_host) {
@@ -734,7 +734,7 @@ fn build_source_url_guard(feed_urls: &Value, website_url: Option<&str>) -> Value
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Value};
-    use thesis_api::wiki_indexing::WikiSourceIndexConfig;
+    use thesis_api::wiki::WikiSourceIndexConfig;
 
     use super::{scoring_metadata, source_claim_inputs};
 
@@ -1096,7 +1096,7 @@ impl WikiIndexerProvider {
         reporter_id: i64,
         articles: &[WikiUnresolvedAuthorArticle],
         confidence: f64,
-    ) -> Result<(), sqlx::Error> {
+    ) -> Result<(), thesis_db::sqlx::Error> {
         if !articles.is_empty() {
             let links = articles
                 .iter()
@@ -1142,7 +1142,7 @@ impl WikiIndexerProvider {
         for batch in employer_names.chunks(20) {
             let quoted_names = batch
                 .iter()
-                .map(|employer| serde_json::to_string(employer))
+                .map(serde_json::to_string)
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|error| {
                     WikiIndexError::Failed(format!("SPARQL employer encoding failed: {error}"))
@@ -1256,8 +1256,7 @@ fn rss_catalog_employer_names() -> Result<Vec<String>, WikiIndexError> {
 }
 
 fn normalize_reporter_name(name: &str) -> String {
-    name.trim()
-        .split_whitespace()
+    name.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase()
@@ -1621,7 +1620,10 @@ mod reporter_indexer_tests {
         let employers = rss_catalog_employer_names().expect("parse bundled catalog");
         assert!(employers.windows(2).all(|pair| pair[0] <= pair[1]));
         assert!(employers.iter().any(|employer| employer == "BBC"));
-        assert!(!employers.iter().any(|employer| employer == "BBC News"));
+        // "BBC News - Home" collapses to "BBC News", a distinct outlet from "BBC"
+        // (`_unique_source_entries` in app/services/reporter_indexer.py).
+        assert!(employers.iter().any(|employer| employer == "BBC News"));
+        assert!(!employers.iter().any(|employer| employer.contains(" - ")));
     }
 
     #[test]

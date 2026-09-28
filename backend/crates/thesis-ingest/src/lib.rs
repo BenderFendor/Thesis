@@ -6,6 +6,8 @@
 pub mod article_analysis;
 /// HTML text cleanup shared by feed parsing and article extraction.
 pub mod cleaner;
+/// RSS and Atom feed fetching and parsing.
+pub mod feed;
 /// Deterministic parsing and filtering of GDELT event exports.
 pub mod gdelt;
 /// CAMEO root labels, GDELT scale buckets, and stable root aggregation.

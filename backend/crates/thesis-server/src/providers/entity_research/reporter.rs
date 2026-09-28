@@ -844,9 +844,9 @@ mod tests {
             "P106": [{"mainsnak":{"datavalue":{"value":{"id":"Q1930187"}}}}]
         });
         assert_eq!(claim_item_ids_from(&claims, "P31"), ["Q5"]);
-        assert_eq!(
-            token_overlap("Reuters reporter", "reporter at Reuters"),
-            1.0
+        // Jaccard overlap, as in `_token_overlap`: 2 shared tokens of 3 distinct.
+        assert!(
+            (token_overlap("Reuters reporter", "reporter at Reuters") - 2.0 / 3.0).abs() < 1e-12
         );
         assert_eq!(text_similarity("Jane Doe", "Jane Doe"), 1.0);
         assert!(text_similarity("Jane Doe", "Jane Smith") < 1.0);

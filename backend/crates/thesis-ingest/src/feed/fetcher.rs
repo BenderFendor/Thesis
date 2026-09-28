@@ -5,7 +5,7 @@ use reqwest::Client;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 
-use crate::types::{FetchError, FetchResult, RawFeed, SourceRequest};
+use super::types::{FetchError, FetchResult, RawFeed, SourceRequest};
 
 fn build_client(timeout: Duration) -> Client {
     Client::builder()

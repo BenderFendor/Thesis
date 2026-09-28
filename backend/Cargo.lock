@@ -3036,13 +3036,20 @@ dependencies = [
 name = "thesis-ingest"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "csv",
+ "feed-rs",
+ "futures",
  "html-escape",
  "once_cell",
  "proptest",
+ "rayon",
  "regex",
+ "reqwest",
  "scraper",
  "serde",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -3094,11 +3101,13 @@ dependencies = [
  "thesis-api",
  "thesis-db",
  "thesis-ingest",
+ "thesis-search",
  "tokio",
  "tower",
  "tracing",
  "tracing-subscriber",
  "utoipa",
+ "uuid",
 ]
 
 [[package]]

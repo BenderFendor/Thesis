@@ -50,7 +50,10 @@ pub(super) fn request_body(request: &ChatCompletionRequest, model: &str) -> Valu
 
 pub(super) fn message_json(message: &ChatMessage) -> Value {
     let mut value = Map::new();
-    value.insert("role".to_owned(), Value::String(message.role.openai_name().to_owned()));
+    value.insert(
+        "role".to_owned(),
+        Value::String(message.role.openai_name().to_owned()),
+    );
     if let Some(content) = &message.content {
         value.insert("content".to_owned(), Value::String(content.clone()));
     }
@@ -58,7 +61,10 @@ pub(super) fn message_json(message: &ChatMessage) -> Value {
         value.insert("name".to_owned(), Value::String(name.clone()));
     }
     if let Some(tool_call_id) = &message.tool_call_id {
-        value.insert("tool_call_id".to_owned(), Value::String(tool_call_id.clone()));
+        value.insert(
+            "tool_call_id".to_owned(),
+            Value::String(tool_call_id.clone()),
+        );
     }
     if !message.tool_calls.is_empty() {
         value.insert(
@@ -110,12 +116,16 @@ pub(super) fn parse_completion(
         .and_then(Value::as_array)
         .and_then(|choices| choices.first())
         .ok_or(ChatClientError::InvalidResponse)?;
-    let message = choice.get("message").ok_or(ChatClientError::InvalidResponse)?;
+    let message = choice
+        .get("message")
+        .ok_or(ChatClientError::InvalidResponse)?;
     let content = text_content(message.get("content"));
     let mut tool_calls = Vec::new();
     if let Some(calls) = message.get("tool_calls").and_then(Value::as_array) {
         for (index, call) in calls.iter().enumerate() {
-            let function = call.get("function").ok_or(ChatClientError::InvalidResponse)?;
+            let function = call
+                .get("function")
+                .ok_or(ChatClientError::InvalidResponse)?;
             let name = function
                 .get("name")
                 .and_then(Value::as_str)
@@ -164,7 +174,9 @@ fn text_content(content: Option<&Value>) -> Option<String> {
 
 fn parse_arguments(value: &Value) -> Result<Value, ChatClientError> {
     match value {
-        Value::String(raw) => serde_json::from_str(raw).map_err(|_| ChatClientError::InvalidResponse),
+        Value::String(raw) => {
+            serde_json::from_str(raw).map_err(|_| ChatClientError::InvalidResponse)
+        }
         other => Ok(other.clone()),
     }
 }

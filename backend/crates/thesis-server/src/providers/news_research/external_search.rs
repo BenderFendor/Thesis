@@ -15,7 +15,11 @@ pub(super) async fn read_limited_body(
     Ok(body)
 }
 
-pub(super) fn normalize_gdelt_articles(articles: &[Value], result_type: &str, limit: usize) -> Vec<Value> {
+pub(super) fn normalize_gdelt_articles(
+    articles: &[Value],
+    result_type: &str,
+    limit: usize,
+) -> Vec<Value> {
     let mut results = Vec::new();
     for article in articles.iter().take(limit) {
         let Some(url) = truthy_string(article.get("url")) else {
@@ -56,7 +60,7 @@ pub(super) fn normalize_gdelt_articles(articles: &[Value], result_type: &str, li
         });
         if let Some(object) = normalized.as_object_mut() {
             object.retain(|_, value| {
-                !value.is_null() && value.as_str().map_or(true, |text| !text.is_empty())
+                !value.is_null() && value.as_str().is_none_or(|text| !text.is_empty())
             });
         }
         results.push(normalized);
@@ -66,9 +70,14 @@ pub(super) fn normalize_gdelt_articles(articles: &[Value], result_type: &str, li
 
 pub(super) fn is_ddg_challenge(html: &str) -> bool {
     let lowered = html.to_lowercase();
-    ["captcha", "bot challenge", "anomaly-modal", "verify you are human"]
-        .iter()
-        .any(|term| lowered.contains(term))
+    [
+        "captcha",
+        "bot challenge",
+        "anomaly-modal",
+        "verify you are human",
+    ]
+    .iter()
+    .any(|term| lowered.contains(term))
 }
 
 pub(super) fn parse_duckduckgo_results(html: &str, limit: usize, result_type: &str) -> Vec<Value> {
@@ -140,7 +149,8 @@ fn extract_html_attribute(tag: &str, name: &str) -> Option<String> {
     let bytes = tag.as_bytes();
     let mut cursor = 0;
     while cursor < bytes.len() {
-        while cursor < bytes.len() && !bytes[cursor].is_ascii_whitespace() && bytes[cursor] != b'<' {
+        while cursor < bytes.len() && !bytes[cursor].is_ascii_whitespace() && bytes[cursor] != b'<'
+        {
             cursor += 1;
         }
         while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
@@ -179,7 +189,10 @@ fn extract_html_attribute(tag: &str, name: &str) -> Option<String> {
             value
         } else {
             let start = cursor;
-            while cursor < bytes.len() && !bytes[cursor].is_ascii_whitespace() && bytes[cursor] != b'>' {
+            while cursor < bytes.len()
+                && !bytes[cursor].is_ascii_whitespace()
+                && bytes[cursor] != b'>'
+            {
                 cursor += 1;
             }
             tag[start..cursor].to_owned()

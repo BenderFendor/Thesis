@@ -4,7 +4,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
 use reqwest::header::{
-    ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, LOCATION, HeaderMap, HeaderValue,
+    HeaderMap, HeaderValue, ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, LOCATION,
     USER_AGENT as USER_AGENT_HEADER,
 };
 use reqwest::redirect::Policy;
@@ -131,9 +131,7 @@ impl SafeHttpFetcher {
                     if redirect_count >= max_redirects {
                         return Err(SafeHttpError::RedirectLimit);
                     }
-                    let location = location
-                        .to_str()
-                        .map_err(|_| SafeHttpError::InvalidUrl)?;
+                    let location = location.to_str().map_err(|_| SafeHttpError::InvalidUrl)?;
                     let redirected_url = current_url
                         .join(location)
                         .map_err(|_| SafeHttpError::InvalidUrl)?;
@@ -195,13 +193,15 @@ impl SafeHttpFetcher {
 
 fn parse_http_url(value: &str) -> Result<Url, SafeHttpError> {
     let url = Url::parse(value).map_err(|_| SafeHttpError::InvalidUrl)?;
+    // `host_str()` keeps the brackets of an IPv6 literal, which never parse as an `IpAddr`.
+    let is_ip_literal = url
+        .host_str()
+        .is_some_and(|host| host.starts_with('[') || host.parse::<IpAddr>().is_ok());
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()
+        || is_ip_literal
         || !url.username().is_empty()
         || url.password().is_some()
-        || url
-            .host_str()
-            .is_some_and(|host| host.parse::<IpAddr>().is_ok())
     {
         return Err(SafeHttpError::InvalidUrl);
     }
@@ -211,7 +211,8 @@ fn parse_http_url(value: &str) -> Result<Url, SafeHttpError> {
 fn host_and_port(url: &Url) -> Result<(&str, u16), SafeHttpError> {
     Ok((
         url.host_str().ok_or(SafeHttpError::InvalidUrl)?,
-        url.port_or_known_default().ok_or(SafeHttpError::InvalidUrl)?,
+        url.port_or_known_default()
+            .ok_or(SafeHttpError::InvalidUrl)?,
     ))
 }
 
@@ -224,7 +225,10 @@ async fn resolve_public_addresses(
         .await
         .map_err(|_| SafeHttpError::Timeout)?
         .map_err(|_| SafeHttpError::Resolve)?;
-    let addresses = resolved.collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
+    let addresses = resolved
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
     if addresses.is_empty() || addresses.iter().any(|address| !is_public_ip(address.ip())) {
         return Err(SafeHttpError::UnsafeAddress);
     }
@@ -296,7 +300,7 @@ fn is_public_ipv6(address: Ipv6Addr) -> bool {
         || (first & 0xfe00 == 0xfc00)
         || (first & 0xffc0 == 0xfe80)
         || first & 0xe000 != 0x2000
-        || first == 0x2001 && segments[1] <= 0x01ff
+        || first == 0x2001 && (segments[1] <= 0x01ff || segments[1] == 0x0db8)
         || first == 0x2002
         || first == 0x3fff
         || is_ipv4_mapped)
@@ -356,7 +360,9 @@ mod tests {
             assert!(!is_public_ip(address), "unexpectedly public: {address}");
         }
         for address in ["1.1.1.1", "2606:4700:4700::1111"] {
-            let address = address.parse::<IpAddr>().expect("valid public fixture address");
+            let address = address
+                .parse::<IpAddr>()
+                .expect("valid public fixture address");
             assert!(is_public_ip(address), "unexpectedly rejected: {address}");
         }
     }
@@ -364,7 +370,10 @@ mod tests {
     #[test]
     fn content_type_policy_is_optional_only_when_explicitly_requested() {
         let mut valid = HeaderMap::new();
-        valid.insert(CONTENT_TYPE, "Text/HTML; charset=utf-8".parse().expect("header"));
+        valid.insert(
+            CONTENT_TYPE,
+            "Text/HTML; charset=utf-8".parse().expect("header"),
+        );
         let missing = HeaderMap::new();
         let mut unexpected = HeaderMap::new();
         unexpected.insert(CONTENT_TYPE, "application/json".parse().expect("header"));

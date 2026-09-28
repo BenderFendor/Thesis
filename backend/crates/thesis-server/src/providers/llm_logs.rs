@@ -176,7 +176,8 @@ fn timestamp() -> String {
 }
 
 fn json_line(value: impl Serialize) -> Result<Vec<u8>, LlmLoggingError> {
-    let mut bytes = serde_json::to_vec(&value).map_err(|error| LlmLoggingError(io::Error::other(error)))?;
+    let mut bytes =
+        serde_json::to_vec(&value).map_err(|error| LlmLoggingError(io::Error::other(error)))?;
     bytes.push(b'\n');
     Ok(bytes)
 }
@@ -237,7 +238,10 @@ mod tests {
             next_request_id()
         ));
         let logger = LlmCallLogger::for_session_directory(directory.clone());
-        assert!(!directory.exists(), "opening the logger must not create Python's lazy files");
+        assert!(
+            !directory.exists(),
+            "opening the logger must not create Python's lazy files"
+        );
 
         let mut workers = Vec::new();
         for index in 0..16 {
@@ -289,9 +293,9 @@ mod tests {
                 && entry["messages"].is_array()
                 && entry["duration_ms"] == 12
         }));
-        assert!(call_entries.iter().any(|entry| {
-            entry["success"] == true && entry["finish_reason"] == "stop"
-        }));
+        assert!(call_entries
+            .iter()
+            .any(|entry| { entry["success"] == true && entry["finish_reason"] == "stop" }));
         assert!(call_entries.iter().any(|entry| {
             entry["success"] == false
                 && entry["error_type"] == "UpstreamError"

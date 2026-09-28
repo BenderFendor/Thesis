@@ -25,6 +25,7 @@ pub(super) async fn research_source(
     let name = request.name.trim().to_owned();
     let facts = research_organization(fetcher, name.clone(), request.website.clone()).await;
     let organization = facts.response;
+    let wikidata_url = facts.wikidata_url;
     let official_website = organization
         .website
         .clone()
@@ -41,12 +42,13 @@ pub(super) async fn research_source(
         .filter(|description| !description.trim().is_empty());
     let citation_sources = unique_strings([
         organization.wikipedia_url.as_deref(),
-        organization.wikidata_url.as_deref(),
+        wikidata_url.as_deref(),
         official_website.as_deref(),
         about_page.map(|page| page.url.as_str()),
     ]);
     let mut fields = build_fields(
         &organization,
+        wikidata_url.as_deref(),
         wikipedia_description,
         official_website.as_deref(),
         &evidence,
@@ -74,7 +76,7 @@ pub(super) async fn research_source(
         .or_else(|| about_page.map(|page| page.summary.clone()))
         .or(fallback);
     let match_status = if wikipedia_description.is_some()
-        || organization.wikidata_url.is_some()
+        || wikidata_url.is_some()
         || official_website.is_some()
     {
         "matched"
@@ -96,8 +98,7 @@ pub(super) async fn research_source(
     );
     search_links.insert(
         "wikidata".to_owned(),
-        organization
-            .wikidata_url
+        wikidata_url
             .clone()
             .unwrap_or_else(|| search_url("https://www.wikidata.org/w/index.php", &name)),
     );
@@ -108,10 +109,7 @@ pub(super) async fn research_source(
             &[("q", &format!("{name} media outlet"))],
         ),
     );
-    let wikidata_qid = organization
-        .wikidata_url
-        .as_deref()
-        .and_then(wikidata_qid_from_url);
+    let wikidata_qid = wikidata_url.as_deref().and_then(wikidata_qid_from_url);
     let dossier_sections = source_sections(&fields);
     SourceResearchResponse {
         name: name.clone(),
@@ -125,7 +123,7 @@ pub(super) async fn research_source(
         match_status: Some(match_status.to_owned()),
         wikipedia_url: organization.wikipedia_url,
         wikidata_qid,
-        wikidata_url: organization.wikidata_url,
+        wikidata_url,
         dossier_sections: Some(dossier_sections),
         citations: Some(citations),
         search_links: Some(search_links),
@@ -371,7 +369,7 @@ fn parse_ads_txt(text: &str) -> (Value, Vec<AdsRecord>) {
             invalid_lines += 1;
             continue;
         }
-        if !seen_records.insert(key) {
+        if !seen_records.insert((domain.clone(), account_id.clone(), relationship.clone())) {
             duplicate_records += 1;
         }
         records.push(AdsRecord {
@@ -763,6 +761,7 @@ fn title_case_page_label(value: &str) -> String {
 
 fn build_fields(
     organization: &OrganizationResearchResponse,
+    wikidata_url: Option<&str>,
     description: Option<&str>,
     official_website: Option<&str>,
     evidence: &OfficialEvidence,
@@ -902,15 +901,11 @@ fn build_fields(
             );
         }
     }
-    let wikidata_sources = organization
-        .wikidata_url
-        .clone()
+    let wikidata_sources = wikidata_url
+        .map(str::to_owned)
         .into_iter()
         .collect::<Vec<_>>();
-    let ownership_sources = unique_strings([
-        organization.wikidata_url.as_deref(),
-        organization.wikipedia_url.as_deref(),
-    ]);
+    let ownership_sources = unique_strings([wikidata_url, organization.wikipedia_url.as_deref()]);
     if let Some(parent) = organization.parent_org.as_deref() {
         add_field(
             &mut fields,
@@ -1001,6 +996,7 @@ fn build_fields(
         .get_mut("transparency")
         .expect("transparency field exists")
         .extend(transparency_items);
+    fields
 }
 
 fn add_field(
@@ -1399,6 +1395,7 @@ fn profile_citations(
         ));
     }
     unique_strings(urls.iter().map(String::as_str))
+        .into_iter()
         .map(|url| {
             let lowered = url.to_lowercase();
             let label = if lowered.contains("wikipedia.org/") {
@@ -1472,12 +1469,15 @@ fn wikidata_qid_from_url(value: &str) -> Option<String> {
         .map(|digits| format!("Q{digits}"))
 }
 
-fn unique_strings<'a>(values: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+/// Trimmed, non-empty, first-occurrence-ordered values; absent options are skipped.
+fn unique_strings<'a, T: Into<Option<&'a str>>>(
+    values: impl IntoIterator<Item = T>,
+) -> Vec<String> {
     let mut seen = BTreeSet::new();
     values
         .into_iter()
         .filter_map(|value| {
-            let value = value.trim();
+            let value = value.into()?.trim();
             (!value.is_empty() && seen.insert(value.to_owned())).then(|| value.to_owned())
         })
         .collect()

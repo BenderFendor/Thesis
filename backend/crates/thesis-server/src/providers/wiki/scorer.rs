@@ -1,6 +1,7 @@
 use serde_json::{json, Map, Value};
 
-use crate::providers::ChatCompletionClient;
+use crate::providers::chat::{ChatCompletionRequest, ChatMessage, ChatRole};
+use crate::providers::{ChatClientError, ChatCompletionClient};
 
 use super::{
     WikiScoreFuture, WikiSourceAnalysisAxis, WikiSourceAxisScore, WikiSourceOrganizationUpdates,
@@ -13,10 +14,47 @@ const LLM_AXES: [WikiSourceAnalysisAxis; 3] = [
     WikiSourceAnalysisAxis::PoliticalBias,
     WikiSourceAnalysisAxis::FramingOmission,
 ];
+const DEFAULT_OPENROUTER_MODEL: &str = "z-ai/glm-4.5-air:free";
 const DEFAULT_EMPIRICAL_BASIS: &str =
     "No empirical data available. Score defaulted to 3 (neutral risk) rather than guessing.";
 const MISSING_EMPIRICAL_BASIS: &str =
     "This score is primarily based on LLM analysis and should be verified with empirical research.";
+
+/// One scoring completion, using the same model selection as `_model_name` in
+/// `app/services/source_analysis_scorer.py`.
+async fn complete_scoring(
+    chat: &ChatCompletionClient,
+    prompt: &str,
+    max_tokens: u32,
+) -> Result<String, ChatClientError> {
+    let openrouter_model =
+        std::env::var("OPEN_ROUTER_MODEL").unwrap_or_else(|_| DEFAULT_OPENROUTER_MODEL.to_owned());
+    let model = chat.resolve_service_model(&openrouter_model).await?;
+    let message = |role, content: &str| ChatMessage {
+        role,
+        content: Some(content.to_owned()),
+        tool_calls: Vec::new(),
+        tool_call_id: None,
+        name: None,
+    };
+    let request = ChatCompletionRequest {
+        service: "source_analysis_scorer".to_owned(),
+        provider: chat.active_provider().to_owned(),
+        model,
+        session_id: None,
+        messages: vec![
+            message(ChatRole::System, SCORER_SYSTEM_PROMPT),
+            message(ChatRole::User, prompt),
+        ],
+        tools: Vec::new(),
+        tool_choice: None,
+        parallel_tool_calls: None,
+        response_format: None,
+        max_tokens: Some(max_tokens),
+        temperature: Some(0.3),
+    };
+    Ok(chat.complete(request).await?.content.unwrap_or_default())
+}
 
 #[derive(Clone)]
 pub(crate) struct ConfiguredWikiSourceScorer {
@@ -45,19 +83,12 @@ impl ConfiguredWikiSourceScorer {
                 &request.source_metadata,
                 include_organization_updates,
             );
-            match chat
-                .complete(
-                    SCORER_SYSTEM_PROMPT,
-                    &prompt,
-                    if include_organization_updates {
-                        2200
-                    } else {
-                        1800
-                    },
-                    0.3,
-                )
-                .await
-            {
+            let max_tokens = if include_organization_updates {
+                2200
+            } else {
+                1800
+            };
+            match complete_scoring(chat, &prompt, max_tokens).await {
                 Ok(content) => parse_llm_output(&content, include_organization_updates),
                 Err(_) => None,
             }
@@ -510,9 +541,10 @@ mod tests {
 
     use super::{
         parse_llm_output, parsed_axis_score, score_credibility, score_funding,
-        ConfiguredWikiSourceScorer, WikiSourceAnalysisAxis, WikiSourceScoringMetadata,
-        WikiSourceScoringRequest, DEFAULT_EMPIRICAL_BASIS,
+        ConfiguredWikiSourceScorer, WikiSourceAnalysisAxis, WikiSourceScoringRequest,
+        DEFAULT_EMPIRICAL_BASIS,
     };
+    use crate::providers::wiki::WikiSourceScoringMetadata;
     use std::sync::Arc;
 
     #[test]

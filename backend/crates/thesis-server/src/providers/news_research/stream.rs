@@ -27,43 +27,38 @@ impl ProviderStreamState {
                     "model": input.model,
                     "timestamp": timestamp()
                 });
-                Some((
-                    Ok(sse_chunk(&event)),
-                    Self::Retrieving { provider, input },
-                ))
+                Some((Ok(sse_chunk(&event)), Self::Retrieving { provider, input }))
             }
-            Self::Retrieving { provider, input } => {
-                match provider.retrieve(&input.query).await {
-                    Ok(retrieval) => {
-                        let summary = retrieval.summary;
-                        let event = json!({
-                            "type": "status",
-                            "message": format!(
-                                "Reviewing {} articles (semantic: {}, keyword: {}, recent: {})",
-                                summary.total,
-                                summary.semantic_count,
-                                summary.keyword_count,
-                                summary.recent_count
-                            ),
-                            "vector_enabled": summary.vector_enabled,
-                            "timestamp": timestamp()
-                        });
-                        Some((
-                            Ok(sse_chunk(&event)),
-                            Self::Initializing {
-                                provider,
-                                input,
-                                retrieval,
-                            },
-                        ))
-                    }
-                    Err(error) => {
-                        let message = news_research_error_message(&error);
-                        let event = research_error_event(&message, input.model.as_deref());
-                        Some((Ok(sse_chunk(&event)), Self::Done))
-                    }
+            Self::Retrieving { provider, input } => match provider.retrieve(&input.query).await {
+                Ok(retrieval) => {
+                    let summary = retrieval.summary;
+                    let event = json!({
+                        "type": "status",
+                        "message": format!(
+                            "Reviewing {} articles (semantic: {}, keyword: {}, recent: {})",
+                            summary.total,
+                            summary.semantic_count,
+                            summary.keyword_count,
+                            summary.recent_count
+                        ),
+                        "vector_enabled": summary.vector_enabled,
+                        "timestamp": timestamp()
+                    });
+                    Some((
+                        Ok(sse_chunk(&event)),
+                        Self::Initializing {
+                            provider,
+                            input,
+                            retrieval,
+                        },
+                    ))
                 }
-            }
+                Err(error) => {
+                    let message = news_research_error_message(&error);
+                    let event = research_error_event(&message, input.model.as_deref());
+                    Some((Ok(sse_chunk(&event)), Self::Done))
+                }
+            },
             Self::Initializing {
                 provider,
                 input,
@@ -96,6 +91,7 @@ impl ProviderStreamState {
                     input.include_thinking,
                     input.history,
                 );
+                let mut agent = agent;
                 match agent.next_stream_event().await {
                     Ok(Some(event)) => Some((Ok(sse_chunk(&event)), Self::Agent(agent))),
                     Ok(None) => None,
@@ -110,8 +106,7 @@ impl ProviderStreamState {
                 Ok(Some(event)) => Some((Ok(sse_chunk(&event)), Self::Agent(agent))),
                 Ok(None) => None,
                 Err(message) => {
-                    let event =
-                        research_error_event(&message, agent.requested_model.as_deref());
+                    let event = research_error_event(&message, agent.requested_model.as_deref());
                     Some((Ok(sse_chunk(&event)), Self::Done))
                 }
             },
@@ -119,7 +114,6 @@ impl ProviderStreamState {
         }
     }
 }
-
 
 fn sse_chunk(event: &Value) -> Bytes {
     let data = serde_json::to_string(event).expect("JSON values are serializable");

@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use thesis_db::DebugArticleRequest;
 use utoipa::{IntoParams, ToSchema};
 
-use crate::chroma::{ChromaGetRequest, ChromaInclude};
+use crate::chroma::{ChromaError, ChromaGetRequest, ChromaInclude};
 use crate::models::HttpValidationError;
 
 use super::{
@@ -67,14 +67,14 @@ pub(crate) async fn list_chromadb_articles(
         Ok(collection) => collection,
         Err(error) => {
             tracing::error!(%error, "failed to resolve debug Chroma collection");
-            return chroma_failed();
+            return chroma_error_response(&error);
         }
     };
     let total = match collection.count().await {
         Ok(total) => total,
         Err(error) => {
             tracing::error!(%error, "failed to count debug Chroma articles");
-            return chroma_failed();
+            return chroma_error_response(&error);
         }
     };
     let page = match collection
@@ -89,7 +89,7 @@ pub(crate) async fn list_chromadb_articles(
         Ok(page) => page,
         Err(error) => {
             tracing::error!(%error, "failed to read debug Chroma articles");
-            return chroma_failed();
+            return chroma_error_response(&error);
         }
     };
     let mut metadatas = page.metadatas.map(Vec::into_iter);
@@ -121,7 +121,14 @@ pub(crate) async fn list_chromadb_articles(
     .into_response()
 }
 
-fn chroma_failed() -> Response {
+/// An unreachable vector store is "unavailable" (503), as when FastAPI's
+/// `get_vector_store()` returns `None`; any other failure is a request failure (500).
+fn chroma_error_response(error: &ChromaError) -> Response {
+    let unreachable =
+        matches!(error, ChromaError::Http(source) if source.is_connect() || source.is_timeout());
+    if unreachable {
+        return provider_unavailable("Vector store unavailable");
+    }
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         Json(json!({"detail": "Vector store request failed"})),
@@ -585,7 +592,7 @@ pub(crate) async fn get_storage_drift(
         Ok(collection) => collection,
         Err(error) => {
             tracing::error!(%error, "failed to resolve debug Chroma collection");
-            return chroma_failed();
+            return chroma_error_response(&error);
         }
     };
     let chroma_ids = match collection
@@ -595,7 +602,7 @@ pub(crate) async fn get_storage_drift(
         Ok(ids) => ids.into_iter().collect::<BTreeSet<_>>(),
         Err(error) => {
             tracing::error!(%error, "failed to enumerate debug Chroma IDs");
-            return chroma_failed();
+            return chroma_error_response(&error);
         }
     };
     let db_chroma_ids = mappings

@@ -11,10 +11,9 @@ use reqwest::{Client, StatusCode, Url};
 use serde_json::Value;
 use thesis_api::chroma::{ChromaInclude, ChromaQueryRequest};
 use thesis_api::verification::{
-    is_domain_allowed, ConfidenceLevel, VerificationCache, VerificationConfig,
-    VerificationFuture, VerificationProvider, VerificationRequest, VerificationResult,
-    VerificationSourceInfo, VerificationSourceType, VerificationState, VerificationWorkspaceCleaner,
-    VerifiedClaim,
+    is_domain_allowed, ConfidenceLevel, VerificationCache, VerificationConfig, VerificationFuture,
+    VerificationProvider, VerificationRequest, VerificationResult, VerificationSourceInfo,
+    VerificationSourceType, VerificationState, VerificationWorkspaceCleaner, VerifiedClaim,
 };
 use thesis_db::{sha256_hex, verification_claim_hash, Database};
 use tokio::sync::OnceCell;
@@ -65,12 +64,7 @@ pub(crate) fn build_verification_state(
         }
     };
 
-    VerificationState::with_adapters(
-        config,
-        provider,
-        Some(cache),
-        Some(workspace_cleaner),
-    )
+    VerificationState::with_adapters(config, provider, Some(cache), Some(workspace_cleaner))
 }
 
 #[derive(Clone)]
@@ -119,15 +113,13 @@ impl VerificationHttpProvider {
             if deadline.saturating_duration_since(Instant::now()) < MIN_CLAIM_BUDGET {
                 break;
             }
-            let outcome = match time::timeout_at(
-                deadline,
-                self.verify_claim(claim_text, config.clone()),
-            )
-            .await
-            {
-                Ok(outcome) => outcome,
-                Err(_) => break,
-            };
+            let outcome =
+                match time::timeout_at(deadline, self.verify_claim(claim_text, config.clone()))
+                    .await
+                {
+                    Ok(outcome) => outcome,
+                    Err(_) => break,
+                };
             let source_count = outcome.sources.len();
             let mut claim = outcome.claim;
             if outcome.cache_hit {
@@ -150,11 +142,8 @@ impl VerificationHttpProvider {
         }
 
         let overall_confidence = calculate_overall_confidence(&verified_claims);
-        let markdown_report = format_markdown_report(
-            &verified_claims,
-            &sources,
-            overall_confidence,
-        );
+        let markdown_report =
+            format_markdown_report(&verified_claims, &sources, overall_confidence);
         VerificationResult {
             query: request.query,
             overall_confidence,
@@ -168,11 +157,7 @@ impl VerificationHttpProvider {
         }
     }
 
-    async fn verify_claim(
-        &self,
-        claim_text: String,
-        config: VerificationConfig,
-    ) -> ClaimOutcome {
+    async fn verify_claim(&self, claim_text: String, config: VerificationConfig) -> ClaimOutcome {
         let claim_hash = verification_claim_hash(&claim_text);
         if let Some(outcome) = self.cached_claim(&claim_hash, &config).await {
             return outcome;
@@ -182,12 +167,7 @@ impl VerificationHttpProvider {
         let claim = if sources.is_empty() {
             claim_without_sources(claim_hash, claim_text)
         } else {
-            claim_with_sources(
-                claim_hash,
-                claim_text,
-                &sources,
-                config.recheck_threshold,
-            )
+            claim_with_sources(claim_hash, claim_text, &sources, config.recheck_threshold)
         };
         self.cache_claim(&claim, &sources, config.cache_ttl_hours)
             .await;
@@ -527,7 +507,6 @@ impl VerificationProvider for VerificationHttpProvider {
     }
 }
 
-
 #[derive(Clone, Copy)]
 struct SourceScore {
     credibility: f64,
@@ -575,7 +554,6 @@ impl LocalVerificationWorkspaceCleaner {
             .unwrap_or_else(|| PathBuf::from(DEFAULT_WORKSPACE_DIR));
         Self { root }
     }
-
 }
 
 impl VerificationWorkspaceCleaner for LocalVerificationWorkspaceCleaner {
@@ -723,7 +701,9 @@ fn is_verifiable_claim(sentence: &str) -> bool {
     }
 
     if lowered.chars().any(char::is_numeric)
-        || lowered.chars().any(|character| matches!(character, '\'' | '"'))
+        || lowered
+            .chars()
+            .any(|character| matches!(character, '\'' | '"'))
     {
         return true;
     }
@@ -818,9 +798,7 @@ fn cached_claim_outcome(
     }
     let sources: Vec<VerificationSourceInfo> = match cached.sources_json {
         None | Some(Value::Null) => Vec::new(),
-        Some(Value::Array(values)) => {
-            serde_json::from_value(Value::Array(values)).ok()?
-        }
+        Some(Value::Array(values)) => serde_json::from_value(Value::Array(values)).ok()?,
         Some(_) => return None,
     };
     let mut validated_sources = Vec::with_capacity(sources.len());
@@ -870,9 +848,7 @@ fn cached_claim_outcome(
             claim.confidence = calculate_claim_confidence(&sources, SystemTime::now());
             claim.confidence_level = confidence_level(claim.confidence);
             claim.needs_recheck = claim.confidence < config.recheck_threshold;
-            claim.recheck_reason = claim
-                .needs_recheck
-                .then(|| "Low confidence".to_owned());
+            claim.recheck_reason = claim.needs_recheck.then(|| "Low confidence".to_owned());
         }
     }
     Some(ClaimOutcome {
@@ -933,15 +909,14 @@ fn calculate_overall_confidence(claims: &[VerifiedClaim]) -> f64 {
     (weighted_sum / source_count as f64).clamp(0.0, 1.0)
 }
 
-fn calculate_claim_confidence(
-    sources: &[VerificationSourceInfo],
-    now: SystemTime,
-) -> f64 {
+fn calculate_claim_confidence(sources: &[VerificationSourceInfo], now: SystemTime) -> f64 {
     if sources.is_empty() {
         return 0.0;
     }
-    let supporting: Vec<&VerificationSourceInfo> =
-        sources.iter().filter(|source| source.supports_claim).collect();
+    let supporting: Vec<&VerificationSourceInfo> = sources
+        .iter()
+        .filter(|source| source.supports_claim)
+        .collect();
     let conflicting: Vec<&VerificationSourceInfo> = sources
         .iter()
         .filter(|source| !source.supports_claim)
@@ -1027,9 +1002,9 @@ fn source_recency_score(source: &VerificationSourceInfo, now: SystemTime) -> f64
     let Some(published_seconds) = parse_iso8601_seconds(published_at) else {
         return 0.5;
     };
-    let now_seconds = now
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| i64::try_from(duration.as_secs()).unwrap_or(i64::MAX));
+    let now_seconds = now.duration_since(UNIX_EPOCH).map_or(0, |duration| {
+        i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
+    });
     let days_old = now_seconds
         .saturating_sub(published_seconds)
         .div_euclid(24 * 60 * 60);
@@ -1080,7 +1055,11 @@ fn source_type_name(source_type: VerificationSourceType) -> &'static str {
 }
 
 fn parse_source_type(source_type: Option<&str>) -> VerificationSourceType {
-    match source_type.unwrap_or_default().to_ascii_lowercase().as_str() {
+    match source_type
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "wire" => VerificationSourceType::Wire,
         "newspaper" => VerificationSourceType::Newspaper,
         "magazine" => VerificationSourceType::Magazine,
@@ -1104,7 +1083,11 @@ fn normalized_score(score: f64, fallback: f64) -> f64 {
 }
 
 fn normalize_domain(domain: &str) -> String {
-    let host = domain.split(':').next().unwrap_or_default().to_ascii_lowercase();
+    let host = domain
+        .split(':')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     host.strip_prefix("www.").unwrap_or(&host).to_owned()
 }
 
@@ -1214,10 +1197,7 @@ async fn ddg_post(
 }
 
 fn ddg_form_body(query: &str) -> String {
-    format!(
-        "q={}&b=&l=us-en",
-        encode_form_component(query)
-    )
+    format!("q={}&b=&l=us-en", encode_form_component(query))
 }
 
 fn encode_form_component(value: &str) -> String {
@@ -1511,7 +1491,9 @@ fn decode_entity(entity: &str) -> Option<char> {
         "mdash" => Some('—'),
         "ndash" => Some('–'),
         _ if entity.starts_with("#x") || entity.starts_with("#X") => {
-            u32::from_str_radix(&entity[2..], 16).ok().and_then(char::from_u32)
+            u32::from_str_radix(&entity[2..], 16)
+                .ok()
+                .and_then(char::from_u32)
         }
         _ if entity.starts_with('#') => entity[1..].parse::<u32>().ok().and_then(char::from_u32),
         _ => None,
@@ -1552,10 +1534,12 @@ fn format_markdown_report(
             .iter()
             .chain(claim.conflicting_sources.iter())
         {
-            let footnote = *footnote_numbers.entry(source_id.clone()).or_insert_with(|| {
-                next_footnote = next_footnote.saturating_add(1);
-                next_footnote
-            });
+            let footnote = *footnote_numbers
+                .entry(source_id.clone())
+                .or_insert_with(|| {
+                    next_footnote = next_footnote.saturating_add(1);
+                    next_footnote
+                });
             references.push(format!("[^{footnote}]"));
         }
         if !references.is_empty() {
@@ -1618,10 +1602,7 @@ fn parse_iso8601_seconds(value: &str) -> Option<i64> {
     let year = date_parts.next()?.parse::<i64>().ok()?;
     let month = date_parts.next()?.parse::<u32>().ok()?;
     let day = date_parts.next()?.parse::<u32>().ok()?;
-    if !(1..=9999).contains(&year)
-        || date_parts.next().is_some()
-        || !(1..=12).contains(&month)
-    {
+    if !(1..=9999).contains(&year) || date_parts.next().is_some() || !(1..=12).contains(&month) {
         return None;
     }
     let days_in_month = match month {
@@ -1634,9 +1615,7 @@ fn parse_iso8601_seconds(value: &str) -> Option<i64> {
         return None;
     }
 
-    let zone_start = time
-        .find(|character| matches!(character, '+' | '-' | 'Z' | 'z'))
-        .unwrap_or(time.len());
+    let zone_start = time.find(['+', '-', 'Z', 'z']).unwrap_or(time.len());
     let clock = &time[..zone_start];
     let mut clock_parts = clock.split(':');
     let hour = clock_parts.next().unwrap_or("0").parse::<i64>().ok()?;
@@ -1668,11 +1647,7 @@ fn parse_iso8601_seconds(value: &str) -> Option<i64> {
         };
         let mut offset_parts = zone[1..].split(':');
         let offset_hour = offset_parts.next()?.parse::<i64>().ok()?;
-        let offset_minute = offset_parts
-            .next()
-            .unwrap_or("0")
-            .parse::<i64>()
-            .ok()?;
+        let offset_minute = offset_parts.next().unwrap_or("0").parse::<i64>().ok()?;
         if offset_parts.next().is_some()
             || !(0..=23).contains(&offset_hour)
             || !(0..=59).contains(&offset_minute)
@@ -1728,9 +1703,8 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     }
     .div_euclid(146_097);
     let day_of_era = shifted_days - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524
-        - day_of_era / 146_096)
-        / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_prime = (5 * day_of_year + 2) / 153;
@@ -1783,11 +1757,11 @@ mod tests {
         let results = parse_ddg_results(DDG_FIXTURE, 5);
         assert_eq!(results.len(), 2);
         assert_eq!(results[0].title, "NASA's Artemis report | Reuters");
+        assert_eq!(results[0].href, "https://www.reuters.com/story?a=1&b=2");
         assert_eq!(
-            results[0].href,
-            "https://www.reuters.com/story?a=1&b=2"
+            results[0].excerpt,
+            "The agency announced 14 flights in 2024."
         );
-        assert_eq!(results[0].excerpt, "The agency announced 14 flights in 2024.");
 
         let allowed = vec!["reuters.com".to_owned()];
         let (url, domain) = allowlisted_search_url(&results[0].href, &allowed).unwrap();
@@ -1796,9 +1770,7 @@ mod tests {
         assert!(allowlisted_search_url(&results[1].href, &allowed).is_none());
         assert!(allowlisted_search_url("https://notreuters.com/story", &allowed).is_none());
         assert!(allowlisted_search_url("javascript://reuters.com/story", &allowed).is_none());
-        assert!(
-            allowlisted_search_url("https://user@reuters.com/story", &allowed).is_none()
-        );
+        assert!(allowlisted_search_url("https://user@reuters.com/story", &allowed).is_none());
         assert_eq!(
             parse_http_url("//www.reuters.com/story").unwrap(),
             (
@@ -1839,15 +1811,15 @@ mod tests {
 
     #[test]
     fn timestamp_parser_handles_naive_and_offset_values() {
-        assert_eq!(parse_iso8601_seconds("2000-01-01T00:00:00"), Some(946_684_800));
+        assert_eq!(
+            parse_iso8601_seconds("2000-01-01T00:00:00"),
+            Some(946_684_800)
+        );
         assert_eq!(
             parse_iso8601_seconds("2000-01-01T01:00:00+01:00"),
             Some(946_684_800)
         );
-        assert_eq!(
-            parse_iso8601_seconds("2000-02-29"),
-            Some(951_782_400)
-        );
+        assert_eq!(parse_iso8601_seconds("2000-02-29"), Some(951_782_400));
         assert!(parse_iso8601_seconds("2001-02-29").is_none());
         assert!(parse_iso8601_seconds("0000-01-01").is_none());
         assert!(parse_iso8601_seconds("10000-01-01").is_none());

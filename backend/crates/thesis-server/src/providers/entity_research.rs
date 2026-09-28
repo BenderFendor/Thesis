@@ -36,7 +36,7 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
         &self,
         request: ReporterProfileRequest,
     ) -> EntityResearchFuture<ProviderResult<ReporterProfileResponse>> {
-        let fetcher = self.fetcher.clone();
+        let fetcher = self.fetcher;
         let embedding = self.embedding.clone();
         Box::pin(async move {
             let response = reporter::research_reporter(&fetcher, &embedding, request).await;
@@ -52,7 +52,7 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
         &self,
         request: OrganizationResearchRequest,
     ) -> EntityResearchFuture<ProviderResult<OrganizationResearchResponse>> {
-        let fetcher = self.fetcher.clone();
+        let fetcher = self.fetcher;
         Box::pin(async move {
             let facts =
                 organization::research_organization(&fetcher, request.name, request.website).await;
@@ -68,7 +68,7 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
         &self,
         request: SourceResearchRequest,
     ) -> EntityResearchFuture<ProviderResult<SourceResearchResponse>> {
-        let fetcher = self.fetcher.clone();
+        let fetcher = self.fetcher;
         let database = self.database.clone();
         Box::pin(async move {
             let response = source::research_source(&fetcher, &database, request).await;
@@ -91,7 +91,7 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
         organization_name: String,
         max_depth: i64,
     ) -> EntityResearchFuture<ProviderResult<Vec<JsonObject>>> {
-        let fetcher = self.fetcher.clone();
+        let fetcher = self.fetcher;
         Box::pin(async move {
             let mut chain = Vec::new();
             let mut current_name = organization_name;
@@ -105,7 +105,7 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
                 let parent = facts.response.parent_org.clone();
                 let entry = serde_json::to_value(facts.response)
                     .expect("organization response is serializable");
-                let object =
+                let object: JsonObject =
                     serde_json::from_value(entry).expect("organization response is a JSON object");
                 chain.push(object);
                 let Some(parent) = parent.filter(|parent| !parent.trim().is_empty()) else {
@@ -161,7 +161,7 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
         &self,
         urls: Vec<Option<String>>,
     ) -> EntityResearchFuture<Vec<Option<String>>> {
-        let fetcher = self.fetcher.clone();
+        let fetcher = self.fetcher;
         Box::pin(async move {
             let mut normalized = Vec::with_capacity(urls.len());
             for url in urls {
@@ -175,18 +175,26 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
     }
 }
 
+/// The HTTP-backed provider shared by the entity-research routes and the wiki indexer.
+pub(crate) fn entity_research_provider(
+    database: Database,
+    clients: ProviderClients,
+) -> Arc<dyn EntityResearchProvider> {
+    Arc::new(HttpEntityResearchProvider {
+        database,
+        fetcher: clients.safe_http,
+        embedding: clients.embedding,
+        chat: clients.chat,
+    })
+}
+
 pub(crate) fn entity_research_state(
     database: Database,
     clients: ProviderClients,
 ) -> EntityResearchState {
-    let provider = HttpEntityResearchProvider {
-        database: database.clone(),
-        fetcher: clients.safe_http,
-        embedding: clients.embedding,
-        chat: clients.chat,
-    };
+    let provider = entity_research_provider(database.clone(), clients);
     let cache = DatabaseEntityResearchCache::new(database);
-    EntityResearchState::new(Some(Arc::new(provider)), Some(Arc::new(cache)))
+    EntityResearchState::new(Some(provider), Some(Arc::new(cache)))
 }
 
 async fn normalize_wikipedia_url(fetcher: &SafeHttpFetcher, value: &str) -> Option<String> {

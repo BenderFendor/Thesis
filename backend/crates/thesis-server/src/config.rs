@@ -80,19 +80,15 @@ impl RuntimeConfig {
         Self::from_lookup(|name| env::var(name).ok())
     }
 
-    fn from_lookup(
-        get: impl Fn(&str) -> Option<String>,
-    ) -> Result<Self, RuntimeConfigError> {
+    fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, RuntimeConfigError> {
         let raw_database_url = get("THESIS_RUST_DATABASE_URL")
             .or_else(|| get("THESIS_DATABASE_URL"))
             .or_else(|| get("DATABASE_URL"))
             .ok_or(RuntimeConfigError::MissingDatabaseUrl)?;
-        let normalized_database_url = raw_database_url.replace(
-            "postgresql+asyncpg://",
-            "postgresql://",
-        );
-        let parsed_database_url =
-            Url::parse(&normalized_database_url).map_err(|_| RuntimeConfigError::InvalidDatabaseUrl)?;
+        let normalized_database_url =
+            raw_database_url.replace("postgresql+asyncpg://", "postgresql://");
+        let parsed_database_url = Url::parse(&normalized_database_url)
+            .map_err(|_| RuntimeConfigError::InvalidDatabaseUrl)?;
         if !matches!(parsed_database_url.scheme(), "postgres" | "postgresql")
             || parsed_database_url.host_str().is_none()
         {
@@ -125,11 +121,7 @@ impl RuntimeConfig {
     }
 }
 
-fn parse_bounded_seconds(
-    raw: Option<String>,
-    default: u64,
-    maximum: u64,
-) -> Option<u64> {
+fn parse_bounded_seconds(raw: Option<String>, default: u64, maximum: u64) -> Option<u64> {
     let Some(raw) = raw else {
         return Some(default);
     };
@@ -160,7 +152,8 @@ mod tests {
 
     #[test]
     fn asyncpg_database_scheme_is_normalized_for_sqlx() {
-        let config = config_with("postgresql+asyncpg://reader:secret-token@database.example/thesis");
+        let config =
+            config_with("postgresql+asyncpg://reader:secret-token@database.example/thesis");
         assert_eq!(
             config.database_url.as_str(),
             "postgresql://reader:secret-token@database.example/thesis"

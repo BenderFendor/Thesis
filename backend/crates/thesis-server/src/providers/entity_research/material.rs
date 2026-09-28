@@ -107,14 +107,25 @@ pub(super) async fn material_context(
         source: request.source,
         source_country: request.source_country,
         mentioned_countries: request.mentioned_countries,
-        trade_relationships,
-        known_interests: owner_interests,
+        trade_relationships: trade_relationships
+            .into_iter()
+            .filter_map(into_object)
+            .collect(),
+        known_interests: into_object(owner_interests).unwrap_or_default(),
         potential_conflicts: analysis.potential_conflicts,
         analysis_summary: Some(analysis.summary),
         reader_warnings: Some(analysis.reader_warnings),
         confidence: Some(analysis.confidence),
         analyzed_at: Some(Utc::now().to_rfc3339()),
     })
+}
+
+/// The fields of a JSON object value, or `None` for any other JSON type.
+fn into_object(value: Value) -> Option<JsonObject> {
+    match value {
+        Value::Object(fields) => Some(fields.into_iter().collect()),
+        _ => None,
+    }
 }
 
 pub(super) async fn economic_profile(
@@ -304,7 +315,7 @@ fn string_array(value: Option<&Value>) -> Vec<String> {
         .collect()
 }
 
-fn gdelt_context(value: &Result<WikiMaterialGdeltContext, sqlx::Error>) -> Value {
+fn gdelt_context(value: &Result<WikiMaterialGdeltContext, thesis_db::sqlx::Error>) -> Value {
     match value {
         Ok(context) => gdelt_value(context),
         Err(error) => {
@@ -334,7 +345,7 @@ fn gdelt_value(context: &WikiMaterialGdeltContext) -> Value {
 }
 
 fn country_resources(
-    value: &Result<Vec<thesis_db::WikiMaterialCountryResource>, sqlx::Error>,
+    value: &Result<Vec<thesis_db::WikiMaterialCountryResource>, thesis_db::sqlx::Error>,
 ) -> Value {
     match value {
         Ok(records) => {
@@ -391,7 +402,9 @@ fn trade_relationships(snapshot: &WikiMaterialInterestSnapshot) -> Vec<Value> {
         .collect()
 }
 
-fn owner_interests(value: &Result<WikiMaterialSourceOwnerInterests, sqlx::Error>) -> Value {
+fn owner_interests(
+    value: &Result<WikiMaterialSourceOwnerInterests, thesis_db::sqlx::Error>,
+) -> Value {
     match value {
         Ok(interests) => {
             let organization = interests.organization.as_ref().map(|organization| {
@@ -446,7 +459,7 @@ fn owner_interests(value: &Result<WikiMaterialSourceOwnerInterests, sqlx::Error>
 }
 
 fn commodity_context(
-    value: &Result<Vec<thesis_db::WikiMaterialCommodityContext>, sqlx::Error>,
+    value: &Result<Vec<thesis_db::WikiMaterialCommodityContext>, thesis_db::sqlx::Error>,
 ) -> Value {
     match value {
         Ok(records) => records
@@ -461,7 +474,7 @@ fn commodity_context(
                     }),
                 )
             })
-            .collect::<BTreeMap<_, _>>()
+            .collect::<serde_json::Map<_, _>>()
             .into(),
         Err(error) => {
             tracing::error!(error = %error, "commodity context query failed");
