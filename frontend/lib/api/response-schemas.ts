@@ -59,6 +59,7 @@ export {
 export {
   AnyArraySchema,
   AnyObjectSchema,
+  ApiJsonValueSchema,
   ApiObjectResponseSchema,
   OptionalStringSchema,
   DossierItemSchema,

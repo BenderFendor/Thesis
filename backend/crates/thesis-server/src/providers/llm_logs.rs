@@ -75,6 +75,13 @@ impl LlmCallLogger {
         }
     }
 
+    /// Name of the per-process session directory, which doubles as the debug session id.
+    pub(crate) fn session_id(&self) -> String {
+        self.session_directory
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+    }
+
     pub(crate) fn session_directory(&self) -> PathBuf {
         self.session_directory.as_ref().clone()
     }

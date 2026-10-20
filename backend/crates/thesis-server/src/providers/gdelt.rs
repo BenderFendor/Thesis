@@ -9,16 +9,15 @@ use reqwest::{
     Response, Url,
 };
 use serde_json::{json, Value};
-use thesis_api::{
-    chroma::{ChromaClient, ChromaInclude, ChromaQueryRequest},
-    embedding::EmbeddingClient,
-    gdelt::{
-        parse_gdelt_export_zip, GdeltRecord, GdeltSyncError, GdeltSyncFuture, GdeltSyncProvider,
-        GdeltSyncResult, MAX_GDELT_EXPORT_ARCHIVE_BYTES, MAX_GDELT_SYNC_EVENT_LIMIT,
-    },
+use thesis_api::gdelt::{
+    parse_gdelt_export_zip, GdeltRecord, GdeltSyncError, GdeltSyncFuture, GdeltSyncProvider,
+    GdeltSyncResult, MAX_GDELT_EXPORT_ARCHIVE_BYTES, MAX_GDELT_SYNC_EVENT_LIMIT,
 };
 use thesis_db::{Database, GdeltEventUpsert};
 use thesis_ingest::gdelt::extract_domain;
+use thesis_search::vector::{Embedder, Hit, VectorIndex};
+
+use crate::embedding_job::SearchIndex;
 
 const GDELT_LASTUPDATE_URL: &str = "https://data.gdeltproject.org/gdeltv2/lastupdate.txt";
 const GDELT_HOST: &str = "data.gdeltproject.org";
@@ -28,27 +27,22 @@ const MAX_REDIRECTS: usize = 5;
 const MAX_EMBEDDING_BATCH_SIZE: usize = 256;
 const MAX_GDELT_LASTUPDATE_BYTES: usize = 64 * 1024;
 const SEMANTIC_MATCH_THRESHOLD: f64 = 0.75;
+/// Nearest articles considered for one event title.
+const NEAREST_ARTICLES: usize = 10;
 
 #[derive(Clone)]
 pub(crate) struct GdeltHttpSyncProvider {
     database: Database,
     http: reqwest::Client,
-    chroma: ChromaClient,
-    embedding: EmbeddingClient,
+    search: SearchIndex,
 }
 
 impl GdeltHttpSyncProvider {
-    pub(crate) fn new(
-        database: Database,
-        http: reqwest::Client,
-        chroma: ChromaClient,
-        embedding: EmbeddingClient,
-    ) -> Self {
+    pub(crate) fn new(database: Database, http: reqwest::Client, search: SearchIndex) -> Self {
         Self {
             database,
             http,
-            chroma,
-            embedding,
+            search,
         }
     }
 
@@ -226,54 +220,36 @@ impl GdeltHttpSyncProvider {
             return matches;
         }
 
-        let collection = match self.chroma.get_collection().await {
-            Ok(collection) => collection,
-            Err(error) => {
-                tracing::warn!(error = ?error, "GDELT semantic matching unavailable");
-                return matches;
-            }
-        };
+        if !self.search.index_loaded() {
+            tracing::warn!("GDELT semantic matching unavailable: the search index is not loaded");
+            return matches;
+        }
         for indices in unmatched.chunks(MAX_EMBEDDING_BATCH_SIZE) {
             let titles: Vec<String> = indices
                 .iter()
                 .map(|index| records[*index].document_identifier.clone())
                 .collect();
-            let embeddings = match self.embedding.embed(&titles, titles.len()).await {
-                Ok(response) => response.embeddings,
+            let embeddings = match self.search.embedder.embed(&titles).await {
+                Ok(vectors) => vectors,
                 Err(error) => {
-                    tracing::warn!(error = ?error, "GDELT title embedding failed");
+                    tracing::warn!(%error, "GDELT title embedding failed");
                     continue;
                 }
             };
-            let response = match collection
-                .query(ChromaQueryRequest {
-                    query_embeddings: embeddings,
-                    n_results: 10,
-                    where_filter: None,
-                    where_document: None,
-                    include: vec![ChromaInclude::Distances],
-                })
-                .await
-            {
-                Ok(response) => response,
-                Err(error) => {
-                    tracing::warn!(error = ?error, "GDELT Chroma query failed");
-                    continue;
-                }
-            };
-            for (position, index) in indices.iter().copied().enumerate() {
-                let ids = response
-                    .ids
-                    .get(position)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default();
-                let distances = response
-                    .distances
-                    .as_ref()
-                    .and_then(|rows| rows.get(position))
-                    .map(Vec::as_slice)
-                    .unwrap_or_default();
-                if let Some(article_id) = best_embedding_match(ids, distances) {
+            for (index, vector) in indices.iter().copied().zip(embeddings) {
+                let hits = match self
+                    .search
+                    .index
+                    .nearest(&vector, NEAREST_ARTICLES, None)
+                    .await
+                {
+                    Ok(hits) => hits,
+                    Err(error) => {
+                        tracing::warn!(%error, "GDELT index query failed");
+                        continue;
+                    }
+                };
+                if let Some(article_id) = best_semantic_match(&hits) {
                     matches[index] = Some(ArticleMatch {
                         article_id,
                         method: MatchMethod::Embedding,
@@ -380,23 +356,12 @@ fn is_gdelt_url(url: &Url) -> bool {
         && url.password().is_none()
 }
 
-fn best_embedding_match(ids: &[String], distances: &[f64]) -> Option<i64> {
-    let mut best: Option<(i64, f64)> = None;
-    for (id, distance) in ids.iter().zip(distances) {
-        let Some(article_id) = id
-            .strip_prefix("article_")
-            .and_then(|id| id.parse::<i64>().ok())
-        else {
-            continue;
-        };
-        let similarity = 1.0 - distance;
-        if similarity >= SEMANTIC_MATCH_THRESHOLD
-            && best.is_none_or(|(_, best_similarity)| similarity > best_similarity)
-        {
-            best = Some((article_id, similarity));
-        }
-    }
-    best.map(|(article_id, _)| article_id)
+/// The most similar article among `hits` when it clears the semantic threshold.
+fn best_semantic_match(hits: &[Hit]) -> Option<i64> {
+    hits.iter()
+        .filter(|hit| f64::from(hit.score) >= SEMANTIC_MATCH_THRESHOLD)
+        .max_by(|a, b| a.score.total_cmp(&b.score))
+        .map(|hit| hit.id)
 }
 
 fn event_upsert(
@@ -475,8 +440,8 @@ fn match_values(article_match: Option<ArticleMatch>) -> (Option<i64>, Option<Str
 #[cfg(test)]
 mod tests {
     use super::{
-        append_limited_body, best_embedding_match, event_upsert, export_urls, ArticleMatch,
-        MatchMethod, SEMANTIC_MATCH_THRESHOLD,
+        append_limited_body, best_semantic_match, event_upsert, export_urls, ArticleMatch, Hit,
+        MatchMethod,
     };
     use chrono::NaiveDate;
     use thesis_api::gdelt::GdeltRecord;
@@ -585,16 +550,17 @@ mod tests {
     }
 
     #[test]
-    fn embedding_match_requires_article_id_and_similarity_threshold() {
-        let ids = vec![
-            "not-an-article-7".to_owned(),
-            "article_10".to_owned(),
-            "article_11".to_owned(),
-            "article_bad".to_owned(),
-        ];
-        let distances = vec![0.0, 0.4, 1.0 - SEMANTIC_MATCH_THRESHOLD, 0.0];
-
-        assert_eq!(best_embedding_match(&ids, &distances), Some(11));
-        assert_eq!(best_embedding_match(&ids, &[0.0]), None);
+    fn the_best_hit_wins_only_when_it_clears_the_similarity_threshold() {
+        let hit = |id, score| Hit { id, score };
+        let hits = [hit(10, 0.6), hit(11, 0.75), hit(12, 0.7)];
+        assert_eq!(
+            best_semantic_match(&hits),
+            Some(11),
+            "exactly at the threshold qualifies"
+        );
+        let better = [hit(10, 0.6), hit(11, 0.76), hit(12, 0.9)];
+        assert_eq!(best_semantic_match(&better), Some(12));
+        assert_eq!(best_semantic_match(&[hit(10, 0.6), hit(11, 0.74)]), None);
+        assert_eq!(best_semantic_match(&[]), None);
     }
 }

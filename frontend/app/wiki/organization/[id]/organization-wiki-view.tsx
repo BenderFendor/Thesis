@@ -4,11 +4,15 @@ import {
   parseControls,
   parseExternalIds,
   parseFundingAndBias,
+  parseOwnershipCategory,
   parseOwnershipChain,
+  parseRevenueMix,
   parseRoleBreakdown,
 } from "@/features/intelligence-atlas/lib/atlas-schema";
 import { fetchAtlasEntity } from "@/features/intelligence-atlas/lib/atlas-api";
+import { fetchEntityFunders } from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
+import type { DeepReadonly } from "@/lib/deep-readonly";
 import type {
   AtlasEntityRecord,
   OrganizationContentProps,
@@ -24,50 +28,68 @@ import {
 } from "./organization-wiki-view-parts";
 import { OrganizationSidebar } from "./organization-wiki-view-sidebar";
 
-const OrganizationContent = ({ data }: OrganizationContentProps) => {
-    const chain = parseOwnershipChain(data.details),
-      controls = parseControls(data.details),
-      externalIds = parseExternalIds(data.details),
-      fundingAndBias = parseFundingAndBias(data.details) ?? undefined,
-      roleBreakdown = parseRoleBreakdown(data.details);
+const OrganizationContent = ({ data, funders, fundersError, fundersLoading }: DeepReadonly<OrganizationContentProps>) => {
+  const chain = parseOwnershipChain(data.details),
+    controls = parseControls(data.details),
+    externalIds = parseExternalIds(data.details),
+    fundingAndBias = parseFundingAndBias(data.details) ?? undefined,
+    ownershipCategory = parseOwnershipCategory(data.details),
+    revenueMix = parseRevenueMix(data.details),
+    roleBreakdown = parseRoleBreakdown(data.details);
 
-    return (
-      <OrganizationPageShell contentClassName="flex-1 overflow-y-auto relative z-10 custom-scrollbar">
-        <OrganizationLayout>
-          <OrganizationSidebar
-            data={data}
-            externalIds={externalIds}
-            roleBreakdown={roleBreakdown}
-          />
-          <OrganizationMain
-            chain={chain}
-            connections={data.connections}
-            controls={controls}
-            evidence={data.evidence}
-            fundingAndBias={fundingAndBias}
-            entityId={data.id}
-          />
-        </OrganizationLayout>
-      </OrganizationPageShell>
-    );
-  };
+  return (
+    <OrganizationPageShell contentClassName="flex-1 overflow-y-auto relative z-10 custom-scrollbar">
+      <OrganizationLayout>
+        <OrganizationSidebar data={data} externalIds={externalIds} roleBreakdown={roleBreakdown} />
+        <OrganizationMain
+          chain={chain}
+          connections={data.connections}
+          controls={controls}
+          evidence={data.evidence}
+          fundingAndBias={fundingAndBias}
+          entityId={data.id}
+          funders={funders}
+          fundersError={fundersError}
+          fundersLoading={fundersLoading}
+          ownershipCategory={ownershipCategory}
+          revenueMix={revenueMix}
+        />
+      </OrganizationLayout>
+    </OrganizationPageShell>
+  );
+};
+
 const OrganizationWikiView = ({ entityId }: OrganizationWikiViewProps) => {
-    const { data, error, isLoading } = useQuery<AtlasEntityRecord>({
-      enabled: Boolean(entityId),
-      queryFn: () => fetchAtlasEntity(entityId),
-      queryKey: ["atlas-entity", entityId],
-      retry: RETRY_COUNT,
-    });
+  const entityQuery = useQuery<AtlasEntityRecord>({
+    enabled: Boolean(entityId),
+    queryFn: () => fetchAtlasEntity(entityId),
+    queryKey: ["atlas-entity", entityId],
+    retry: RETRY_COUNT,
+  });
+  const fundersQuery = useQuery({
+    enabled: entityQuery.data !== undefined,
+    queryFn: () => fetchEntityFunders(entityQuery.data?.id ?? ""),
+    queryKey: ["atlas-entity-funders", entityQuery.data?.id],
+    retry: RETRY_COUNT,
+  });
 
-    if (isLoading) {
-      return <OrganizationLoadingState />;
-    }
+  if (entityQuery.isLoading) {
+    return <OrganizationLoadingState />;
+  }
 
-    const queryError = error ?? undefined;
-    if (queryError !== undefined || data === undefined) {
-      return <OrganizationErrorState error={queryError} />;
-    }
+  const queryError = entityQuery.error ?? undefined;
+  if (queryError !== undefined || entityQuery.data === undefined) {
+    return <OrganizationErrorState error={queryError} />;
+  }
 
-    return <OrganizationContent data={data} />;
-  };
+  return (
+    <OrganizationContent
+      data={entityQuery.data}
+      funders={fundersQuery.data}
+      fundersError={fundersQuery.error}
+      fundersLoading={fundersQuery.isLoading}
+    />
+  );
+};
+
 export { OrganizationWikiView };

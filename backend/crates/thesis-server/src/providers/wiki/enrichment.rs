@@ -11,6 +11,8 @@ use thesis_ingest::cleaner::clean_html;
 use tokio::task::JoinSet;
 
 use crate::providers::SafeHttpFetcher;
+mod wayback;
+mod wayback_cache;
 
 const MAX_RECENT_ARTICLES: usize = 20;
 const ARTICLE_FETCH_TIMEOUT: Duration = Duration::from_secs(15);
@@ -85,12 +87,21 @@ impl ReporterWikiEnrichmentProvider {
                 ReporterEnrichmentError::Failed(format!("accepted ownership query failed: {error}"))
             })?;
         let findings = shared_owner_findings(&outlet_names, &ownership_edges);
-        let activity_summary = build_activity_summary(
+        let mut activity_summary = build_activity_summary(
             &request.reporter_name,
             &request.recent_articles,
             self.safe_http,
         )
         .await;
+        let cms_claims = super::cms::discover(
+            &self.database,
+            self.safe_http,
+            &request.reporter_name,
+            &request.recent_articles,
+        )
+        .await;
+        super::cms::apply_candidates(&mut activity_summary, cms_claims);
+        wayback::apply_candidates(&self.database, self.safe_http, &mut activity_summary).await;
         Ok(ReporterEnrichment {
             career_timeline: json!({
                 "timeline": career_timeline,

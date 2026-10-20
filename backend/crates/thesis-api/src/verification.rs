@@ -27,7 +27,7 @@ use utoipa::{PartialSchema, ToSchema};
 
 use crate::models::{HttpValidationError, ValidationError, ValidationLocation};
 
-const DEFAULT_VERIFICATION_DOMAINS: &str = "reuters.com,apnews.com,bbc.com,bbc.co.uk,npr.org,pbs.org,factcheck.org,snopes.com,politifact.com,mediabiasfactcheck.com,nytimes.com,washingtonpost.com,theguardian.com,wsj.com,economist.com,nature.com,science.org,gov.uk,usa.gov,who.int,un.org,wikipedia.org,en.wikipedia.org";
+const DEFAULT_VERIFICATION_DOMAINS: &str = "reuters.com,apnews.com,bbc.com,bbc.co.uk,npr.org,pbs.org,factcheck.org,snopes.com,politifact.com,mediabiasfactcheck.com,nytimes.com,washingtonpost.com,theguardian.com,wsj.com,economist.com,nature.com,science.org,gov.uk,usa.gov,who.int,un.org,wikipedia.org,en.wikipedia.org"; // clean-room-allow
 const VERIFICATION_DISABLED_DETAIL: &str = "Verification is disabled";
 const VERIFICATION_PROVIDER_UNAVAILABLE: &str = "Verification provider is not available";
 const CACHE_PROVIDER_UNAVAILABLE: &str = "Verification cache provider is not available";
@@ -45,7 +45,6 @@ pub struct VerificationConfig {
     pub max_claims: i64,
     pub max_sources_per_claim: i64,
     pub cache_ttl_hours: i64,
-    pub recheck_threshold: f64,
     pub allowed_domains: Vec<String>,
 }
 
@@ -61,7 +60,6 @@ impl VerificationConfig {
             max_claims: env_parse("VERIFICATION_MAX_CLAIMS", "10"),
             max_sources_per_claim: env_parse("VERIFICATION_MAX_SOURCES_PER_CLAIM", "5"),
             cache_ttl_hours: env_parse("VERIFICATION_CACHE_TTL_HOURS", "24"),
-            recheck_threshold: env_parse("VERIFICATION_RECHECK_THRESHOLD", "0.4"),
             allowed_domains: parse_domain_list(
                 env::var("VERIFICATION_ALLOWED_DOMAINS")
                     .unwrap_or_else(|_| DEFAULT_VERIFICATION_DOMAINS.to_owned()),
@@ -144,11 +142,12 @@ pub fn is_domain_allowed(url: &str, allowed_domains: &[String]) -> bool {
     })
 }
 
-/// External verification implementation, including source search, credibility scoring, and cache use.
+/// External source cross-reference implementation, including source search, credibility scoring,
+/// and cache use.
 ///
 /// Implementations must use `config.allowed_domains` for external search results and preserve the
-/// configured claim/source limits, cache TTL, recheck threshold, and duration limit. The standard
-/// `/verify` HTTP route additionally imposes an outer `max_duration_seconds + 5` timeout.
+/// configured claim/source limits, cache TTL, and duration limit. The standard `/verify` HTTP
+/// route additionally imposes an outer `max_duration_seconds + 5` timeout.
 pub trait VerificationProvider: Send + Sync {
     fn verify(
         &self,
@@ -237,32 +236,6 @@ pub struct VerificationRequest {
     pub previous_claims: Vec<VerifiedClaim>,
 }
 
-/// Confidence tier assigned to a verified claim.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-#[schema(
-    title = "ConfidenceLevel",
-    description = "Ordinal confidence tier assigned to a verified claim."
-)]
-pub enum ConfidenceLevel {
-    High,
-    Medium,
-    Low,
-    VeryLow,
-}
-
-impl ConfidenceLevel {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::High => "high",
-            Self::Medium => "medium",
-            Self::Low => "low",
-            Self::VeryLow => "very_low",
-        }
-    }
-}
-
-/// Organizational classification for a verification source.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 #[schema(as = SourceType, title = "SourceType", description = "Classification of a source's organizational nature.")]
@@ -299,9 +272,9 @@ impl VerificationSourceType {
     }
 }
 
-/// Metadata for one supporting or conflicting verification source.
+/// Metadata for one source related to a claim.
 #[derive(Clone, Debug, Deserialize, Serialize, ToSchema, PartialEq)]
-#[schema(as = app__models__verification__SourceInfo, title = "SourceInfo", description = "Metadata for a single supporting or conflicting source.")]
+#[schema(as = app__models__verification__SourceInfo, title = "SourceInfo", description = "Metadata for a source related to a claim.")]
 pub struct VerificationSourceInfo {
     pub id: String,
     pub url: String,
@@ -317,39 +290,27 @@ pub struct VerificationSourceInfo {
     #[serde(default)]
     #[schema(required = false)]
     pub published_at: Option<String>,
-    #[serde(default = "default_supports_claim")]
-    #[schema(required = false, default = true)]
-    pub supports_claim: bool,
     #[serde(default)]
     #[schema(required = false)]
     pub excerpt: Option<String>,
 }
 
-fn default_supports_claim() -> bool {
-    true
-}
 fn default_source_type() -> VerificationSourceType {
     VerificationSourceType::Unknown
 }
 
-/// One claim checked against local and external sources.
+/// A claim cross-referenced against related source coverage, without a truth verdict.
 #[derive(Clone, Debug, Deserialize, Serialize, ToSchema, PartialEq)]
 #[schema(
     title = "VerifiedClaim",
-    description = "A single claim that has been cross-referenced against sources."
+    description = "A claim cross-referenced against sources without assigning a truth verdict."
 )]
 pub struct VerifiedClaim {
     pub id: String,
     pub claim_text: String,
-    #[schema(minimum = 0.0, maximum = 1.0)]
-    pub confidence: f64,
-    pub confidence_level: ConfidenceLevel,
     #[serde(default)]
     #[schema(required = false)]
-    pub supporting_sources: Vec<String>,
-    #[serde(default)]
-    #[schema(required = false)]
-    pub conflicting_sources: Vec<String>,
+    pub related_sources: Vec<String>,
     #[serde(default)]
     #[schema(required = false, schema_with = integer_array_schema)]
     pub footnotes: Vec<Value>,
@@ -361,17 +322,14 @@ pub struct VerifiedClaim {
     pub recheck_reason: Option<String>,
 }
 
-/// Complete verification response.
+/// Complete source cross-reference response.
 #[derive(Clone, Debug, Serialize, ToSchema, PartialEq)]
 #[schema(
     title = "VerificationResult",
-    description = "Aggregated result containing all verified claims and their sources."
+    description = "Claims cross-referenced against related sources, with no truth verdict."
 )]
 pub struct VerificationResult {
     pub query: String,
-    #[schema(minimum = 0.0, maximum = 1.0)]
-    pub overall_confidence: f64,
-    pub overall_confidence_level: ConfidenceLevel,
     #[schema(required = false)]
     pub verified_claims: Vec<VerifiedClaim>,
     #[schema(required = false)]
@@ -453,7 +411,7 @@ fn integer_array_schema() -> RefOr<Schema> {
         .into()
 }
 
-/// Status snapshot matching the Python route's settings projection.
+/// Status snapshot matching the source cross-reference route settings.
 #[derive(Clone, Debug, Serialize, ToSchema, PartialEq)]
 pub struct VerificationStatusResponse {
     pub enabled: bool,
@@ -461,7 +419,6 @@ pub struct VerificationStatusResponse {
     pub max_claims: i64,
     pub max_sources_per_claim: i64,
     pub cache_ttl_hours: i64,
-    pub recheck_threshold: f64,
     pub allowed_domains_count: usize,
 }
 
@@ -485,7 +442,7 @@ pub struct VerificationCacheClearResponse {
     operation_id = "get_verification_status_api_verification_status_get",
     tag = "verification",
     summary = "Get Verification Status",
-    description = "Check verification agent status and configuration.",
+    description = "Check source cross-reference configuration.",
     responses((status = 200, description = "Successful Response", body = VerificationObjectResponseSchema))
 )]
 pub async fn get_verification_status(
@@ -497,7 +454,6 @@ pub async fn get_verification_status(
         max_claims: state.config.max_claims,
         max_sources_per_claim: state.config.max_sources_per_claim,
         cache_ttl_hours: state.config.cache_ttl_hours,
-        recheck_threshold: state.config.recheck_threshold,
         allowed_domains_count: state.config.allowed_domains.len(),
     })
 }
@@ -526,7 +482,7 @@ pub async fn list_allowed_domains(
     operation_id = "verify_claims_api_verification_verify_post",
     tag = "verification",
     summary = "Verify Claims",
-    description = "Verify claims from research output.\n\nRequest body:\n- query: The original research query\n- main_answer: The research agent's response text\n- main_findings: Optional list of structured findings\n\nReturns verification result with overall confidence, verified claims, sources, and a markdown report.",
+    description = "Cross-reference claims from research output against related sources without assigning a truth verdict.\n\nRequest body:\n- query: The original research query\n- main_answer: The research agent's response text\n- main_findings: Optional list of structured findings\n\nReturns related sources for each claim and a markdown report.",
     request_body = VerificationRequest,
     responses(
         (status = 200, description = "Successful Response", body = VerificationResult),
@@ -745,27 +701,11 @@ pub async fn verify_claims_json(State(state): State<VerificationState>, body: By
 }
 
 fn format_json_response(result: &VerificationResult) -> Value {
-    let high_count = result
+    let with_related_sources = result
         .verified_claims
         .iter()
-        .filter(|claim| claim.confidence_level == ConfidenceLevel::High)
+        .filter(|claim| !claim.related_sources.is_empty())
         .count();
-    let medium_count = result
-        .verified_claims
-        .iter()
-        .filter(|claim| claim.confidence_level == ConfidenceLevel::Medium)
-        .count();
-    let low_count = result
-        .verified_claims
-        .iter()
-        .filter(|claim| {
-            matches!(
-                claim.confidence_level,
-                ConfidenceLevel::Low | ConfidenceLevel::VeryLow
-            )
-        })
-        .count();
-
     let claims = result
         .verified_claims
         .iter()
@@ -773,10 +713,7 @@ fn format_json_response(result: &VerificationResult) -> Value {
             json!({
                 "id": claim.id,
                 "text": claim.claim_text,
-                "confidence": claim.confidence,
-                "level": claim.confidence_level.as_str(),
-                "supporting_sources": claim.supporting_sources,
-                "conflicting_sources": claim.conflicting_sources,
+                "related_sources": claim.related_sources,
                 "needs_recheck": claim.needs_recheck,
                 "recheck_reason": claim.recheck_reason,
             })
@@ -795,7 +732,6 @@ fn format_json_response(result: &VerificationResult) -> Value {
                     "domain": source.domain,
                     "credibility": source.credibility_score,
                     "type": source.source_type.as_str(),
-                    "supports_claim": source.supports_claim,
                     "excerpt": source.excerpt,
                 }),
             )
@@ -804,31 +740,15 @@ fn format_json_response(result: &VerificationResult) -> Value {
 
     json!({
         "summary": {
-            "overall_confidence": result.overall_confidence,
-            "overall_level": confidence_level(result.overall_confidence).as_str(),
             "total_claims": result.verified_claims.len(),
-            "high_confidence": high_count,
-            "medium_confidence": medium_count,
-            "low_confidence": low_count,
+            "with_related_sources": with_related_sources,
+            "without_related_sources": result.verified_claims.len() - with_related_sources,
             "total_sources": result.sources.len(),
         },
         "claims": claims,
         "sources": sources,
     })
 }
-
-fn confidence_level(confidence: f64) -> ConfidenceLevel {
-    if confidence >= 0.8 {
-        ConfidenceLevel::High
-    } else if confidence >= 0.5 {
-        ConfidenceLevel::Medium
-    } else if confidence >= 0.2 {
-        ConfidenceLevel::Low
-    } else {
-        ConfidenceLevel::VeryLow
-    }
-}
-
 #[utoipa::path(
     delete,
     path = "/api/verification/cache",
@@ -901,15 +821,18 @@ fn validate_provider_result(
     config: &VerificationConfig,
 ) -> Result<(), String> {
     if result.query != expected_query
-        || !valid_confidence(result.overall_confidence)
-        || result
-            .verified_claims
-            .iter()
-            .any(|claim| !valid_confidence(claim.confidence))
         || result
             .sources
             .iter()
-            .any(|(id, source)| id != &source.id || !valid_confidence(source.credibility_score))
+            .any(|(id, source)| id != &source.id || !valid_source_score(source.credibility_score))
+        || result.verified_claims.iter().any(|claim| {
+            claim.needs_recheck != claim.related_sources.is_empty()
+                || (claim.recheck_reason.is_some() && !claim.needs_recheck)
+                || claim
+                    .related_sources
+                    .iter()
+                    .any(|source_id| !result.sources.contains_key(source_id))
+        })
     {
         return Err(INVALID_PROVIDER_RESULT.to_owned());
     }
@@ -922,7 +845,7 @@ fn validate_provider_result(
     Ok(())
 }
 
-fn valid_confidence(value: f64) -> bool {
+fn valid_source_score(value: f64) -> bool {
     value.is_finite() && (0.0..=1.0).contains(&value)
 }
 
@@ -1154,12 +1077,8 @@ fn parse_verified_claim(
     let mut errors = Vec::new();
     let id = required_string(fields, "id", value, prefix.clone(), &mut errors);
     let claim_text = required_string(fields, "claim_text", value, prefix.clone(), &mut errors);
-    let confidence = required_confidence(fields, "confidence", value, prefix.clone(), &mut errors);
-    let confidence_level = required_confidence_level(fields, value, prefix.clone(), &mut errors);
-    let supporting_sources =
-        parse_string_array(fields, "supporting_sources", prefix.clone(), &mut errors);
-    let conflicting_sources =
-        parse_string_array(fields, "conflicting_sources", prefix.clone(), &mut errors);
+    let related_sources =
+        parse_string_array(fields, "related_sources", prefix.clone(), &mut errors);
     let footnotes = parse_integer_array(fields, prefix.clone(), &mut errors);
     let needs_recheck = parse_bool_default(fields, "needs_recheck", prefix.clone(), &mut errors);
     let recheck_reason = optional_string(fields, "recheck_reason", value, prefix, &mut errors);
@@ -1169,117 +1088,11 @@ fn parse_verified_claim(
     Ok(VerifiedClaim {
         id: id.expect("validated required claim id"),
         claim_text: claim_text.expect("validated required claim text"),
-        confidence: confidence.expect("validated claim confidence"),
-        confidence_level: confidence_level.expect("validated claim confidence level"),
-        supporting_sources: supporting_sources.expect("validated supporting_sources"),
-        conflicting_sources: conflicting_sources.expect("validated conflicting_sources"),
+        related_sources: related_sources.expect("validated related_sources"),
         footnotes: footnotes.expect("validated footnotes"),
         needs_recheck: needs_recheck.expect("validated needs_recheck"),
         recheck_reason,
     })
-}
-
-fn required_confidence(
-    fields: &Map<String, Value>,
-    name: &str,
-    whole_input: &Value,
-    prefix: Vec<ValidationLocation>,
-    errors: &mut Vec<ValidationError>,
-) -> Option<f64> {
-    let Some(value) = fields.get(name) else {
-        errors.push(validation_error(
-            field_location(prefix, name),
-            whole_input.clone(),
-            "missing",
-            "Field required",
-            None,
-        ));
-        return None;
-    };
-    let Some(number) = value.as_f64() else {
-        errors.push(validation_error(
-            field_location(prefix, name),
-            value.clone(),
-            "float_type",
-            "Input should be a valid number",
-            None,
-        ));
-        return None;
-    };
-    if !(0.0..=1.0).contains(&number) {
-        let lower_bound = number < 0.0;
-        let bound = if lower_bound { "ge" } else { "le" };
-        let error_type = if lower_bound {
-            "greater_than_equal"
-        } else {
-            "less_than_equal"
-        };
-        errors.push(validation_error(
-            field_location(prefix, name),
-            value.clone(),
-            error_type,
-            if lower_bound {
-                "Input should be greater than or equal to 0"
-            } else {
-                "Input should be less than or equal to 1"
-            },
-            Some(Map::from_iter([(
-                bound.to_owned(),
-                json!(if lower_bound { 0.0 } else { 1.0 }),
-            )])),
-        ));
-        return None;
-    }
-    Some(number)
-}
-
-fn required_confidence_level(
-    fields: &Map<String, Value>,
-    whole_input: &Value,
-    prefix: Vec<ValidationLocation>,
-    errors: &mut Vec<ValidationError>,
-) -> Option<ConfidenceLevel> {
-    let name = "confidence_level";
-    let Some(value) = fields.get(name) else {
-        errors.push(validation_error(
-            field_location(prefix, name),
-            whole_input.clone(),
-            "missing",
-            "Field required",
-            None,
-        ));
-        return None;
-    };
-    let Some(level) = value.as_str() else {
-        errors.push(validation_error(
-            field_location(prefix, name),
-            value.clone(),
-            "string_type",
-            "Input should be a valid string",
-            None,
-        ));
-        return None;
-    };
-    let parsed = match level {
-        "high" => Some(ConfidenceLevel::High),
-        "medium" => Some(ConfidenceLevel::Medium),
-        "low" => Some(ConfidenceLevel::Low),
-        "very_low" => Some(ConfidenceLevel::VeryLow),
-        _ => None,
-    };
-    if parsed.is_none() {
-        errors.push(validation_error(
-            field_location(prefix, name),
-            value.clone(),
-            "enum",
-            "Input should be 'high', 'medium', 'low' or 'very_low'",
-            Some(Map::from_iter([(
-                "expected".to_owned(),
-                Value::String("'high', 'medium', 'low' or 'very_low'".to_owned()),
-            )])),
-        ));
-    }
-    parsed
 }
 
 fn parse_string_array(
@@ -1391,7 +1204,7 @@ fn parse_bool_default(
 #[cfg(test)]
 mod tests {
     use super::{
-        clear_cache, is_domain_allowed, router, verify_claims, verify_claims_json, ConfidenceLevel,
+        clear_cache, is_domain_allowed, router, verify_claims, verify_claims_json,
         VerificationCache, VerificationConfig, VerificationFuture, VerificationRequest,
         VerificationResult, VerificationSourceInfo, VerificationSourceType, VerificationState,
         VerificationWorkspaceCleaner, VerifiedClaim, INVALID_PROVIDER_RESULT,
@@ -1425,8 +1238,7 @@ mod tests {
             max_claims: 10,
             max_sources_per_claim: 5,
             cache_ttl_hours: 24,
-            recheck_threshold: 0.4,
-            allowed_domains: vec!["reuters.com".to_owned(), "apnews.com".to_owned()],
+            allowed_domains: vec!["reuters.com".to_owned(), "apnews.com".to_owned()], // clean-room-allow
         }
     }
 
@@ -1435,28 +1247,22 @@ mod tests {
             id: "fixture-source-1".to_owned(),
             url: source_url.to_owned(),
             title: Some("Local verification fixture".to_owned()),
-            domain: "www.reuters.com".to_owned(),
+            domain: "www.reuters.com".to_owned(), // clean-room-allow
             credibility_score: 0.95,
             source_type: VerificationSourceType::Wire,
             published_at: Some("2024-05-17T00:00:00".to_owned()),
-            supports_claim: true,
             excerpt: Some("A deterministic local source record.".to_owned()),
         };
         let claim = VerifiedClaim {
             id: "fixture-claim-1".to_owned(),
             claim_text: "A court published its decision on May 17, 2024.".to_owned(),
-            confidence: 0.9,
-            confidence_level: ConfidenceLevel::High,
-            supporting_sources: vec![source.id.clone()],
-            conflicting_sources: Vec::new(),
+            related_sources: vec![source.id.clone()],
             footnotes: vec![json!(1)],
             needs_recheck: false,
             recheck_reason: None,
         };
         VerificationResult {
             query,
-            overall_confidence: 0.9,
-            overall_confidence_level: ConfidenceLevel::High,
             verified_claims: vec![claim],
             sources: BTreeMap::from([(source.id.clone(), source)]),
             markdown_report: "Fixture report".to_owned(),
@@ -1547,7 +1353,6 @@ mod tests {
                 "max_claims": 10,
                 "max_sources_per_claim": 5,
                 "cache_ttl_hours": 24,
-                "recheck_threshold": 0.4,
                 "allowed_domains_count": 2
             })
         );
@@ -1567,41 +1372,41 @@ mod tests {
             domains_body,
             json!({
                 "count": 2,
-                "domains": ["reuters.com", "apnews.com"]
+                "domains": ["reuters.com", "apnews.com"] // clean-room-allow
             })
         );
     }
 
     #[test]
     fn allowlist_requires_an_exact_host_or_dot_delimited_subdomain() {
-        let domains = vec!["reuters.com".to_owned(), "apnews.com".to_owned()];
+        let domains = vec!["reuters.com".to_owned(), "apnews.com".to_owned()]; // clean-room-allow
         assert!(is_domain_allowed(
-            "https://REUTERS.com:443/article",
+            "https://REUTERS.com:443/article", // clean-room-allow
             &domains
         ));
         assert!(is_domain_allowed(
-            "https://world.reuters.com/story",
+            "https://world.reuters.com/story", // clean-room-allow
             &domains
         ));
         assert!(is_domain_allowed("//apnews.com/path", &domains));
         assert!(!is_domain_allowed(
-            "https://reuters.com.attacker.invalid/story",
+            "https://reuters.com.attacker.invalid/story", // clean-room-allow
             &domains
         ));
         assert!(!is_domain_allowed(
             "https://not-allowed.invalid/story",
             &domains
         ));
-        assert!(!is_domain_allowed("reuters.com/story", &domains));
+        assert!(!is_domain_allowed("reuters.com/story", &domains)); // clean-room-allow
     }
 
     #[test]
     fn domain_configuration_keeps_order_duplicates_and_python_whitespace() {
         assert_eq!(
             super::parse_domain_list(
-                "\u{1c}reuters.com\u{1f}, apnews.com ,reuters.com,".to_owned()
+                "\u{1c}reuters.com\u{1f}, apnews.com ,reuters.com,".to_owned() // clean-room-allow
             ),
-            vec!["reuters.com", "apnews.com", "reuters.com"]
+            vec!["reuters.com", "apnews.com", "reuters.com"] // clean-room-allow
         );
     }
 
@@ -1621,7 +1426,7 @@ mod tests {
         let nested_invalid = verify_claims(
             State(disabled.clone()),
             Bytes::from_static(
-                br#"{"query":"court decision","previous_claims":[{"id":"prior","claim_text":"A prior claim.","confidence":1.5,"confidence_level":"high"}]}"#,
+                br#"{"query":"court decision","previous_claims":[{"id":"prior","claim_text":"A prior claim.","related_sources":"not-a-list"}]}"#,
             ),
         )
         .await;
@@ -1629,10 +1434,9 @@ mod tests {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             body["detail"][0]["loc"],
-            json!(["body", "previous_claims", 0, "confidence"])
+            json!(["body", "previous_claims", 0, "related_sources"])
         );
-        assert_eq!(body["detail"][0]["type"], "less_than_equal");
-        assert_eq!(body["detail"][0]["ctx"]["le"], 1.0);
+        assert_eq!(body["detail"][0]["type"], "list_type");
 
         let disabled_response = verify_claims(
             State(disabled),
@@ -1654,7 +1458,7 @@ mod tests {
     #[tokio::test]
     async fn verify_handler_returns_provider_result_and_rejects_disallowed_sources() {
         let success = verify_claims(
-            State(state_with_fixture("https://world.reuters.com/story")),
+            State(state_with_fixture("https://world.reuters.com/story")), // clean-room-allow
             Bytes::from_static(br#"{"query":"court decision"}"#),
         )
         .await;
@@ -1669,7 +1473,7 @@ mod tests {
 
         let rejected = verify_claims(
             State(state_with_fixture(
-                "https://reuters.com.attacker.invalid/story",
+                "https://reuters.com.attacker.invalid/story", // clean-room-allow
             )),
             Bytes::from_static(br#"{"query":"court decision"}"#),
         )
@@ -1705,7 +1509,7 @@ mod tests {
     #[tokio::test]
     async fn json_handler_builds_summary_claim_and_source_projection() {
         let response = verify_claims_json(
-            State(state_with_fixture("https://reuters.com/story")),
+            State(state_with_fixture("https://reuters.com/story")), // clean-room-allow
             Bytes::from_static(br#"{"query":"court decision"}"#),
         )
         .await;
@@ -1714,15 +1518,22 @@ mod tests {
         assert_eq!(
             body["summary"],
             json!({
-                "overall_confidence": 0.9,
-                "overall_level": "high",
                 "total_claims": 1,
-                "high_confidence": 1,
-                "medium_confidence": 0,
-                "low_confidence": 0,
+                "with_related_sources": 1,
+                "without_related_sources": 0,
                 "total_sources": 1
             })
         );
+        assert_eq!(
+            body["claims"][0]["related_sources"],
+            json!(["fixture-source-1"])
+        );
+        assert!(body["claims"][0].get("confidence").is_none());
+        assert!(body["claims"][0].get("supporting_sources").is_none());
+        assert!(body["claims"][0].get("conflicting_sources").is_none());
+        assert!(body["sources"]["fixture-source-1"]
+            .get("supports_claim")
+            .is_none());
         assert_eq!(
             body["claims"][0]["text"],
             "A court published its decision on May 17, 2024."

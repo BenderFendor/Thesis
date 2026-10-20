@@ -310,37 +310,50 @@ pub(crate) struct ArticleAnalysisResponse {
     /// URL supplied by the caller.
     pub article_url: String,
     /// Extracted full text, when available.
+    #[schema(required = false)]
     pub full_text: Option<String>,
     /// Extracted title, when available.
+    #[schema(required = false)]
     pub title: Option<String>,
     /// Extracted authors, when available.
+    #[schema(required = false)]
     #[schema(schema_with = optional_string_array_schema)]
     pub authors: Option<Vec<String>>,
     /// Extracted publication date, when available.
+    #[schema(required = false)]
     pub publish_date: Option<String>,
     /// Provider source analysis.
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_schema)]
     pub source_analysis: Option<BTreeMap<String, Value>>,
     /// Provider reporter analysis.
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_schema)]
     pub reporter_analysis: Option<BTreeMap<String, Value>>,
     /// Provider framing/bias analysis.
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_schema)]
     pub bias_analysis: Option<BTreeMap<String, Value>>,
     /// Provider fact-check suggestions.
+    #[schema(required = false)]
     #[schema(schema_with = optional_string_array_schema)]
     pub fact_check_suggestions: Option<Vec<String>>,
     /// Provider fact-check result objects.
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_array_schema)]
     pub fact_check_results: Option<Vec<BTreeMap<String, Value>>>,
     /// Provider grounding metadata.
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_schema)]
     pub grounding_metadata: Option<BTreeMap<String, Value>>,
     /// Deterministic language diagnostics.
+    #[schema(required = false)]
     pub language_diagnostics: Option<LanguageDiagnosticsResponse>,
     /// Provider summary.
+    #[schema(required = false)]
     pub summary: Option<String>,
     /// Public error, when analysis failed.
+    #[schema(required = false)]
     pub error: Option<String>,
 }
 

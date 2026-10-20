@@ -1,5 +1,19 @@
 import { z } from "zod";
 
+import type { ApiJsonValue } from "./primitives";
+
+const ApiJsonValueSchema: z.ZodType<ApiJsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(ApiJsonValueSchema),
+    z.record(z.string(), ApiJsonValueSchema),
+  ]),
+);
+
+
 const AnyArraySchema = z.array(z.any());
 const AnyObjectSchema = z.record(z.string(), z.any());
 const ApiObjectResponseSchema = z.record(z.string(), z.unknown());
@@ -119,13 +133,16 @@ const SourceDebugSubFeedSchema = z
   })
   .passthrough();
 
+const PolicyMentionEvidenceSchema = z.object({ excerpt: z.string(), url: z.string() });
+
 const PolicySignalSchema = z
   .object({
+    evidence: z.array(PolicyMentionEvidenceSchema),
     id: z.string(),
     label: z.string(),
     matched_terms: z.array(z.string()),
     sources: z.array(z.string()),
-    status: z.literal("available"),
+    status: z.literal("mentioned"),
   })
   .passthrough();
 
@@ -163,8 +180,9 @@ const WikiOwnershipEntrySchema = z
 export {
   AnyArraySchema,
   AnyObjectSchema,
-  ApiObjectResponseSchema,
+  ApiJsonValueSchema,
   OptionalStringSchema,
+  ApiObjectResponseSchema,
   DossierItemSchema,
   DossierSectionSchema,
   ArticleFactCheckSchema,

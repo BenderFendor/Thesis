@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, HashMap};
 
 use axum::extract::{Query, State};
 use axum::http::header::{HeaderValue, CACHE_CONTROL, VARY};
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use base64::alphabet;
@@ -292,10 +291,6 @@ fn parse_limit(params: &HashMap<String, String>) -> Result<i64, HttpValidationEr
     Ok(parsed)
 }
 
-fn normalize_category(value: Option<String>) -> Option<String> {
-    value.filter(|value| !value.eq_ignore_ascii_case("all"))
-}
-
 fn parse_sources(params: &HashMap<String, String>) -> Vec<String> {
     if let Some(values) = params.get("sources") {
         let selected = values
@@ -365,7 +360,10 @@ fn parse_browse_query(
         limit,
         cursor,
         filter: NewsFilter {
-            category: normalize_category(query_string(params, "category")),
+            category: thesis_search::category_filter::normalize_category(
+                params.get("category").map(String::as_str),
+            )
+            .map(str::to_owned),
             sources: parse_sources(params),
             search,
         },
@@ -618,10 +616,7 @@ pub(crate) async fn get_news_paginated(
             .into_response(),
             "public, max-age=30, stale-while-revalidate=60",
         ),
-        Err(error) => {
-            tracing::error!(%error, "persisted news page query failed");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response()
-        }
+        Err(error) => crate::error::ApiError::internal(error).into_response(),
     }
 }
 
@@ -663,10 +658,7 @@ pub(crate) async fn get_browse_index(
             .into_response(),
             "public, max-age=30, stale-while-revalidate=60",
         ),
-        Err(error) => {
-            tracing::error!(%error, "persisted news index query failed");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response()
-        }
+        Err(error) => crate::error::ApiError::internal(error).into_response(),
     }
 }
 
@@ -706,10 +698,7 @@ pub(crate) async fn get_recent_news(
             has_more: page.has_more,
         })
         .into_response(),
-        Err(error) => {
-            tracing::error!(%error, "persisted recent news query failed");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response()
-        }
+        Err(error) => crate::error::ApiError::internal(error).into_response(),
     }
 }
 
@@ -730,10 +719,7 @@ pub(crate) async fn get_sources(State(state): State<AppState>) -> Response {
                 .collect::<Vec<_>>(),
         )
         .into_response(),
-        Err(error) => {
-            tracing::error!(%error, "persisted source ratings query failed");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response()
-        }
+        Err(error) => crate::error::ApiError::internal(error).into_response(),
     }
 }
 

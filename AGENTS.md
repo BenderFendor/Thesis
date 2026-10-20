@@ -37,7 +37,6 @@ If the script fails, inspect `README.md`, `verify.sh`, and stack manifests manua
 ## Core Rules
 
 - No emojis in logs, UI, docs, or notes.
-- Use `uv` instead of `pip` for Python work.
 - Keep writing concise and concrete.
 - Never create markdown summary files (`*_SUMMARY.md`, `*-summary.md`, similar variants).
 - Log meaningful process or behavior changes in `docs/Log.md`.
@@ -45,14 +44,26 @@ If the script fails, inspect `README.md`, `verify.sh`, and stack manifests manua
 - Before committing broad cleanup, check staged deletions against live references and keep package manifests aligned with tracked lockfiles.
 - Before ending a merge or push-repair task, run `rg -n '<<<<<<<|=======|>>>>>>>'` on touched text files.
 - Pre-existing lint/type errors discovered during verification must be fixed in the same session. Do not push blame or leave them for later.
-- Rust modules exposed via PyO3 bindings are the authoritative implementation path. Python code must call the Rust bindings directly without try/except fallbacks. If the Rust module is broken, fix the Rust module -- do not add a Python fallback.
+- Rust domain crates are authoritative. Do not restore Python adapters or fallback implementations.
 
-## Rust Backend Migration
+## Rust backend
 
-- The workspace root is `backend/Cargo.toml`; see `docs/architecture/rust-backend-migration.md` for the observed module map and cutover criteria.
-- `thesis-server` currently serves evidence policy and claim reads, evidence evaluation, relationship reads, personalized ranking, and article comparison on port `8120`. FastAPI remains the public application server until full HTTP, SSE, WebSocket, database, and client parity is demonstrated.
-- Use the workspace commands in `docs/agent/testing.md`. Keep `backend/openapi.json` as the compatibility contract, and do not remove Python modules or PyO3 until their documented caller and parity conditions pass.
-- Apply Kani to bounded production kernels throughout pure Rust domain crates; use Verus where an unbounded mathematical proof adds coverage. Keep database, network, and external-library behavior under integration and differential tests, and record proof assumptions and refinement limits in the verification manifest. Run selected Kani and Verus checks on pull requests.
+- `backend/Cargo.toml` is the workspace root; `thesis-server` is the only backend.
+- Python application code, PyO3, requirements and legacy workflows were removed.
+  Historical source and specifications remain in Git history and migration plans.
+- `runlocal.sh` builds the native server with local embeddings. SQLx migrations
+  are the sole schema authority; preserve existing data and capture fixtures.
+- Use `scripts/self-test` for measured parallel checks and
+  `scripts/with-test-postgres scripts/check-rust` for focused native verification.
+- Existing quality debt does not block Rust port completion or Python deletion
+  (owner decision 2026-10-20). Keep thresholds and findings unchanged.
+- Target logic tests under 10 seconds and a warm full gate under one minute.
+  Report compile/network time separately. Microbenchmark defaults are 30 ms
+  warm-up and 300 ms measurement per case.
+- Evidence release review remains fail-closed. Development replay must report
+  `release_eligible=false`; never manufacture independent reviewer approval.
+- Apply Kani to bounded production kernels and Verus where unbounded proofs add
+  coverage. Network/database behavior requires real integration checks.
 
 ## Feature Work And Quality Backlog
 
@@ -114,15 +125,11 @@ Use exa-code for:
 
 Do not guess unfamiliar API payload shapes or tool behavior.
 
-## Domain Pointers
+## Domain pointers
 
-For RSS catalog changes in `backend/app/data/rss_sources.json`:
-- validate with `python backend/scripts/validate_rss_sources.py`
-- backfill ownership labels with `python backend/scripts/backfill_rss_ownership_labels.py` when needed
-
-For frontend dependency changes:
-- use npm manifests and lockfiles as the source of truth
-- do not leave stale alternate package-manager lockfiles in the repo
+The RSS catalog is `backend/data/rss_sources.json`. Validate catalog and parser
+contracts through `thesis-ingest` and the native server tests. For frontend
+dependency changes, keep npm manifests aligned with tracked lockfiles.
 
 ## Done Means
 

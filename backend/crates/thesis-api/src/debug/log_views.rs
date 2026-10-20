@@ -52,10 +52,7 @@ async fn runtime_snapshot(
     operation_id = "get_debug_report_debug_logs_report_get",
     tag = "debug",
     responses(
-        (status = 200, description = "Comprehensive runtime debug report", body = inline(FreeFormObjectSchema)),
-        (status = 500, description = "Runtime debug provider failed", body = inline(FreeFormObjectSchema)),
-        (status = 503, description = "Runtime debug provider unavailable", body = inline(FreeFormObjectSchema))
-    )
+        (status = 200, description = "Comprehensive runtime debug report", body = inline(FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_debug_report(State(state): State<DebugState>) -> Response {
     let snapshot = match runtime_snapshot(&state, "failed to read runtime debug report").await {
@@ -102,13 +99,10 @@ pub(crate) async fn get_debug_report(State(state): State<DebugState>) -> Respons
 #[utoipa::path(
     get,
     path = "/debug/logs/streams",
-    operation_id = "get_streams_debug_logs_streams_get",
+    operation_id = "get_active_debug_streams_debug_logs_streams_get",
     tag = "debug",
     responses(
-        (status = 200, description = "Active logger and stream-manager streams", body = inline(FreeFormObjectSchema)),
-        (status = 500, description = "Runtime debug provider failed", body = inline(FreeFormObjectSchema)),
-        (status = 503, description = "Runtime debug provider unavailable", body = inline(FreeFormObjectSchema))
-    )
+        (status = 200, description = "Active logger and stream-manager streams", body = inline(FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_streams(State(state): State<DebugState>) -> Response {
     let snapshot = match runtime_snapshot(&state, "failed to read runtime streams").await {
@@ -128,10 +122,7 @@ pub(crate) async fn get_streams(State(state): State<DebugState>) -> Response {
     operation_id = "get_slow_operations_debug_logs_slow_get",
     tag = "debug",
     responses(
-        (status = 200, description = "Detected slow operations", body = inline(FreeFormObjectSchema)),
-        (status = 500, description = "Runtime debug provider failed", body = inline(FreeFormObjectSchema)),
-        (status = 503, description = "Runtime debug provider unavailable", body = inline(FreeFormObjectSchema))
-    )
+        (status = 200, description = "Detected slow operations", body = inline(FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_slow_operations(State(state): State<DebugState>) -> Response {
     let snapshot = match runtime_snapshot(&state, "failed to read slow operations").await {
@@ -158,10 +149,7 @@ pub(crate) async fn get_slow_operations(State(state): State<DebugState>) -> Resp
     operation_id = "get_performance_summary_debug_logs_performance_get",
     tag = "debug",
     responses(
-        (status = 200, description = "Runtime performance summary", body = inline(FreeFormObjectSchema)),
-        (status = 500, description = "Runtime debug provider failed", body = inline(FreeFormObjectSchema)),
-        (status = 503, description = "Runtime debug provider unavailable", body = inline(FreeFormObjectSchema))
-    )
+        (status = 200, description = "Runtime performance summary", body = inline(FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_performance_summary(State(state): State<DebugState>) -> Response {
     let snapshot = match runtime_snapshot(&state, "failed to read performance summary").await {
@@ -174,7 +162,7 @@ pub(crate) async fn get_performance_summary(State(state): State<DebugState>) -> 
 #[utoipa::path(
     get,
     path = "/debug/logs/llm",
-    operation_id = "get_llm_logs_debug_logs_llm_get",
+    operation_id = "read_llm_calls_debug_logs_llm_get",
     tag = "debug",
     params(
         ("limit" = Option<i64>, Query, description = "Maximum entries to return (default: 100)", minimum = 1, maximum = 1000, example = 100),
@@ -184,10 +172,7 @@ pub(crate) async fn get_performance_summary(State(state): State<DebugState>) -> 
     ),
     responses(
         (status = 200, description = "Paginated LLM call log entries", body = inline(FreeFormObjectSchema)),
-        (status = 400, description = "Invalid log path", body = inline(FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = super::HttpValidationError),
-        (status = 500, description = "Failed to read session log file", body = inline(FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = super::HttpValidationError))
 )]
 pub(crate) async fn get_llm_logs(
     State(state): State<DebugState>,
@@ -230,7 +215,7 @@ pub(crate) async fn get_llm_logs(
 #[utoipa::path(
     get,
     path = "/debug/logs/errors",
-    operation_id = "get_debug_errors_debug_logs_errors_get",
+    operation_id = "read_error_logs_debug_logs_errors_get",
     tag = "debug",
     params(
         ("limit" = Option<i64>, Query, description = "Maximum entries to return (default: 100)", minimum = 1, maximum = 1000, example = 100),
@@ -239,11 +224,7 @@ pub(crate) async fn get_llm_logs(
     ),
     responses(
         (status = 200, description = "Error log file and recent runtime request/stream errors", body = inline(FreeFormObjectSchema)),
-        (status = 400, description = "Invalid log path", body = inline(FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = super::HttpValidationError),
-        (status = 500, description = "Runtime debug provider failed", body = inline(FreeFormObjectSchema)),
-        (status = 503, description = "Runtime debug provider unavailable", body = inline(FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = super::HttpValidationError))
 )]
 pub(crate) async fn get_debug_errors(
     State(state): State<DebugState>,
@@ -309,10 +290,7 @@ pub(crate) async fn get_debug_errors(
     operation_id = "get_log_level_debug_loglevel_get",
     tag = "debug",
     responses(
-        (status = 200, description = "Current runtime log level", body = inline(FreeFormObjectSchema)),
-        (status = 500, description = "Log-level provider failed", body = inline(FreeFormObjectSchema)),
-        (status = 503, description = "Log-level provider unavailable", body = inline(FreeFormObjectSchema))
-    )
+        (status = 200, description = "Current runtime log level", body = inline(FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_log_level(State(state): State<DebugState>) -> Response {
     let Some(provider) = state.providers.log_level.as_ref() else {
@@ -334,11 +312,7 @@ pub(crate) async fn get_log_level(State(state): State<DebugState>) -> Response {
     ),
     responses(
         (status = 200, description = "Updated runtime log level", body = inline(FreeFormObjectSchema)),
-        (status = 400, description = "Invalid log level", body = inline(FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = super::HttpValidationError),
-        (status = 500, description = "Log-level provider failed", body = inline(FreeFormObjectSchema)),
-        (status = 503, description = "Log-level provider unavailable", body = inline(FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = super::HttpValidationError))
 )]
 pub(crate) async fn set_log_level(
     State(state): State<DebugState>,

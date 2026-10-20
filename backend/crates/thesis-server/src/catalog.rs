@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-const RSS_SOURCE_CATALOG: &str = include_str!("../../../app/data/rss_sources.json");
+const RSS_SOURCE_CATALOG: &str = include_str!("../../../data/rss_sources.json");
 
 /// Flatten the catalog like `get_rss_sources()`: list URLs become `"Name - N"` entries
 /// unless the source is consolidated.

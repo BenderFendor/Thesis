@@ -1,7 +1,7 @@
 {
   "type": "module",
   "scripts": {
-    "openapi:export": "cd backend && UV_CACHE_DIR=../.uv-cache uv run python -m scripts.export_openapi",
+    "openapi:export": "node tools/export-openapi.mjs",
     "openapi:types": "npm --prefix frontend run openapi:types",
     "openapi:refresh": "npm run openapi:export && npm run openapi:types",
     "cli": "./scripts/scoop",
@@ -19,7 +19,8 @@
     "@types/d3-geo": "^3.1.0",
     "@types/three": "^0.180.0",
     "code-multivitals": "1.6.2",
-    "jscpd": "5.0.16"
+    "jscpd": "5.0.16",
+    "madge": "8.0.0"
   },
   "dependencies": {
     "d3-geo": "^3.1.1",

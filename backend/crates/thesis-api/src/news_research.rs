@@ -1,10 +1,9 @@
 //! HTTP contract for news research and model selection.
 //!
-//! Article retrieval and the agent graph depend on Chroma, SQL, external search,
-//! and provider SDKs that are not part of `thesis-api`. The sidecar boundary keeps
-//! those semantics explicit; absent integrations fail instead of returning a
-//! fabricated answer. Streaming bodies are passed through so dropping the response
-//! body drops the provider stream and its in-flight work.
+//! Article retrieval and the agent graph depend on SQL, external search, and provider SDKs
+//! that are not part of `thesis-api`. The sidecar boundary keeps those semantics explicit;
+//! absent integrations return an honest unavailable response rather than a fabricated answer.
+//! Streaming bodies are passed through so dropping the response body drops provider work.
 
 use std::env;
 use std::future::Future;
@@ -105,6 +104,14 @@ pub struct NewsResearchResponse {
     #[serde(default)]
     #[schema(required = false)]
     pub error: Option<String>,
+}
+
+/// JSON body returned when non-streaming research is not configured.
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(as = NewsResearchUnavailableResponse)]
+pub struct NewsResearchUnavailableResponse {
+    /// Human-readable reason the research provider cannot run.
+    pub detail: String,
 }
 
 /// One model exposed by the research-model catalog.
@@ -319,7 +326,8 @@ pub(crate) async fn news_research_stream_endpoint(
     request_body = NewsResearchRequest,
     responses(
         (status = 200, description = "Successful Response", body = NewsResearchResponse),
-        (status = 422, description = "Validation Error", body = HttpValidationError)
+        (status = 422, description = "Validation Error", body = HttpValidationError),
+        (status = 503, description = "Research provider unavailable", body = NewsResearchUnavailableResponse)
     )
 )]
 pub(crate) async fn news_research_endpoint(
@@ -332,7 +340,13 @@ pub(crate) async fn news_research_endpoint(
     };
     let Some(provider) = state.provider.filter(|provider| provider.is_configured()) else {
         tracing::error!("news research provider is not configured");
-        return (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response();
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(NewsResearchUnavailableResponse {
+                detail: "News research provider is not configured".to_owned(),
+            }),
+        )
+            .into_response();
     };
     let articles = match provider.retrieve_articles(request.query.clone()).await {
         Ok(articles) => articles,
@@ -921,7 +935,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn missing_or_unconfigured_post_fails_without_returning_a_canned_answer() {
+    async fn missing_or_unconfigured_post_returns_clear_unavailable_json() {
         let providers = [
             None,
             Some(Arc::new(FixtureResearchProvider { configured: false })
@@ -937,13 +951,17 @@ mod tests {
                 )
                 .await
                 .expect("response");
-            assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-            assert_eq!(
-                to_bytes(response.into_body(), usize::MAX)
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(response.headers()[CONTENT_TYPE], "application/json");
+            let payload: Value = serde_json::from_slice(
+                &to_bytes(response.into_body(), usize::MAX)
                     .await
-                    .expect("body")
-                    .as_ref(),
-                b"Internal Server Error"
+                    .expect("JSON body"),
+            )
+            .expect("JSON response");
+            assert_eq!(
+                payload,
+                json!({"detail": "News research provider is not configured"})
             );
         }
     }

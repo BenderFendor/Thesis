@@ -3,7 +3,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod media_measurements;
 pub(crate) use media_measurements::get_media_measurements;
+pub(crate) mod dossier;
+pub(crate) mod entity_detail;
+pub(crate) mod entity_details;
+mod funding_quality;
 pub(crate) mod graph;
+pub(crate) mod ownership_context;
+mod revenue_mix;
+pub(crate) use entity_detail::get_entity_record;
+use funding_quality::{FundingQuality, FundingSecondaryAnalysis};
 pub(crate) use graph::{get_connections, get_graph};
 pub(crate) mod search;
 pub(crate) use search::get_atlas_search;
@@ -22,7 +30,7 @@ use axum::{Json, Router};
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, Type};
+use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, OneOfBuilder, Type};
 use utoipa::openapi::{RefOr, Schema};
 use utoipa::{IntoParams, PartialSchema, ToSchema};
 
@@ -113,27 +121,38 @@ pub(crate) struct EvidenceIngestRunResponse {
     id: String,
     adapter: String,
     adapter_version: String,
+    #[schema(required = false)]
     #[schema(schema_with = free_form_object_schema)]
     scope: Value,
     started_at: NaiveDateTime,
+    #[schema(required = false)]
     completed_at: Option<NaiveDateTime>,
     status: EvidenceIngestStatus,
     network_mode: EvidenceNetworkMode,
+    #[schema(required = false)]
     #[schema(default = 0)]
     documents_count: i32,
+    #[schema(required = false)]
     #[schema(default = 0)]
     snapshots_count: i32,
+    #[schema(required = false)]
     #[schema(default = 0)]
     observations_count: i32,
+    #[schema(required = false)]
     #[schema(default = 0)]
     claims_count: i32,
+    #[schema(required = false)]
     #[schema(default = 0)]
     accepted_count: i32,
+    #[schema(required = false)]
     #[schema(default = 0)]
     candidate_count: i32,
+    #[schema(required = false)]
     failure: Option<String>,
+    #[schema(required = false)]
     #[schema(default = false)]
     retryable: bool,
+    #[schema(required = false)]
     missing_credentials: Vec<String>,
 }
 
@@ -141,10 +160,14 @@ pub(crate) struct EvidenceIngestRunResponse {
 #[schema(as = AtlasIngestStatusResponse, description = "Freshness and failure summary for Atlas ingestion.")]
 pub(crate) struct AtlasIngestStatusResponse {
     freshness: AtlasFreshness,
+    #[schema(required = false)]
     last_success_at: Option<NaiveDateTime>,
+    #[schema(required = false)]
     #[schema(default = false)]
     has_retryable_failures: bool,
+    #[schema(required = false)]
     missing_credentials: Vec<String>,
+    #[schema(required = false)]
     runs: Vec<EvidenceIngestRunResponse>,
 }
 
@@ -163,36 +186,54 @@ pub(crate) struct FundingBiasMethodologyResponse {
     locked_at: NaiveDateTime,
     #[schema(schema_with = free_form_object_schema)]
     specification: Value,
+    #[schema(required = false)]
     deviations: Vec<Value>,
 }
 
-#[derive(Clone, Debug, Serialize, ToSchema)]
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
 #[schema(as = FundingBiasStatistic, description = "The contingency table and Cramer's V association statistic over it.")]
 pub(crate) struct FundingBiasStatisticResponse {
     n: i64,
     rows: Vec<String>,
     cols: Vec<String>,
     table: Vec<Vec<i64>>,
+    #[schema(required = false)]
     chi_square: Option<f64>,
+    #[schema(required = false)]
     degrees_of_freedom: Option<i64>,
+    #[schema(required = false)]
     cramers_v: Option<f64>,
+    #[schema(required = false)]
     interpretation: Option<String>,
+    #[schema(required = false)]
     note: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
-#[schema(as = FundingBiasAnalysisResponse, description = "Catalog-wide funding-type vs. bias-rating correlation, as last computed.")]
+#[schema(as = FundingBiasAnalysisResponse, description = "Evidence-derived ownership and revenue association with attributed bias ratings.")]
 pub(crate) struct FundingBiasAnalysisResponse {
+    #[schema(required = false)]
     #[schema(default = false)]
     available: bool,
+    #[schema(required = false)]
     methodology: Option<FundingBiasMethodologyResponse>,
+    #[schema(required = false)]
     statistic: Option<FundingBiasStatisticResponse>,
+    #[schema(required = false)]
     trace_id: Option<String>,
+    #[schema(required = false)]
     algorithm_version: Option<String>,
+    #[schema(required = false)]
     computed_at: Option<NaiveDateTime>,
+    #[schema(required = false)]
     #[schema(default = 0)]
     population_size: i64,
+    #[schema(required = false)]
     validation_card_skip_reason: Option<String>,
+    #[serde(flatten)]
+    quality: FundingQuality,
+    secondary: Option<FundingSecondaryAnalysis>,
+    excluded_without_ownership_category: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema)]
@@ -274,17 +315,28 @@ pub(crate) enum AtlasDirection {
 pub(crate) struct AtlasEvidenceRefResponse {
     id: String,
     source_type: String,
+    #[schema(required = false)]
     source_name: Option<String>,
+    #[schema(required = false)]
     source_url: Option<String>,
+    #[schema(required = false)]
     retrieved_at: Option<NaiveDateTime>,
+    #[schema(required = false)]
     excerpt: Option<String>,
+    #[schema(required = false)]
     snapshot_sha256: Option<String>,
     #[schema(schema_with = free_form_object_schema)]
+    #[schema(required = false)]
     locator: Value,
+    #[schema(required = false)]
     entailment: Option<String>,
+    #[schema(required = false)]
     evidence_class: Option<String>,
+    #[schema(required = false)]
     policy_version: Option<String>,
+    #[schema(required = false)]
     acceptance_decision: Option<String>,
+    #[schema(required = false)]
     contradictions: Vec<String>,
 }
 
@@ -294,25 +346,46 @@ pub(crate) struct AtlasNodeResponse {
     id: String,
     entity_type: AtlasEntityType,
     label: String,
+    #[schema(required = false)]
     subtitle: Option<String>,
+    #[schema(required = false)]
     country_code: Option<String>,
+    #[schema(required = false)]
     funding_type: Option<String>,
+    #[schema(required = false)]
     bias_rating: Option<String>,
+    #[schema(required = false)]
     factual_reporting: Option<String>,
+    #[schema(required = false)]
     credibility_score: Option<f64>,
+    #[schema(required = false)]
+    #[schema(schema_with = integer_map_schema)]
     analysis_scores: BTreeMap<String, i32>,
+    #[schema(required = false, default = 0)]
     article_count: i64,
+    #[schema(required = false, default = 0)]
     connection_count: i64,
+    #[schema(required = false, default = 0)]
     ownership_connection_count: i64,
+    #[schema(required = false)]
     status: Option<String>,
+    #[schema(required = false)]
     confidence_tier: Option<AtlasConfidenceTier>,
+    #[schema(required = false)]
     profile_path: Option<String>,
+    #[schema(required = false)]
     updated_at: Option<NaiveDateTime>,
+    #[schema(required = false)]
     flags: Vec<String>,
+    #[schema(required = false)]
     current_parent: Option<String>,
+    #[schema(required = false)]
     pending_change: Option<String>,
+    #[schema(required = false, default = "not researched")]
     evidence_coverage: String,
+    #[schema(required = false, default = "unknown")]
     freshness: String,
+    #[schema(required = false)]
     unresolved_gap: Option<String>,
 }
 
@@ -323,64 +396,109 @@ pub(crate) struct AtlasEdgeResponse {
     source_id: String,
     target_id: String,
     relation_type: AtlasRelationType,
+    #[schema(required = false, default = "")]
     predicate: String,
+    #[schema(required = false, default = "other")]
     display_group: String,
+    #[schema(required = false, default = true)]
     relation_type_deprecated: bool,
+    #[schema(required = false, schema_with = direction_schema)]
     direction: AtlasDirection,
+    #[schema(required = false, default = 1.0)]
     weight: f64,
+    #[schema(required = false)]
     ownership_percentage: Option<f64>,
-    #[schema(schema_with = free_form_object_schema)]
+    #[schema(schema_with = nullable_string_map_schema)]
+    #[schema(required = false)]
     voting_interest: Option<Value>,
-    #[schema(schema_with = free_form_object_schema)]
+    #[schema(schema_with = nullable_string_map_schema)]
+    #[schema(required = false)]
     economic_interest: Option<Value>,
-    #[schema(schema_with = free_form_object_schema)]
+    #[schema(schema_with = nullable_string_map_schema)]
+    #[schema(required = false)]
     beneficial_interest: Option<Value>,
+    #[schema(required = false)]
     confidence: Option<f64>,
+    #[schema(required = false)]
     confidence_tier: Option<AtlasConfidenceTier>,
+    #[schema(required = false, default = 0)]
     evidence_count: i64,
+    #[schema(required = false)]
     evidence_preview: Vec<AtlasEvidenceRefResponse>,
+    #[schema(required = false)]
     valid_from: Option<NaiveDateTime>,
+    #[schema(required = false)]
     valid_to: Option<NaiveDateTime>,
+    #[schema(required = false)]
     last_verified_at: Option<NaiveDateTime>,
+    #[schema(required = false, default = false)]
     is_inferred: bool,
+    #[schema(required = false)]
     raw_relation_type: Option<String>,
+    #[schema(required = false, schema_with = fact_status_schema)]
     fact_status: AtlasFactStatus,
+    #[schema(required = false, schema_with = lifecycle_state_schema)]
     lifecycle_state: AtlasLifecycleState,
+    #[schema(required = false, default = false)]
     accepted_fact: bool,
     #[schema(schema_with = free_form_object_schema)]
+    #[schema(required = false)]
     qualifiers: Value,
+    #[schema(required = false)]
     claim_ids: Vec<String>,
+    #[schema(required = false)]
     recorded_at: Option<NaiveDateTime>,
+    #[schema(required = false)]
     retracted_at: Option<NaiveDateTime>,
+    #[schema(required = false)]
     acceptance_policy_version: Option<String>,
+    #[schema(required = false, default = 0)]
     evidence_root_count: i64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, ToSchema)]
 #[schema(as = AtlasCoverageMetric)]
 pub(crate) struct AtlasCoverageMetricResponse {
+    #[schema(required = false, default = 0)]
     numerator: i64,
+    #[schema(required = false, default = 0)]
     denominator: i64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, ToSchema)]
 #[schema(as = AtlasGraphStats)]
 pub(crate) struct AtlasGraphStatsResponse {
+    #[schema(required = false, default = 0)]
     total_outlets: i64,
+    #[schema(required = false, default = 0)]
     total_organizations: i64,
+    #[schema(required = false, default = 0)]
     total_people: i64,
+    #[schema(required = false, default = 0)]
     total_reporters: i64,
+    #[schema(required = false, default = 0)]
     visible_outlets: i64,
+    #[schema(required = false, default = 0)]
     visible_organizations: i64,
+    #[schema(required = false, default = 0)]
     visible_people: i64,
+    #[schema(required = false, default = 0)]
     visible_reporters: i64,
+    #[schema(required = false, default = 0)]
     visible_relationships: i64,
+    #[schema(required = false, default = 0)]
     current_relationships: i64,
+    #[schema(required = false, default = 0)]
     accepted_relationships: i64,
+    #[schema(required = false, default = 0)]
     candidate_relationships: i64,
+    #[schema(required = false, default = 0)]
     disputed_relationships: i64,
+    #[schema(required = false)]
     ownership_coverage: AtlasCoverageMetricResponse,
+    #[schema(required = false)]
     evidence_coverage: AtlasCoverageMetricResponse,
+    #[schema(required = false, default = 0)]
     unresolved_source_links: i64,
 }
 
@@ -389,12 +507,17 @@ pub(crate) struct AtlasGraphStatsResponse {
 pub(crate) struct AtlasGraphResponse {
     graph_version: String,
     generated_at: chrono::DateTime<Utc>,
+    #[schema(required = false)]
     nodes: Vec<AtlasNodeResponse>,
+    #[schema(required = false)]
     edges: Vec<AtlasEdgeResponse>,
     stats: AtlasGraphStatsResponse,
     applied_filters: AtlasGraphFiltersInput,
+    #[schema(required = false, default = false)]
     truncated: bool,
+    #[schema(required = false)]
     truncation_reason: Option<String>,
+    #[schema(required = false)]
     next_expansion_token: Option<String>,
 }
 
@@ -404,12 +527,19 @@ pub(crate) struct AtlasStatsResponse {
     graph_version: String,
     generated_at: chrono::DateTime<Utc>,
     stats: AtlasGraphStatsResponse,
+    #[schema(required = false)]
     by_entity_type: BTreeMap<String, i64>,
+    #[schema(required = false)]
     by_relation_type: BTreeMap<String, i64>,
+    #[schema(required = false)]
     by_index_status: BTreeMap<String, i64>,
+    #[schema(required = false)]
     last_indexed_at: Option<NaiveDateTime>,
+    #[schema(required = false, default = false)]
     indexing_active: bool,
+    #[schema(required = false)]
     research_coverage: AtlasCoverageMetricResponse,
+    #[schema(required = false)]
     research_coverage_by_entity_type: BTreeMap<String, AtlasCoverageMetricResponse>,
 }
 
@@ -419,14 +549,23 @@ pub(crate) struct AtlasSearchItemResponse {
     id: String,
     entity_type: AtlasEntityType,
     label: String,
+    #[schema(required = false)]
     subtitle: Option<String>,
+    #[schema(required = false)]
     country_code: Option<String>,
+    #[schema(required = false)]
     confidence_tier: Option<AtlasConfidenceTier>,
+    #[schema(required = false)]
     profile_path: Option<String>,
+    #[schema(required = false)]
     current_parent: Option<String>,
+    #[schema(required = false)]
     pending_change: Option<String>,
+    #[schema(required = false, default = "not researched")]
     evidence_coverage: String,
+    #[schema(required = false, default = "unknown")]
     freshness: String,
+    #[schema(required = false)]
     unresolved_gap: Option<String>,
 }
 
@@ -434,9 +573,13 @@ pub(crate) struct AtlasSearchItemResponse {
 #[schema(as = AtlasSearchResponse)]
 pub(crate) struct AtlasSearchResponse {
     query: String,
+    #[schema(required = false)]
     outlets: Vec<AtlasSearchItemResponse>,
+    #[schema(required = false)]
     organizations: Vec<AtlasSearchItemResponse>,
+    #[schema(required = false)]
     people: Vec<AtlasSearchItemResponse>,
+    #[schema(required = false)]
     reporters: Vec<AtlasSearchItemResponse>,
 }
 
@@ -461,16 +604,22 @@ pub(crate) struct AtlasMeasurementResponse {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(as = AtlasMeasurementsResponse)]
 pub(crate) struct AtlasMeasurementsResponse {
+    #[schema(required = false)]
     source_name: Option<String>,
+    #[schema(required = false)]
     measurements: Vec<AtlasMeasurementResponse>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(as = AtlasIndexResponse)]
 pub(crate) struct AtlasIndexResponse {
+    #[schema(required = false)]
     items: Vec<AtlasNodeResponse>,
+    #[schema(required = false, default = 0)]
     total: i64,
+    #[schema(required = false)]
     next_cursor: Option<String>,
+    #[schema(required = false)]
     facets: BTreeMap<String, BTreeMap<String, i64>>,
 }
 
@@ -497,7 +646,7 @@ pub(crate) struct AtlasExportRequest {
 }
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-enum AtlasIndexSort {
+pub(crate) enum AtlasIndexSort {
     Name,
     MostConnected,
     MostArticles,
@@ -579,6 +728,69 @@ impl Default for AtlasGraphFiltersInput {
             accepted_only: false,
         }
     }
+}
+
+fn string_enum_default(values: &[&str], default: &str) -> RefOr<Schema> {
+    ObjectBuilder::new()
+        .schema_type(Type::String)
+        .enum_values(Some(values.iter().copied()))
+        .default(Some(Value::String(default.to_owned())))
+        .into()
+}
+
+fn direction_schema() -> RefOr<Schema> {
+    string_enum_default(&["directed", "undirected"], "directed")
+}
+
+fn fact_status_schema() -> RefOr<Schema> {
+    string_enum_default(
+        &[
+            "candidate",
+            "accepted",
+            "disputed",
+            "rejected",
+            "superseded",
+        ],
+        "candidate",
+    )
+}
+
+fn lifecycle_state_schema() -> RefOr<Schema> {
+    string_enum_default(
+        &[
+            "current",
+            "historical",
+            "proposed",
+            "pending",
+            "disputed",
+            "rejected",
+            "superseded",
+        ],
+        "current",
+    )
+}
+
+/// `dict[str, str] | None`, the shape FastAPI declares for the interest maps.
+fn nullable_string_map_schema() -> RefOr<Schema> {
+    let string_map = ObjectBuilder::new()
+        .schema_type(Type::Object)
+        .additional_properties(Some(AdditionalProperties::RefOr(RefOr::T(
+            ObjectBuilder::new().schema_type(Type::String).into(),
+        ))));
+    OneOfBuilder::new()
+        .item(string_map)
+        .item(ObjectBuilder::new().schema_type(Type::Null))
+        .into()
+}
+
+/// `dict[str, int]`.
+fn integer_map_schema() -> RefOr<Schema> {
+    ObjectBuilder::new()
+        .schema_type(Type::Object)
+        .additional_properties(Some(AdditionalProperties::RefOr(RefOr::T(
+            ObjectBuilder::new().schema_type(Type::Integer).into(),
+        ))))
+        .into()
 }
 
 fn free_form_object_schema() -> RefOr<Schema> {
@@ -782,6 +994,21 @@ fn funding_bias_response(
         .and_then(Value::as_array)
         .map_or(0, |values| values.len()) as i64;
     let statistic = funding_statistic(&data.trace.result.0, &subgraph)?;
+    let quality = FundingQuality::deserialize(&data.trace.result.0).map_err(|_| ())?;
+    let secondary = data
+        .trace
+        .result
+        .0
+        .get("secondary")
+        .map(FundingSecondaryAnalysis::deserialize)
+        .transpose()
+        .map_err(|_| ())?;
+    let excluded_without_ownership_category = data
+        .trace
+        .result
+        .0
+        .get("excluded_without_ownership_category")
+        .and_then(Value::as_i64);
     Ok(FundingBiasAnalysisResponse {
         available: true,
         methodology: Some(FundingBiasMethodologyResponse {
@@ -797,6 +1024,9 @@ fn funding_bias_response(
         computed_at: Some(data.trace.created_at),
         population_size,
         validation_card_skip_reason: Some(FUNDING_BIAS_VALIDATION_SKIP_REASON.to_owned()),
+        quality,
+        secondary,
+        excluded_without_ownership_category,
     })
 }
 
@@ -1344,6 +1574,10 @@ pub(crate) fn router() -> Router<AppState> {
         )
         .route("/api/wiki/atlas/graph", get(get_graph))
         .route(
+            "/api/wiki/atlas/entities/{entity_id}",
+            get(get_entity_record),
+        )
+        .route(
             "/api/wiki/atlas/entities/{entity_id}/connections",
             get(get_connections),
         )
@@ -1409,6 +1643,9 @@ pub(crate) async fn get_funding_bias_analysis(State(state): State<AppState>) -> 
             computed_at: None,
             population_size: 0,
             validation_card_skip_reason: None,
+            quality: FundingQuality::default(),
+            secondary: None,
+            excluded_without_ownership_category: None,
         })
         .into_response(),
         Ok(Some(data)) => match funding_bias_response(data) {

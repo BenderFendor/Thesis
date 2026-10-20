@@ -1,28 +1,65 @@
+mod alias_links;
+mod alias_resolution;
 mod analytics;
+mod article_ingest;
+mod article_persistence;
 mod atlas;
+mod byline_observations;
+mod byline_reads;
+mod capture;
 mod claim_record;
+mod corporate_ingest;
+mod disclosure_ingest;
 mod discovery;
+mod embeddings;
+mod funding;
+mod funding_inputs;
+mod head_metadata;
 mod highlights;
 mod image_cache;
+mod job_runs;
 mod library;
 mod material_interest;
 mod news;
 mod news_by_country;
+mod outlet_qids;
 mod ownership_interest;
+pub mod proof_corpus_replay;
+mod publications;
 mod reading_queue;
 mod relationships;
+mod research_documents;
+mod review;
+mod search_index;
+mod source_ratings;
+mod spine;
 mod verification_cache;
 mod wiki;
+mod wiki_jobs;
+pub use alias_links::{
+    AliasLinkWrite, AliasProfileRow, DecisionOutcome, ReviewItemRecord, ReviewItemWrite,
+    ALIAS_LINK_REVIEW,
+};
+pub use alias_resolution::{ResolutionWrite, ResolveCandidate};
 pub use analytics::{
     BlindspotArticleRecord, BlindspotSourceArticleRecord, DailyArticleCoverageRecord,
     GdeltArticleCountRecord, GdeltEventRecord, GdeltEventUpsert, GdeltStatsRecord,
     SourceCoverageStatsWrite, TopicClusterSnapshotRecord,
 };
+pub use article_persistence::ArticleUpsert;
 pub use atlas::{
-    AtlasEntityDetailData, AtlasMediaMeasurementData, AtlasProjectionData,
-    AtlasReporterOwnershipEdgeRecord, CalculationTraceRecord, CalculationTraceWrite,
-    MaterializeClaimError, RelationshipProofData, RelationshipProofLoadError,
+    AtlasDocumentRecord, AtlasEntityDetailData, AtlasEvidenceClaimRecord,
+    AtlasLegacyOrganizationRecord, AtlasMediaMeasurementData, AtlasObservationRecord,
+    AtlasProjectionData, AtlasReporterDetailRecord, AtlasReporterOwnershipEdgeRecord,
+    AtlasSnapshotRecord, AtlasSourceClaimRecord, CalculationTraceRecord, CalculationTraceWrite,
+    MaterializeClaimError, RelationshipProofClaim, RelationshipProofData,
+    RelationshipProofEndpoint, RelationshipProofLoadError,
 };
+pub use byline_observations::{BylineBacklogRow, BylineCounts, BylineObservationWrite};
+pub use byline_reads::{
+    BylineArticleRow, BylineFilter, BylineRow, CoAuthorRow, LinkedAliasRow, ResolutionRow,
+};
+pub use capture::CapturedEvidence;
 pub use claim_record::{ClaimEvidenceRecord, ClaimRecord};
 pub use discovery::{
     ArticleRecordById, DiscoveryArticleRecord, PersistedStoryLineage,
@@ -31,10 +68,18 @@ pub use discovery::{
     StoryLineageClaimRecord, StoryLineageClaimWrite, StoryLineageCorrectionRecord,
     StoryLineageRecord, StoryLineageWrite,
 };
+pub use embeddings::{decode_vector, encode_vector, EmbeddingBacklogRow, StoredEmbedding};
+pub use funding::{
+    FunderDisclosureRecord, FundingEvidenceRecord, FundingSourceCacheRecord,
+    FundingSourceCacheWrite,
+};
+pub use funding_inputs::{DominantStream, OwnershipInputs, OwnershipLinkRow};
+pub use head_metadata::{HeadFetchCandidate, HeadMetadataWrite};
 pub use highlights::{
     HighlightCreate, HighlightError, HighlightPatch, HighlightRecord, DEFAULT_HIGHLIGHT_USER_ID,
 };
 pub use image_cache::{ImageCacheRecord, ImageCacheStats};
+pub use job_runs::{JobRunOutcome, JobRunRecord, JobRunStatus};
 pub use library::{LibraryError, SavedArticleCreateResult, SavedArticleItem, SavedArticleRecord};
 pub use material_interest::{
     WikiMaterialAnalysisScore, WikiMaterialCommodityContext, WikiMaterialCountryResource,
@@ -52,13 +97,23 @@ pub use news_by_country::{
     CountryArticlePage, CountryArticleRecord, CountryCountSnapshot, CountryMatchKind,
     CountrySummary, CountryView,
 };
+pub use outlet_qids::{OutletQidRow, OutletQidWrite, QidCounts, QID_MATCH_REVIEW};
 pub use ownership_interest::OwnershipEdgeLoadError;
+pub use publications::{publication_entity_id, PublicationCounts, PublicationWrite};
 pub use reading_queue::{
     DailyDigestRecord, QueueOverviewRecord, ReadingQueueCreate, ReadingQueueError,
     ReadingQueueItemRecord, ReadingQueueUpdate, ReadingShelfCreate, ReadingShelfRecord,
     ReadingShelfUpdate,
 };
 pub use relationships::RelationshipRecord;
+pub use research_documents::{ResearchDocumentRecord, ResearchDocumentWrite};
+pub use review::{
+    ClaimReviewOutcome, ClaimReviewResult, EntityMergeReviewOutcome, ReviewItemById,
+    ReviewSnapshotRecord, CLAIM_REVIEW, ENTITY_MERGE_REVIEW,
+};
+pub use search_index::{SearchIndexArticle, SearchIndexArticleWithRevision};
+pub use source_ratings::SourceRatingWrite;
+pub use spine::{stable_hash, SpineDocument, SpineStatement, StatementObject, StatementOutcome};
 /// The SQLx version whose types (`Error`, `types::Json`) appear in this crate's API.
 pub use sqlx;
 pub use verification_cache::{
@@ -80,6 +135,7 @@ pub use wiki::{
     WikiSourceMetadataRecord, WikiSourceOrganizationRecord, WikiSourceReporterSummaryRecord,
     WikiUnresolvedAuthorArticle, WikiUnresolvedAuthorCandidate,
 };
+pub use wiki_jobs::{WikiIndexJob, WikiIndexKind};
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use std::collections::{BTreeSet, HashMap};
@@ -170,6 +226,8 @@ pub enum SchemaReadinessError {
     AuthorityMarkerMismatch,
     MigrationHistoryMissing,
     MigrationHistoryMismatch,
+    /// Every applied migration is known, but newer ones have not been applied yet.
+    MigrationsPending,
     RequiredTableMissing,
     AlembicRevisionMismatch,
 }
@@ -190,6 +248,8 @@ impl std::fmt::Display for SchemaReadinessError {
             Self::MigrationHistoryMismatch => {
                 formatter.write_str("SQLx migration history is incomplete or unknown")
             }
+            Self::MigrationsPending => formatter
+                .write_str("database schema is behind this build; run `thesis-server migrate`"),
             Self::RequiredTableMissing => {
                 formatter.write_str("one or more required SQLx application tables are missing")
             }
@@ -252,6 +312,11 @@ struct LineageRow {
 }
 
 impl Database {
+    /// Wrap an existing pool, for tests that own their database.
+    pub fn from_pool(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
     pub async fn connect(database_url: &str) -> Result<Self, sqlx::Error> {
         let pool = PgPoolOptions::new()
             .max_connections(12)
@@ -638,7 +703,7 @@ async fn inspect_migration_source(
                 .await
                 .map_err(MigrationError::UnsupportedState)?;
         }
-        check_schema_readiness_on(&mut *connection)
+        check_schema_on(&mut *connection, HistoryRule::KnownPrefix)
             .await
             .map_err(MigrationError::Readiness)?;
         return Ok(MigrationSource::Sqlx);
@@ -819,6 +884,30 @@ async fn check_schema_readiness(pool: &PgPool) -> Result<(), SchemaReadinessErro
 async fn check_schema_readiness_on(
     connection: &mut PgConnection,
 ) -> Result<(), SchemaReadinessError> {
+    check_schema_on(connection, HistoryRule::Complete).await
+}
+
+/// How much of the migration set the applied history must cover.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HistoryRule {
+    /// Every known migration applied: the schema is ready for use.
+    Complete,
+    /// A known prefix is enough: the schema can be brought up to date by migrating.
+    KnownPrefix,
+}
+
+async fn check_schema_on(
+    connection: &mut PgConnection,
+    rule: HistoryRule,
+) -> Result<(), SchemaReadinessError> {
+    check_schema_authority(connection).await?;
+    if !migration_history_is_complete(connection, rule).await? {
+        return Ok(());
+    }
+    check_required_schema(connection).await
+}
+
+async fn check_schema_authority(connection: &mut PgConnection) -> Result<(), SchemaReadinessError> {
     if !relation_exists(&mut *connection, "public.thesis_schema_authority")
         .await
         .map_err(SchemaReadinessError::Database)?
@@ -840,7 +929,13 @@ async fn check_schema_readiness_on(
     {
         return Err(SchemaReadinessError::AuthorityMarkerMismatch);
     }
+    Ok(())
+}
 
+async fn migration_history_is_complete(
+    connection: &mut PgConnection,
+    rule: HistoryRule,
+) -> Result<bool, SchemaReadinessError> {
     if !relation_exists(&mut *connection, "public._sqlx_migrations")
         .await
         .map_err(SchemaReadinessError::Database)?
@@ -853,18 +948,28 @@ async fn check_schema_readiness_on(
     .fetch_all(&mut *connection)
     .await
     .map_err(SchemaReadinessError::Database)?;
-    if applied.len() != MIGRATOR.iter().len()
-        || applied
-            .iter()
-            .zip(MIGRATOR.iter())
-            .any(|(record, migration)| {
-                record.version != migration.version
-                    || !record.success
-                    || record.checksum.as_slice() != migration.checksum.as_ref()
-            })
-    {
+    let known = MIGRATOR.iter().len();
+    let matches_known = applied
+        .iter()
+        .zip(MIGRATOR.iter())
+        .all(|(record, migration)| {
+            record.version == migration.version
+                && record.success
+                && record.checksum.as_slice() == migration.checksum.as_ref()
+        });
+    if applied.len() > known || !matches_known {
         return Err(SchemaReadinessError::MigrationHistoryMismatch);
     }
+    if applied.len() < known {
+        return match rule {
+            HistoryRule::Complete => Err(SchemaReadinessError::MigrationsPending),
+            HistoryRule::KnownPrefix => Ok(false),
+        };
+    }
+    Ok(true)
+}
+
+async fn check_required_schema(connection: &mut PgConnection) -> Result<(), SchemaReadinessError> {
     let missing_tables = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*)::bigint FROM ( \
              SELECT unnest($1::text[]) AS name \
@@ -885,7 +990,6 @@ async fn check_schema_readiness_on(
     if missing_tables != 0 {
         return Err(SchemaReadinessError::RequiredTableMissing);
     }
-
     if relation_exists(&mut *connection, "public.alembic_version")
         .await
         .map_err(SchemaReadinessError::Database)?
@@ -937,7 +1041,14 @@ mod migration_tests {
         let database = Database { pool: pool.clone() };
         let first = database.migrate().await.expect("empty schema migrates");
         assert_eq!(first.source, MigrationSource::Empty);
-        assert_eq!(first.latest_version, 202609250002);
+        assert_eq!(
+            first.latest_version,
+            MIGRATOR
+                .iter()
+                .last()
+                .expect("latest migration exists")
+                .version
+        );
         database
             .check_schema_readiness()
             .await
@@ -1093,6 +1204,26 @@ mod migration_tests {
             database.check_schema_readiness().await,
             Err(SchemaReadinessError::MigrationHistoryMismatch)
         ));
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn migrate_upgrades_a_schema_that_is_behind_this_build(pool: PgPool) {
+        let behind = sqlx::migrate::Migrator {
+            migrations: std::borrow::Cow::Owned(MIGRATOR.iter().take(2).cloned().collect()),
+            ..sqlx::migrate::Migrator::DEFAULT
+        };
+        behind.run(&pool).await.expect("older migrations apply");
+        let database = Database { pool: pool.clone() };
+        assert!(matches!(
+            database.check_schema_readiness().await,
+            Err(SchemaReadinessError::MigrationsPending)
+        ));
+        let report = database.migrate().await.expect("behind schema upgrades");
+        assert_eq!(report.source, MigrationSource::Sqlx);
+        database
+            .check_schema_readiness()
+            .await
+            .expect("upgraded schema is ready");
     }
 
     #[sqlx::test(migrations = false)]

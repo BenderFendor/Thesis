@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+mod cms;
+mod cms_cache;
 pub(crate) mod enrichment;
 pub(crate) mod indexer;
 pub(crate) mod scorer;

@@ -26,7 +26,7 @@ use utoipa::{PartialSchema, ToSchema};
 
 use crate::models::{HttpValidationError, ValidationError, ValidationLocation};
 
-const RSS_SOURCE_CATALOG: &str = include_str!("../../../app/data/rss_sources.json");
+const RSS_SOURCE_CATALOG: &str = include_str!("../../../data/rss_sources.json");
 const CREDIBILITY_CACHE_TTL: Duration = Duration::from_secs(86_400);
 
 /// A future returned by a runtime source-catalog integration.
@@ -177,7 +177,7 @@ impl SourceCatalogState {
 }
 
 /// String or string-array URL value emitted by the source catalog.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, ToSchema)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
 #[serde(untagged)]
 pub enum SourceUrlValue {
     String(String),
@@ -1069,6 +1069,27 @@ fn internal_server_error(message: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
+
+    #[test]
+    fn catalog_categories_use_the_controlled_vocabulary() {
+        const VOCABULARY: [&str; 5] = [
+            "business",
+            "entertainment",
+            "general",
+            "politics",
+            "technology",
+        ];
+        let outside: Vec<_> = super::configured_catalog()
+            .iter()
+            .filter(|entry| !VOCABULARY.contains(&entry.category.as_str()))
+            .map(|entry| (entry.name.as_str(), entry.category.as_str()))
+            .collect();
+        assert!(
+            outside.is_empty(),
+            "categories outside the vocabulary: {outside:?}"
+        );
+    }
+
     use std::sync::{Arc, Mutex};
 
     use axum::body::{to_bytes, Body};

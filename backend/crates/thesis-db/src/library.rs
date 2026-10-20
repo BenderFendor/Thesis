@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, Utc};
 use sqlx::FromRow;
 use std::fmt;
 
@@ -112,12 +112,12 @@ impl SavedArticleKind {
 struct SavedArticleRow {
     id: i32,
     article_id: i32,
-    created_at: Option<DateTime<Utc>>,
+    created_at: Option<NaiveDateTime>,
     title: String,
     source: String,
     summary: Option<String>,
     image_url: Option<String>,
-    published_at: Option<DateTime<Utc>>,
+    published_at: Option<NaiveDateTime>,
     category: Option<String>,
     url: String,
 }
@@ -127,12 +127,12 @@ impl From<SavedArticleRow> for SavedArticleRecord {
         Self {
             id: row.id,
             article_id: row.article_id,
-            created_at: row.created_at,
+            created_at: row.created_at.map(|value| value.and_utc()),
             title: row.title,
             source: row.source,
             summary: row.summary,
             image_url: row.image_url,
-            published_at: row.published_at,
+            published_at: row.published_at.map(|value| value.and_utc()),
             category: row.category,
             url: row.url,
         }
@@ -143,7 +143,7 @@ impl From<SavedArticleRow> for SavedArticleRecord {
 struct SavedArticleItemRow {
     id: i32,
     article_id: i32,
-    created_at: Option<DateTime<Utc>>,
+    created_at: Option<NaiveDateTime>,
 }
 
 impl From<SavedArticleItemRow> for SavedArticleItem {
@@ -151,7 +151,7 @@ impl From<SavedArticleItemRow> for SavedArticleItem {
         Self {
             id: row.id,
             article_id: row.article_id,
-            created_at: row.created_at,
+            created_at: row.created_at.map(|value| value.and_utc()),
         }
     }
 }
@@ -375,26 +375,57 @@ const LIKED_DELETE_QUERY: &str =
 
 #[cfg(test)]
 mod tests {
-    use super::SavedArticleKind;
+    use crate::Database;
+    use chrono::NaiveDate;
+    use sqlx::PgPool;
 
-    #[test]
-    fn writes_use_unique_article_conflicts_for_idempotency() {
-        for kind in [SavedArticleKind::Bookmark, SavedArticleKind::Liked] {
-            assert!(kind
-                .create_query()
-                .contains("ON CONFLICT (article_id) DO NOTHING"));
-        }
-    }
-
-    #[test]
-    fn reads_join_the_canonical_article_row() {
-        for query in [
-            SavedArticleKind::Bookmark.list_query(),
-            SavedArticleKind::Liked.list_query(),
-            SavedArticleKind::Bookmark.detail_query(),
-            SavedArticleKind::Liked.detail_query(),
-        ] {
-            assert!(query.contains("JOIN articles AS article ON article.id = saved.article_id"));
-        }
+    #[sqlx::test(migrations = "./migrations")]
+    async fn saved_articles_keep_publication_and_creation_times_through_list_and_detail(
+        pool: PgPool,
+    ) {
+        let published = NaiveDate::from_ymd_opt(2026, 10, 19)
+            .expect("date")
+            .and_hms_opt(12, 30, 0)
+            .expect("time");
+        let article_id = sqlx::query_scalar::<_, i32>(
+            "INSERT INTO articles (title, source, url, published_at) \
+             VALUES ('Evidence', 'Example', 'https://example.org/evidence', $1) RETURNING id",
+        )
+        .bind(published)
+        .fetch_one(&pool)
+        .await
+        .expect("article");
+        let database = Database::from_pool(pool.clone());
+        database
+            .create_bookmark(article_id)
+            .await
+            .expect("bookmark");
+        database
+            .create_liked_article(article_id)
+            .await
+            .expect("like");
+        sqlx::query("UPDATE bookmarks SET created_at = $1")
+            .bind(published)
+            .execute(&pool)
+            .await
+            .expect("existing saved timestamp");
+        let bookmarks = database.list_bookmarks().await.expect("bookmarks");
+        let likes = database.list_liked_articles().await.expect("likes");
+        assert_eq!(bookmarks[0].published_at, Some(published.and_utc()));
+        assert_eq!(bookmarks[0].created_at, Some(published.and_utc()));
+        assert_eq!(likes[0].published_at, Some(published.and_utc()));
+        let detail = database
+            .get_bookmark(article_id)
+            .await
+            .expect("detail")
+            .expect("saved");
+        assert_eq!(detail.created_at, bookmarks[0].created_at);
+        assert!(
+            !database
+                .create_bookmark(article_id)
+                .await
+                .expect("duplicate")
+                .created
+        );
     }
 }

@@ -43,9 +43,7 @@ struct RssParserTestParameters {
     params(RssParserTestParameters),
     responses(
         (status = 200, description = "RSS parser result", body = inline(super::FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = super::HttpValidationError),
-        (status = 503, description = "Parser provider unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = super::HttpValidationError))
 )]
 pub(crate) async fn test_rss_parser(
     State(state): State<DebugState>,
@@ -157,10 +155,7 @@ pub(crate) async fn test_rss_parser(
     params(("url" = String, Query, description = "Article page URL to test image extraction")),
     responses(
         (status = 200, description = "Article image parser result", body = inline(super::FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = super::HttpValidationError),
-        (status = 500, description = "Parser provider failure", body = inline(super::FreeFormObjectSchema)),
-        (status = 503, description = "Parser provider unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = super::HttpValidationError))
 )]
 pub(crate) async fn test_article_parser(
     State(state): State<DebugState>,
@@ -210,11 +205,7 @@ pub(crate) async fn test_article_parser(
     tag = "debug",
     params(("source_name" = String, Path, description = "RSS source name")),
     responses(
-        (status = 200, description = "Source parser debug data", body = inline(super::FreeFormObjectSchema)),
-        (status = 404, description = "Source not found", body = inline(super::FreeFormObjectSchema)),
-        (status = 500, description = "Parser provider failure", body = inline(super::FreeFormObjectSchema)),
-        (status = 503, description = "Parser provider unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 200, description = "Source parser debug data", body = inline(super::FreeFormObjectSchema)), (status = 422, description = "Validation Error", body = crate::models::HttpValidationError))
 )]
 pub(crate) async fn get_source_debug_data(
     State(state): State<DebugState>,

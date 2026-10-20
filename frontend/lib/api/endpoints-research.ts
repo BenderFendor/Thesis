@@ -85,9 +85,9 @@ const checkSourceProfileCache = (
     "/research/entity/source/profile?cache_only=true",
     SourceResearchProfileSchema.nullable(),
     {
-    body: JSON.stringify({ name, website }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
+      body: JSON.stringify({ name, website }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
     },
   );
 
@@ -167,12 +167,28 @@ const parseReporterCareerTimeline = (
   return result.data;
 };
 
-const fetchWikiIndexStatus = (): Promise<WikiIndexStatus> =>
-  api("/api/wiki/index/status", WikiIndexStatusSchema);
+const fetchWikiIndexStatus = (jobId?: number): Promise<WikiIndexStatus> => {
+  if (jobId === undefined) {
+    return api("/api/wiki/index/status", WikiIndexStatusSchema);
+  }
+  return api(`/api/wiki/index/status${query({ job_id: jobId })}`, WikiIndexStatusSchema);
+};
 
-const triggerWikiIndex = (sourceName: string): Promise<{ status: string; message: string }> =>
+type WikiIndexQueuedResponse = Readonly<{ job_id: number; message: string; status: "queued" }>;
+type WikiReporterIndexMode = "all" | "unresolved" | "sparql";
+
+const triggerWikiIndex = (sourceName: string): Promise<WikiIndexQueuedResponse> =>
   api(
     `/api/wiki/index/${encodeURIComponent(sourceName)}`,
+    WikiIndexTriggerResponseSchema,
+    { method: "POST" },
+  );
+
+const triggerWikiReporterIndex = (
+  options: Readonly<{ limit?: number; mode?: WikiReporterIndexMode }> = {},
+): Promise<WikiIndexQueuedResponse> =>
+  api(
+    `/api/wiki/index/reporters${query({ limit: options.limit ?? 500, mode: options.mode ?? "all" })}`,
     WikiIndexTriggerResponseSchema,
     { method: "POST" },
   );
@@ -267,9 +283,11 @@ export {
   parseReporterCareerTimeline,
   fetchWikiIndexStatus,
   triggerWikiIndex,
+  triggerWikiReporterIndex,
   createHighlight,
   updateHighlight,
   getHighlightsForArticle,
   fetchLanguageDiagnostics,
   requestInlineDefinition,
 };
+export type { WikiIndexQueuedResponse, WikiReporterIndexMode };

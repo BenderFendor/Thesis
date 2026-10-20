@@ -579,6 +579,22 @@ fn accepted_edges(
     edges
 }
 
+/// The visible confidence ladder for a candidate (plan 05 section 4.1): `Strong` is a cited
+/// statement that did not pass the acceptance gate, `Likely` is a single assessment source, and
+/// no evidence at all stays `Unresolved`. None of these is an accepted fact.
+fn candidate_tier(evidence: &[AtlasEvidenceRefResponse]) -> AtlasConfidenceTier {
+    if evidence.is_empty() {
+        AtlasConfidenceTier::Unresolved
+    } else if evidence
+        .iter()
+        .any(|reference| reference.source_type != "third_party_assessment")
+    {
+        AtlasConfidenceTier::Strong
+    } else {
+        AtlasConfidenceTier::Likely
+    }
+}
+
 fn candidate_edges(
     data: &AtlasProjectionData,
     context: &EvidenceContext<'_>,
@@ -640,7 +656,7 @@ fn candidate_edges(
             .or_else(|| decimal_interest(&qualifiers, "pct_range"))
             .or_else(|| decimal_interest(&qualifiers, "pct"));
         edge.beneficial_interest = decimal_interest(&qualifiers, "beneficial_interest");
-        edge.confidence_tier = Some(AtlasConfidenceTier::Unresolved);
+        edge.confidence_tier = Some(candidate_tier(&evidence));
         edge.evidence_count = i64::try_from(evidence.len()).unwrap_or(i64::MAX);
         edge.evidence_preview = evidence_preview(&evidence, view.include_preview);
         edge.valid_from = claim.valid_from;
@@ -836,4 +852,46 @@ pub(super) fn project(
         },
     );
     GraphData { nodes, edges }
+}
+
+#[cfg(test)]
+mod ladder_tests {
+    use serde_json::json;
+
+    use super::{candidate_tier, AtlasConfidenceTier, AtlasEvidenceRefResponse};
+
+    fn reference(source_type: &str) -> AtlasEvidenceRefResponse {
+        AtlasEvidenceRefResponse {
+            id: "evidence-observation:obs".to_owned(),
+            source_type: source_type.to_owned(),
+            source_name: None,
+            source_url: None,
+            retrieved_at: None,
+            excerpt: None,
+            snapshot_sha256: None,
+            locator: json!({}),
+            entailment: None,
+            evidence_class: None,
+            policy_version: None,
+            acceptance_decision: None,
+            contradictions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn candidates_climb_the_ladder_with_the_kind_of_evidence_they_have() {
+        let tier = |refs: &[AtlasEvidenceRefResponse]| candidate_tier(refs);
+        assert!(matches!(tier(&[]), AtlasConfidenceTier::Unresolved));
+        assert!(matches!(
+            tier(&[reference("third_party_assessment")]),
+            AtlasConfidenceTier::Likely
+        ));
+        assert!(matches!(
+            tier(&[
+                reference("third_party_assessment"),
+                reference("wikidata_referenced_statement")
+            ]),
+            AtlasConfidenceTier::Strong
+        ));
+    }
 }

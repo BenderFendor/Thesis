@@ -1,29 +1,15 @@
 //! Process-local `/ws` broadcast transport compatible with FastAPI's news push.
 //!
-//! In `lib.rs`, expose this module with `pub mod websocket;`, construct one
-//! `WebSocketHub::new()` per process, store clones in application state, and
-//! merge `websocket::router(hub.clone())` into the API router. The cache
-//! completion publisher should await `hub.broadcast_json(&cache_updated)` for
-//! the WebSocket payload while preserving the distinct `invalidate` SSE
-//! payload. This hub has no replay and does not share events across processes.
-//! Broadcasts snapshot connections in registration order and await each socket
-//! write before sending to the next client; slow clients apply backpressure.
-//! Client text is ignored; binary input disconnects, as Starlette's
-//! `receive_text()` raises when no `text` field is present. Ping/Pong control
-//! frames stay below the ASGI message layer. The 16 MiB message limit and
-//! 20-second ping/timeout values mirror this repository's Uvicorn defaults.
+//! Each client owns a bounded outbound queue. Publishing never awaits socket I/O:
+//! the hub enqueues independently and disconnects a client whose queue is full.
+//! The hub has no replay and does not share events across processes. Client text
+//! is ignored; binary input disconnects. Ping/Pong control frames stay below the
+//! ASGI message layer. The 16 MiB message limit and 20-second ping/timeout values
+//! mirror this repository's Uvicorn defaults.
 
-use std::sync::{
-    atomic::{AtomicU64, Ordering},
-    Arc, Mutex as StdMutex,
-};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex as StdMutex, PoisonError};
 use std::time::Duration;
-#[cfg(test)]
-use std::{
-    future::Future,
-    pin::Pin,
-    task::{Context, Poll},
-};
 
 use axum::extract::{
     ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
@@ -32,108 +18,40 @@ use axum::extract::{
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
-#[cfg(test)]
-use futures_util::Sink;
 use futures_util::{stream::SplitSink, SinkExt, StreamExt};
 use serde::Serialize;
-#[cfg(test)]
-use tokio::sync::{mpsc, oneshot};
-use tokio::sync::{watch, Mutex};
+use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
 const MAX_MESSAGE_SIZE: usize = 16 * 1024 * 1024;
 const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(20);
 const KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
+const CLOSE_WRITE_TIMEOUT: Duration = Duration::from_secs(1);
+const CLIENT_QUEUE_CAPACITY: usize = 64;
 const TUNGSTENITE_MESSAGE_TOO_LONG_PREFIX: &str = "Space limit exceeded: Message too long:";
 
-#[cfg(test)]
-enum SocketSink {
-    WebSocket(SplitSink<WebSocket, Message>),
-    Pending(PendingTestSink),
-}
-
-#[cfg(not(test))]
 type SocketSink = SplitSink<WebSocket, Message>;
 
-#[cfg(test)]
-struct PendingTestSink {
-    started: mpsc::UnboundedSender<Message>,
-    release: Pin<Box<oneshot::Receiver<()>>>,
-    pending: Option<Message>,
-}
-
-#[cfg(test)]
-impl Sink<Message> for PendingTestSink {
-    type Error = axum::Error;
-
-    fn poll_ready(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        Poll::Ready(Ok(()))
-    }
-
-    fn start_send(mut self: Pin<&mut Self>, item: Message) -> Result<(), Self::Error> {
-        self.as_mut().get_mut().pending = Some(item);
-        Ok(())
-    }
-
-    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        let this = self.as_mut().get_mut();
-        if let Some(message) = this.pending.take() {
-            let _ = this.started.send(message);
-        }
-        match this.release.as_mut().poll(cx) {
-            Poll::Ready(_) => Poll::Ready(Ok(())),
-            Poll::Pending => Poll::Pending,
-        }
-    }
-
-    fn poll_close(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        Poll::Ready(Ok(()))
-    }
-}
-
-#[cfg(test)]
-impl Sink<Message> for SocketSink {
-    type Error = axum::Error;
-
-    fn poll_ready(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        match self.get_mut() {
-            Self::WebSocket(sink) => Pin::new(sink).poll_ready(cx),
-            Self::Pending(sink) => Pin::new(sink).poll_ready(cx),
-        }
-    }
-
-    fn start_send(mut self: Pin<&mut Self>, item: Message) -> Result<(), Self::Error> {
-        match self.as_mut().get_mut() {
-            Self::WebSocket(sink) => Pin::new(sink).start_send(item),
-            Self::Pending(sink) => Pin::new(sink).start_send(item),
-        }
-    }
-
-    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        match self.as_mut().get_mut() {
-            Self::WebSocket(sink) => Pin::new(sink).poll_flush(cx),
-            Self::Pending(sink) => Pin::new(sink).poll_flush(cx),
-        }
-    }
-
-    fn poll_close(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        match self.as_mut().get_mut() {
-            Self::WebSocket(sink) => Pin::new(sink).poll_close(cx),
-            Self::Pending(sink) => Pin::new(sink).poll_close(cx),
-        }
-    }
+#[derive(Clone, Copy)]
+enum DisconnectAction {
+    Pending,
+    Stop,
+    FlushPeerClose,
+    Close { code: u16, reason: &'static str },
 }
 
 #[derive(Clone)]
 struct Connection {
     id: u64,
-    sink: Arc<Mutex<SocketSink>>,
-    cancel: watch::Sender<bool>,
+    sender: mpsc::Sender<Message>,
+    cancel: watch::Sender<DisconnectAction>,
 }
 
 struct HubState {
     connections: StdMutex<Vec<Connection>>,
     next_connection_id: AtomicU64,
+    events_sent: AtomicU64,
+    shutting_down: AtomicBool,
 }
 
 /// Cloneable process-local news event fanout for `/ws` connections.
@@ -143,91 +61,135 @@ pub struct WebSocketHub {
 }
 
 impl WebSocketHub {
-    /// Create a hub with no replay or application-level message queue.
+    /// Create a hub with no replay and bounded per-client outbound queues.
     pub fn new() -> Self {
         Self {
             state: Arc::new(HubState {
                 connections: StdMutex::new(Vec::new()),
                 next_connection_id: AtomicU64::new(0),
+                events_sent: AtomicU64::new(0),
+                shutting_down: AtomicBool::new(false),
             }),
         }
     }
 
-    /// Serialize once and await a text-frame write to each current connection.
+    /// Serialize once and enqueue a text frame for each current connection.
     ///
-    /// Connections are visited in registration order, matching FastAPI's
-    /// sequential `send_text` loop. Concurrent calls have no global order, but
-    /// each socket serializes complete frame writes. A slow socket blocks this
-    /// broadcast and later clients until its write completes. Write failures
-    /// remove that client and do not stop delivery to the rest of the snapshot.
-    /// The return value counts completed socket writes, not client
-    /// acknowledgements.
-    /// Canceling an in-flight socket write disconnects that peer to prevent a
-    /// partial frame from being reused; earlier peers may already have received
-    /// the event. No event is replayed. Serialization errors happen before writes.
+    /// A full queue removes only that client and delivery continues to the
+    /// remaining clients. The return value counts queues that accepted the
+    /// event; `stats` counts text frames successfully written to sockets.
+    /// Concurrent calls have no global order, while each individual client's
+    /// queue preserves the order in which its sends are accepted.
     pub async fn broadcast_json<T>(&self, event: &T) -> Result<usize, serde_json::Error>
     where
         T: Serialize + Sync + ?Sized,
     {
         let frame = Message::Text(serde_json::to_string(event)?.into());
+        let mut queued = 0;
+        let mut connections = self
+            .state
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        connections.retain(|connection| {
+            if connection.sender.try_send(frame.clone()).is_ok() {
+                queued += 1;
+                true
+            } else {
+                let _ = connection.cancel.send(DisconnectAction::Close {
+                    code: 1013,
+                    reason: "outbound queue is full",
+                });
+                false
+            }
+        });
+        Ok(queued)
+    }
+
+    /// Current connection count and the number of successfully written text frames.
+    pub fn stats(&self) -> (u64, u64) {
         let connections = self
             .state
             .connections
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
-        let mut sent = 0;
-
-        for connection in connections {
-            let mut sink = connection.sink.lock().await;
-            let mut delivery = DeliveryGuard {
-                hub: self,
-                id: connection.id,
-                completed: false,
-            };
-            if sink.send(frame.clone()).await.is_ok() {
-                delivery.completed = true;
-                sent += 1;
-            }
-        }
-
-        Ok(sent)
+            .unwrap_or_else(PoisonError::into_inner)
+            .len();
+        (
+            connections as u64,
+            self.state.events_sent.load(Ordering::Relaxed),
+        )
     }
 
-    fn register(&self, sink: Arc<Mutex<SocketSink>>) -> (ConnectionGuard, watch::Receiver<bool>) {
+    /// Stop admitting clients and ask all connected clients to reconnect later.
+    pub fn shutdown(&self) {
+        self.state.shutting_down.store(true, Ordering::Release);
+        let connections = {
+            let mut connections = self
+                .state
+                .connections
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            std::mem::take(&mut *connections)
+        };
+        for connection in connections {
+            let _ = connection.cancel.send(DisconnectAction::Close {
+                code: 1001,
+                reason: "server shutting down",
+            });
+        }
+    }
+
+    fn register(
+        &self,
+    ) -> Option<(
+        ConnectionGuard,
+        mpsc::Receiver<Message>,
+        watch::Receiver<DisconnectAction>,
+    )> {
+        let mut connections = self
+            .state
+            .connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if self.state.shutting_down.load(Ordering::Acquire) {
+            return None;
+        }
         let id = self
             .state
             .next_connection_id
             .fetch_add(1, Ordering::Relaxed);
-        let (cancel, cancellation) = watch::channel(false);
-        self.state
-            .connections
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(Connection { id, sink, cancel });
-        (
+        let (sender, outgoing) = mpsc::channel(CLIENT_QUEUE_CAPACITY);
+        let (cancel, cancellation) = watch::channel(DisconnectAction::Pending);
+        connections.push(Connection {
+            id,
+            sender: sender.clone(),
+            cancel,
+        });
+        Some((
             ConnectionGuard {
                 hub: self.clone(),
                 id,
+                sender,
             },
+            outgoing,
             cancellation,
-        )
+        ))
     }
 
-    fn disconnect(&self, id: u64) {
+    fn disconnect(&self, id: u64, action: DisconnectAction) {
         let connection = {
             let mut connections = self
                 .state
                 .connections
                 .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                .unwrap_or_else(PoisonError::into_inner);
             connections
                 .iter()
                 .position(|connection| connection.id == id)
                 .map(|index| connections.remove(index))
         };
         if let Some(connection) = connection {
-            let _ = connection.cancel.send(true);
+            let _ = connection.cancel.send(action);
         }
     }
 }
@@ -241,25 +203,34 @@ impl Default for WebSocketHub {
 struct ConnectionGuard {
     hub: WebSocketHub,
     id: u64,
+    sender: mpsc::Sender<Message>,
+}
+
+impl ConnectionGuard {
+    fn try_send(&self, message: Message) -> bool {
+        if self.sender.try_send(message).is_ok() {
+            true
+        } else {
+            self.hub.disconnect(
+                self.id,
+                DisconnectAction::Close {
+                    code: 1013,
+                    reason: "outbound queue is full",
+                },
+            );
+            false
+        }
+    }
+
+    fn close(&self, code: u16, reason: &'static str) {
+        self.hub
+            .disconnect(self.id, DisconnectAction::Close { code, reason });
+    }
 }
 
 impl Drop for ConnectionGuard {
     fn drop(&mut self) {
-        self.hub.disconnect(self.id);
-    }
-}
-
-struct DeliveryGuard<'hub> {
-    hub: &'hub WebSocketHub,
-    id: u64,
-    completed: bool,
-}
-
-impl Drop for DeliveryGuard<'_> {
-    fn drop(&mut self) {
-        if !self.completed {
-            self.hub.disconnect(self.id);
-        }
+        self.hub.disconnect(self.id, DisconnectAction::Stop);
     }
 }
 
@@ -268,6 +239,69 @@ enum ConnectionActivity<Incoming> {
     KeepalivePing,
     PongTimeout,
     Cancelled,
+    WriterFinished,
+}
+
+async fn write_connection(
+    mut sink: SocketSink,
+    mut outgoing: mpsc::Receiver<Message>,
+    mut cancellation: watch::Receiver<DisconnectAction>,
+    state: Arc<HubState>,
+) {
+    loop {
+        let message = tokio::select! {
+            biased;
+            changed = cancellation.changed() => {
+                if changed.is_ok() {
+                    let action = *cancellation.borrow_and_update();
+                    close_sink(&mut sink, action).await;
+                }
+                break;
+            }
+            message = outgoing.recv() => match message {
+                Some(message) => message,
+                None => {
+                    break;
+                }
+            }
+        };
+        let is_text = matches!(&message, Message::Text(_));
+
+        let result = tokio::select! {
+            result = sink.send(message) => result,
+            changed = cancellation.changed() => {
+                if changed.is_ok() {
+                    let action = *cancellation.borrow_and_update();
+                    close_sink(&mut sink, action).await;
+                }
+                break;
+            }
+        };
+        if result.is_err() {
+            break;
+        }
+        if is_text {
+            state.events_sent.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+async fn close_sink(sink: &mut SocketSink, action: DisconnectAction) {
+    match action {
+        DisconnectAction::Close { code, reason } => {
+            let close = Message::Close(Some(CloseFrame {
+                code,
+                reason: reason.into(),
+            }));
+            let _ = tokio::time::timeout(CLOSE_WRITE_TIMEOUT, sink.send(close)).await;
+        }
+        DisconnectAction::FlushPeerClose => {
+            // Reading a peer Close queues its protocol response in Tungstenite.
+            // Flush it before either half of the split socket is dropped.
+            let _ = tokio::time::timeout(CLOSE_WRITE_TIMEOUT, sink.flush()).await;
+        }
+        DisconnectAction::Pending | DisconnectAction::Stop => {}
+    }
 }
 
 impl crate::cache_stream::CacheUpdatePublisher for WebSocketHub {
@@ -298,11 +332,15 @@ async fn upgrade_websocket(upgrade: WebSocketUpgrade, State(hub): State<WebSocke
 
 async fn handle_connection(socket: WebSocket, hub: WebSocketHub) {
     let (sink, mut incoming) = socket.split();
-    #[cfg(test)]
-    let sink = Arc::new(Mutex::new(SocketSink::WebSocket(sink)));
-    #[cfg(not(test))]
-    let sink = Arc::new(Mutex::new(sink));
-    let (_connection, mut cancellation) = hub.register(Arc::clone(&sink));
+    let Some((connection, outgoing, mut cancellation)) = hub.register() else {
+        return;
+    };
+    let mut writer = tokio::spawn(write_connection(
+        sink,
+        outgoing,
+        cancellation.clone(),
+        Arc::clone(&hub.state),
+    ));
     let ping_interval = tokio::time::sleep(KEEPALIVE_INTERVAL);
     tokio::pin!(ping_interval);
     let pong_timeout = tokio::time::sleep(KEEPALIVE_TIMEOUT);
@@ -312,6 +350,7 @@ async fn handle_connection(socket: WebSocket, hub: WebSocketHub) {
 
     loop {
         let activity = tokio::select! {
+            _ = &mut writer => ConnectionActivity::WriterFinished,
             incoming = incoming.next() => ConnectionActivity::Incoming(incoming),
             _ = cancellation.changed() => ConnectionActivity::Cancelled,
             _ = &mut ping_interval, if ping_payload.is_none() => {
@@ -323,47 +362,22 @@ async fn handle_connection(socket: WebSocket, hub: WebSocketHub) {
         };
 
         match activity {
-            ConnectionActivity::Incoming(Some(Ok(Message::Text(_))))
-            | ConnectionActivity::Incoming(Some(Ok(Message::Ping(_)))) => {}
-            ConnectionActivity::Incoming(Some(Ok(Message::Pong(payload)))) => {
-                if ping_payload
-                    .is_some_and(|expected: [u8; 8]| payload.as_ref() == expected.as_slice())
-                {
-                    ping_payload = None;
-                    ping_interval
-                        .as_mut()
-                        .reset(Instant::now() + KEEPALIVE_INTERVAL);
+            ConnectionActivity::Incoming(incoming) => {
+                if !handle_incoming(
+                    incoming,
+                    &connection,
+                    &mut ping_payload,
+                    ping_interval.as_mut(),
+                ) {
+                    break;
                 }
             }
-            ConnectionActivity::Incoming(Some(Ok(Message::Binary(_))))
-            | ConnectionActivity::Incoming(Some(Ok(Message::Close(_))))
-            | ConnectionActivity::Incoming(None)
-            | ConnectionActivity::Cancelled => break,
-            ConnectionActivity::Incoming(Some(Err(error))) => {
-                // Axum wraps Tungstenite's typed capacity error in axum::Error.
-                // Preserve Uvicorn's 1009 close without a direct dependency.
-                if error
-                    .to_string()
-                    .starts_with(TUNGSTENITE_MESSAGE_TOO_LONG_PREFIX)
-                {
-                    let close = Message::Close(Some(CloseFrame {
-                        code: 1009,
-                        reason: "".into(),
-                    }));
-                    let _ = sink.lock().await.send(close).await;
-                }
-                break;
-            }
+            ConnectionActivity::Cancelled => break,
+            ConnectionActivity::WriterFinished => return,
             ConnectionActivity::KeepalivePing => {
                 let payload = ping_sequence.to_be_bytes();
                 ping_sequence = ping_sequence.wrapping_add(1);
-                if sink
-                    .lock()
-                    .await
-                    .send(Message::Ping(payload.to_vec().into()))
-                    .await
-                    .is_err()
-                {
+                if !connection.try_send(Message::Ping(payload.to_vec().into())) {
                     break;
                 }
                 ping_payload = Some(payload);
@@ -372,52 +386,55 @@ async fn handle_connection(socket: WebSocket, hub: WebSocketHub) {
                     .reset(Instant::now() + KEEPALIVE_TIMEOUT);
             }
             ConnectionActivity::PongTimeout => {
-                let close = Message::Close(Some(CloseFrame {
-                    code: 1011,
-                    reason: "keepalive ping timeout".into(),
-                }));
-                let _ = sink.lock().await.send(close).await;
+                connection.close(1011, "keepalive ping timeout");
                 break;
             }
         }
     }
+
+    drop(connection);
+    let _ = writer.await;
 }
+
+fn handle_incoming(
+    incoming: Option<Result<Message, axum::Error>>,
+    connection: &ConnectionGuard,
+    ping_payload: &mut Option<[u8; 8]>,
+    ping_interval: std::pin::Pin<&mut tokio::time::Sleep>,
+) -> bool {
+    match incoming {
+        Some(Ok(Message::Text(_))) | Some(Ok(Message::Ping(_))) => true,
+        Some(Ok(Message::Pong(payload))) => {
+            if ping_payload.is_some_and(|expected| payload.as_ref() == expected.as_slice()) {
+                *ping_payload = None;
+                ping_interval.reset(Instant::now() + KEEPALIVE_INTERVAL);
+            }
+            true
+        }
+        Some(Ok(Message::Close(_))) => {
+            connection
+                .hub
+                .disconnect(connection.id, DisconnectAction::FlushPeerClose);
+            false
+        }
+        Some(Ok(Message::Binary(_))) | None => false,
+        Some(Err(error)) => {
+            if error
+                .to_string()
+                .starts_with(TUNGSTENITE_MESSAGE_TOO_LONG_PREFIX)
+            {
+                connection.close(1009, "");
+            }
+            false
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{DisconnectAction, Message, WebSocketHub, CLIENT_QUEUE_CAPACITY};
     use serde_json::json;
-    use tokio::time::timeout;
-
-    fn pending_sink() -> (
-        SocketSink,
-        mpsc::UnboundedReceiver<Message>,
-        oneshot::Sender<()>,
-    ) {
-        let (started, writes) = mpsc::unbounded_channel();
-        let (release, release_receiver) = oneshot::channel();
-        (
-            SocketSink::Pending(PendingTestSink {
-                started,
-                release: Box::pin(release_receiver),
-                pending: None,
-            }),
-            writes,
-            release,
-        )
-    }
-
-    fn ready_sink() -> (SocketSink, mpsc::UnboundedReceiver<Message>) {
-        let (sink, writes, release) = pending_sink();
-        drop(release);
-        (sink, writes)
-    }
-
-    async fn next_write(receiver: &mut mpsc::UnboundedReceiver<Message>) -> Message {
-        timeout(Duration::from_secs(5), receiver.recv())
-            .await
-            .expect("test sink observes a write")
-            .expect("test sink remains connected")
-    }
+    use std::time::Duration;
 
     fn text_payload(message: Message) -> String {
         match message {
@@ -427,72 +444,99 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn broadcast_awaits_each_pending_sink_before_visiting_the_next() {
+    async fn full_client_queue_drops_only_the_slow_client_and_preserves_payloads() {
         let hub = WebSocketHub::new();
-        let (first_sink, mut first_writes, release_first) = pending_sink();
-        let (second_sink, mut second_writes) = ready_sink();
-        let (_first_guard, _) = hub.register(Arc::new(Mutex::new(first_sink)));
-        let (_second_guard, _) = hub.register(Arc::new(Mutex::new(second_sink)));
+        let (slow, slow_outgoing, mut slow_cancellation) =
+            hub.register().expect("register slow client");
+        let (fast, mut fast_outgoing, _fast_cancellation) =
+            hub.register().expect("register fast client");
 
-        let event = json!({"type": "ordered"});
-        let expected = serde_json::to_string(&event).unwrap();
-        let broadcast = {
-            let hub = hub.clone();
-            tokio::spawn(async move { hub.broadcast_json(&event).await })
-        };
+        for sequence in 0..CLIENT_QUEUE_CAPACITY {
+            let event = json!({"type": "cache_updated", "sequence": sequence});
+            assert_eq!(hub.broadcast_json(&event).await.unwrap(), 2);
+            assert_eq!(
+                text_payload(fast_outgoing.try_recv().expect("fast queue receives event")),
+                serde_json::to_string(&event).unwrap()
+            );
+        }
 
-        assert_eq!(text_payload(next_write(&mut first_writes).await), expected);
+        let next = json!({"type": "cache_updated", "sequence": CLIENT_QUEUE_CAPACITY});
+        assert_eq!(hub.broadcast_json(&next).await.unwrap(), 1);
+        assert_eq!(
+            text_payload(
+                fast_outgoing
+                    .try_recv()
+                    .expect("fast client remains connected")
+            ),
+            serde_json::to_string(&next).unwrap()
+        );
+        assert_eq!(slow_outgoing.len(), CLIENT_QUEUE_CAPACITY);
+        assert_eq!(hub.stats().0, 1);
+        tokio::time::timeout(Duration::from_secs(1), slow_cancellation.changed())
+            .await
+            .expect("slow client is disconnected without waiting for a socket write")
+            .expect("disconnect signal");
         assert!(matches!(
-            second_writes.try_recv(),
-            Err(mpsc::error::TryRecvError::Empty)
+            *slow_cancellation.borrow_and_update(),
+            DisconnectAction::Close { code: 1013, .. }
         ));
 
-        release_first.send(()).unwrap();
-        let completed = timeout(Duration::from_secs(5), broadcast)
-            .await
-            .expect("broadcast resumes after the first writer is released")
-            .unwrap()
-            .unwrap();
-        assert_eq!(completed, 2);
-        assert_eq!(text_payload(second_writes.try_recv().unwrap()), expected);
-        assert!(first_writes.try_recv().is_err());
+        let following = json!({"type": "status", "status": "ready"});
+        assert_eq!(hub.broadcast_json(&following).await.unwrap(), 1);
+        assert_eq!(
+            text_payload(
+                fast_outgoing
+                    .try_recv()
+                    .expect("fast client receives following event")
+            ),
+            serde_json::to_string(&following).unwrap()
+        );
+        drop((slow, fast));
     }
 
     #[tokio::test]
-    async fn canceling_a_pending_write_disconnects_only_that_connection() {
+    async fn shutdown_closes_registered_clients_and_rejects_new_connections() {
         let hub = WebSocketHub::new();
-        let (first_sink, mut first_writes, _release_first) = pending_sink();
-        let (second_sink, mut second_writes) = ready_sink();
-        let (_first_guard, mut first_cancellation) = hub.register(Arc::new(Mutex::new(first_sink)));
-        let (_second_guard, second_cancellation) = hub.register(Arc::new(Mutex::new(second_sink)));
+        let (_connection, _outgoing, mut cancellation) = hub.register().expect("register client");
 
-        let event = json!({"type": "cancelled"});
-        let expected = serde_json::to_string(&event).unwrap();
-        let broadcast = {
-            let hub = hub.clone();
-            tokio::spawn(async move { hub.broadcast_json(&event).await })
-        };
-        assert_eq!(text_payload(next_write(&mut first_writes).await), expected);
-        assert!(matches!(
-            second_writes.try_recv(),
-            Err(mpsc::error::TryRecvError::Empty)
-        ));
+        hub.shutdown();
 
-        broadcast.abort();
-        assert!(broadcast.await.unwrap_err().is_cancelled());
-        timeout(Duration::from_secs(5), first_cancellation.changed())
+        tokio::time::timeout(Duration::from_secs(1), cancellation.changed())
             .await
-            .expect("canceled write removes and signals its connection")
-            .unwrap();
-        assert!(*first_cancellation.borrow());
-        assert!(!second_cancellation.has_changed().unwrap());
+            .expect("shutdown reaches client")
+            .expect("shutdown signal");
+        assert!(matches!(
+            *cancellation.borrow_and_update(),
+            DisconnectAction::Close { code: 1001, .. }
+        ));
+        assert_eq!(hub.stats(), (0, 0));
+        assert!(hub.register().is_none());
+    }
 
-        let following = json!({"type": "following"});
-        assert_eq!(hub.broadcast_json(&following).await.unwrap(), 1);
+    #[tokio::test]
+    async fn a_closed_client_queue_does_not_prevent_delivery_to_later_clients() {
+        let hub = WebSocketHub::new();
+        let (_slow, _slow_outgoing, _) = hub.register().expect("register slow client");
+        let (_fast, mut fast_outgoing, _) = hub.register().expect("register fast client");
+        for _ in 0..CLIENT_QUEUE_CAPACITY {
+            assert_eq!(
+                hub.broadcast_json(&json!({"type": "status"}))
+                    .await
+                    .unwrap(),
+                2
+            );
+            fast_outgoing.try_recv().expect("drain fast client queue");
+        }
+
+        let event = json!({"type": "articles_added", "count": 3});
+        assert_eq!(hub.broadcast_json(&event).await.unwrap(), 1);
         assert_eq!(
-            text_payload(second_writes.try_recv().unwrap()),
-            serde_json::to_string(&following).unwrap()
+            text_payload(
+                fast_outgoing
+                    .try_recv()
+                    .expect("later client receives event")
+            ),
+            serde_json::to_string(&event).unwrap()
         );
-        assert!(first_writes.try_recv().is_err());
     }
 }

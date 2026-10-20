@@ -37,6 +37,7 @@ interface ParserTestRequest {
 interface SourceIndexRequest {
   readonly sourceName: string | null;
   readonly setIndexing: (value: boolean) => void;
+  readonly setIndexingError: (value: string | null) => void;
   readonly onSourceProfileRefresh: () => Promise<void>;
   readonly onRefreshAll: () => void;
 }
@@ -62,6 +63,7 @@ interface OperationsContentProps {
   readonly cacheStatus: CacheStatus | null;
   readonly errors: readonly NormalizedErrorEvent[];
   readonly failureCount: number;
+  readonly indexingError: string | null;
   readonly indexingSource: boolean;
   readonly latencyValues: readonly (number | undefined)[];
   readonly llmEntries: readonly LlmLogEntry[];

@@ -30,13 +30,11 @@ pub(super) fn router(state: DebugState) -> Router {
     tag = "debug",
     params(
         ("batch_size" = Option<i64>, Query, minimum = 10, maximum = 500, example = 100),
-        ("max_batches" = Option<i64>, Query, minimum = 1),
+        ("max_batches" = Option<i64>, Query, minimum = 1, nullable = true),
     ),
     responses(
         (status = 200, description = "Image backfill completed", body = inline(super::FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
-        (status = 503, description = "Database or image provider unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError))
 )]
 pub(crate) async fn backfill_article_images(
     State(state): State<DebugState>,
@@ -180,13 +178,11 @@ pub(crate) async fn backfill_article_images(
     tag = "debug",
     params(
         ("batch_size" = Option<i64>, Query, minimum = 10, maximum = 2000, example = 500),
-        ("max_batches" = Option<i64>, Query, minimum = 1),
+        ("max_batches" = Option<i64>, Query, minimum = 1, nullable = true),
     ),
     responses(
         (status = 200, description = "Mentioned-country backfill completed", body = inline(super::FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
-        (status = 503, description = "Database or country matcher unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError))
 )]
 pub(crate) async fn backfill_article_mentions(
     State(state): State<DebugState>,

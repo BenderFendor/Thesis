@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, Utc};
 use sqlx::{FromRow, Postgres, Transaction};
 
 use super::Database;
@@ -139,10 +139,10 @@ struct ReadingQueueItemRow {
     queue_type: String,
     position: i32,
     read_status: String,
-    added_at: DateTime<Utc>,
-    archived_at: Option<DateTime<Utc>>,
-    created_at: Option<DateTime<Utc>>,
-    updated_at: Option<DateTime<Utc>>,
+    added_at: NaiveDateTime,
+    archived_at: Option<NaiveDateTime>,
+    created_at: Option<NaiveDateTime>,
+    updated_at: Option<NaiveDateTime>,
     word_count: Option<i32>,
     estimated_read_time_minutes: Option<i32>,
     full_text: Option<String>,
@@ -164,10 +164,10 @@ impl From<ReadingQueueItemRow> for ReadingQueueItemRecord {
             queue_type: row.queue_type,
             position: row.position,
             read_status: row.read_status,
-            added_at: row.added_at,
-            archived_at: row.archived_at,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
+            added_at: row.added_at.and_utc(),
+            archived_at: row.archived_at.map(|value| value.and_utc()),
+            created_at: row.created_at.map(|value| value.and_utc()),
+            updated_at: row.updated_at.map(|value| value.and_utc()),
             word_count: row.word_count,
             estimated_read_time_minutes: row.estimated_read_time_minutes,
             full_text: row.full_text,
@@ -184,8 +184,8 @@ struct ReadingShelfRow {
     user_id: Option<i32>,
     name: String,
     description: Option<String>,
-    created_at: Option<DateTime<Utc>>,
-    updated_at: Option<DateTime<Utc>>,
+    created_at: Option<NaiveDateTime>,
+    updated_at: Option<NaiveDateTime>,
 }
 
 impl From<ReadingShelfRow> for ReadingShelfRecord {
@@ -195,8 +195,8 @@ impl From<ReadingShelfRow> for ReadingShelfRecord {
             user_id: row.user_id,
             name: row.name,
             description: row.description,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
+            created_at: row.created_at.map(|value| value.and_utc()),
+            updated_at: row.updated_at.map(|value| value.and_utc()),
         }
     }
 }
@@ -407,7 +407,7 @@ impl Database {
         .bind(request.read_status)
         .bind(request.queue_type)
         .bind(request.position)
-        .bind(request.archived_at)
+        .bind(request.archived_at.map(|value| value.naive_utc()))
         .bind(request.why_saved)
         .bind(request.unresolved_question)
         .bind(request.shelf_id)
@@ -606,14 +606,65 @@ async fn ensure_shelf(
 
 #[cfg(test)]
 mod tests {
-    use super::{ReadingQueueError, DEFAULT_READING_QUEUE_USER_ID};
+    use super::{Database, ReadingQueueCreate, ReadingQueueUpdate, ReadingShelfCreate};
+    use chrono::{DateTime, Utc};
+    use sqlx::PgPool;
 
-    #[test]
-    fn persistence_scope_is_the_fastapi_single_user_default() {
-        assert_eq!(DEFAULT_READING_QUEUE_USER_ID, 1);
-        assert!(matches!(
-            ReadingQueueError::ShelfNotFound,
-            ReadingQueueError::ShelfNotFound
-        ));
+    #[sqlx::test(migrations = "./migrations")]
+    async fn queue_and_shelf_timestamps_round_trip_through_the_migrated_schema(pool: PgPool) {
+        let database = Database::from_pool(pool);
+        let shelf = database
+            .create_reading_shelf(ReadingShelfCreate {
+                name: "Investigation".into(),
+                description: None,
+            })
+            .await
+            .expect("create shelf");
+        let request = ReadingQueueCreate {
+            article_id: 7,
+            article_title: "Investigation".into(),
+            article_url: "https://example.org/investigation".into(),
+            article_source: "Example".into(),
+            article_image: None,
+            queue_type: "permanent".into(),
+            why_saved: Some("Follow the evidence".into()),
+            unresolved_question: None,
+            shelf_id: Some(shelf.id),
+        };
+        let item = database
+            .add_reading_queue_item(request.clone())
+            .await
+            .expect("save article");
+        let duplicate = database
+            .add_reading_queue_item(request)
+            .await
+            .expect("save duplicate");
+        assert_eq!(duplicate.id, item.id);
+        assert_eq!(duplicate.added_at, item.added_at);
+        let archived_at = DateTime::parse_from_rfc3339("2026-10-19T14:30:00+02:00")
+            .expect("timestamp")
+            .with_timezone(&Utc);
+        database
+            .update_reading_queue_item(
+                item.id,
+                ReadingQueueUpdate {
+                    archived_at: Some(archived_at),
+                    read_status: Some("completed".into()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("archive article")
+            .expect("existing article");
+        let stored = database
+            .get_reading_queue_item(item.id)
+            .await
+            .expect("read article")
+            .expect("saved article");
+        assert_eq!(stored.archived_at, Some(archived_at));
+        assert_eq!(stored.shelf_id, Some(shelf.id));
+        assert_eq!(stored.why_saved.as_deref(), Some("Follow the evidence"));
+        assert_eq!(stored.read_status, "completed");
+        assert_eq!(database.list_reading_queue().await.expect("list").len(), 1);
     }
 }

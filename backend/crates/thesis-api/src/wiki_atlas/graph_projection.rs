@@ -9,7 +9,7 @@ use super::GraphData;
 #[path = "graph_projection/evidence.rs"]
 mod evidence;
 #[path = "graph_projection/legacy.rs"]
-mod legacy;
+pub(in crate::wiki_atlas) mod legacy;
 #[path = "graph_projection/shared.rs"]
 mod shared;
 

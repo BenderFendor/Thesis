@@ -1,4 +1,4 @@
-import type { ApiOpaqueObject } from "./primitives";
+import type { ApiJsonValue, ApiOpaqueObject } from "./primitives";
 import type { AdsTxtSummary } from "./types-foundation";
 import type {
   PolicyTransparencySummary,
@@ -10,15 +10,15 @@ import type {
 
 interface SourceStats {
   readonly name: string;
-  readonly url: string;
+  readonly url: string | readonly string[];
   readonly category: string;
   readonly country: string;
   readonly funding_type?: string;
   readonly bias_rating?: string;
   readonly article_count: number;
-  readonly status: "success" | "warning" | "error";
+  readonly status: "pending" | "success" | "warning" | "error";
   readonly error_message?: string;
-  readonly last_checked: string;
+  readonly last_checked: string | null;
 }
 
 interface StartupEventMetric {
@@ -113,10 +113,22 @@ interface WikiAnalysisAxis {
   last_scored_at?: string;
 }
 
+interface WikiIndexJobStatus {
+  readonly job_id: number;
+  readonly job: string;
+  readonly status: "queued" | "running" | "success" | "partial" | "failed" | "skipped" | "blocked";
+  readonly started_at: string;
+  readonly finished_at: string | null;
+  readonly counts: Readonly<Record<string, ApiJsonValue>>;
+  readonly detail: string | null;
+  readonly retryable: boolean;
+}
+
 interface WikiIndexStatus {
   readonly total_entries: number;
   readonly by_status: Readonly<Record<string, number>>;
   readonly by_type: Readonly<Record<string, number>>;
+  readonly jobs: readonly WikiIndexJobStatus[];
 }
 
 interface WikiReporterCard {
@@ -367,6 +379,7 @@ export type {
   StreamResolveHandler,
   StreamRejectHandler,
   WikiAnalysisAxis,
+  WikiIndexJobStatus,
   WikiIndexStatus,
   WikiReporterCard,
   WikiReporterDossier,

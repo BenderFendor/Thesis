@@ -9,7 +9,7 @@ use utoipa::openapi::schema::{ArrayBuilder, ObjectBuilder, Type};
 use utoipa::openapi::{RefOr, Schema};
 use utoipa::{PartialSchema, ToSchema};
 
-const RSS_SOURCE_CATALOG: &str = include_str!("../../../app/data/rss_sources.json");
+const RSS_SOURCE_CATALOG: &str = include_str!("../../../data/rss_sources.json");
 
 /// OpenAPI schema marker for FastAPI's `dict[str, str]` responses.
 #[derive(Debug)]

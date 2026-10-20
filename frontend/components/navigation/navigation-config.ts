@@ -1,14 +1,16 @@
 import {
   ArrowRightLeft,
   Bookmark,
+  ClipboardCheck,
   Globe,
   Grid3X3,
   Network,
   Palette,
   Radio,
   ScrollText,
-  SlidersHorizontal,
   Search,
+  SlidersHorizontal,
+  Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -78,11 +80,32 @@ const LIBRARY_NAVIGATION: readonly RouteNavigationItem[] = [
       match: (pathname) => pathname === "/search",
     },
     {
+      description: "Review pending claims, entity merges, alias links, and identity matches",
+      href: "/wiki/review",
+      icon: ClipboardCheck,
+      label: "Review Queue",
+      match: (pathname) => pathname === "/wiki/review" || pathname.startsWith("/wiki/review/"),
+    },
+    {
+      description: "Browse outlet-scoped byline records and profiles",
+      href: "/wiki/reporters",
+      icon: Users,
+      label: "Byline Directory",
+      match: (pathname) =>
+        pathname === "/wiki/reporters" ||
+        pathname === "/wiki/reporter" ||
+        pathname.startsWith("/wiki/reporter/"),
+    },
+    {
       description: "Research media records, ownership, reporter networks, and evidence",
       href: "/wiki/ownership",
       icon: Network,
       label: "Intelligence Atlas",
-      match: (pathname) => pathname.startsWith("/wiki"),
+      match: (pathname) =>
+        pathname.startsWith("/wiki") &&
+        !pathname.startsWith("/wiki/review") &&
+        !pathname.startsWith("/wiki/reporters") &&
+        !pathname.startsWith("/wiki/reporter"),
     },
   ],
   isViewMode = (value: string | null): value is ViewMode => {

@@ -65,12 +65,10 @@ const ReporterHeaderBadges = ({
   primaryOutlet,
   researchConfidence,
   matchStatus,
-  politicalLeaning,
 }: Readonly<{
   primaryOutlet?: string;
   researchConfidence?: string | null;
   matchStatus?: string | null;
-  politicalLeaning?: string | null;
 }>) => (
   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
     {hasText(primaryOutlet) && (
@@ -82,11 +80,6 @@ const ReporterHeaderBadges = ({
     {hasText(matchStatus) && (
       <Badge variant="outline" className="text-[10px] font-mono tracking-widest uppercase">
         {matchStatus}
-      </Badge>
-    )}
-    {hasText(politicalLeaning) && (
-      <Badge variant="outline" className="text-[10px] font-mono tracking-widest uppercase">
-        {politicalLeaning}
       </Badge>
     )}
   </div>
@@ -107,10 +100,10 @@ const ReporterHeaderContent = ({
       primaryOutlet={primaryOutlet}
       researchConfidence={data.research_confidence}
       matchStatus={data.match_status}
-      politicalLeaning={data.political_leaning}
     />
   </div>
 );
+
 
 const ReporterDossierHeader = ({
   data,

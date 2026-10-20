@@ -38,7 +38,7 @@ impl Ord for ConfidenceOrder {
     }
 }
 
-fn normalize_entity_id_alias(entity_id: String) -> String {
+pub(in crate::wiki_atlas) fn normalize_entity_id_alias(entity_id: String) -> String {
     if let Some(digest) = entity_id.strip_prefix("source:") {
         format!("outlet:{digest}")
     } else {
@@ -46,7 +46,7 @@ fn normalize_entity_id_alias(entity_id: String) -> String {
     }
 }
 
-fn connection_filters(entity_id: &str) -> AtlasGraphFiltersInput {
+pub(in crate::wiki_atlas) fn connection_filters(entity_id: &str) -> AtlasGraphFiltersInput {
     AtlasGraphFiltersInput {
         entity_types: vec![
             AtlasEntityType::Outlet,
@@ -64,6 +64,26 @@ fn connection_filters(entity_id: &str) -> AtlasGraphFiltersInput {
 }
 
 fn collect_connections(graph: AtlasGraphResponse, entity_id: &str) -> Vec<AtlasConnectionResponse> {
+    let mut connections = collect_connections_unsorted(graph, entity_id);
+    sort_connections(&mut connections);
+    connections
+}
+
+pub(in crate::wiki_atlas) fn sort_connections(connections: &mut [AtlasConnectionResponse]) {
+    connections.sort_by_cached_key(|connection| {
+        (
+            Reverse(ConfidenceOrder(connection.edge.confidence.unwrap_or(0.0))),
+            Reverse(connection.edge.evidence_count),
+            casefold(&connection.entity.label),
+        )
+    });
+}
+
+/// Direct connections, then pending owner-side ones, in the graph's edge order.
+pub(in crate::wiki_atlas) fn collect_connections_unsorted(
+    graph: AtlasGraphResponse,
+    entity_id: &str,
+) -> Vec<AtlasConnectionResponse> {
     let AtlasGraphResponse { nodes, edges, .. } = graph;
     let node_by_id = nodes
         .iter()
@@ -144,17 +164,10 @@ fn collect_connections(graph: AtlasGraphResponse, entity_id: &str) -> Vec<AtlasC
 
     pending_connections.retain(|connection| !direct_edge_ids.contains(connection.edge.id.as_str()));
     direct_connections.extend(pending_connections);
-    direct_connections.sort_by_cached_key(|connection| {
-        (
-            Reverse(ConfidenceOrder(connection.edge.confidence.unwrap_or(0.0))),
-            Reverse(connection.edge.evidence_count),
-            casefold(&connection.entity.label),
-        )
-    });
     direct_connections
 }
 
-fn entity_not_found() -> Response {
+pub(in crate::wiki_atlas) fn entity_not_found() -> Response {
     (
         StatusCode::NOT_FOUND,
         Json(json!({"detail": "Atlas entity not found"})),
@@ -168,10 +181,7 @@ fn entity_not_found() -> Response {
     operation_id = "get_atlas_entity_connections_api_wiki_atlas_entities__entity_id__connections_get",
     params(("entity_id" = String, Path, description = "Atlas entity ID")),
     responses(
-        (status = 200, description = "Successful Response", body = [AtlasConnectionResponse]),
-        (status = 404, description = "Atlas entity not found"),
-        (status = 500, description = "Database error")
-    ),
+        (status = 200, description = "Successful Response", body = [AtlasConnectionResponse]), (status = 422, description = "Validation Error", body = crate::models::HttpValidationError)),
     tag = "wiki-atlas",
     summary = "Get Atlas Entity Connections",
     description = "Return the neighboring entities and edges connected to one Atlas entity."
@@ -205,7 +215,7 @@ pub(crate) async fn get_connections(
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::wiki_atlas) mod tests {
     use std::collections::BTreeMap;
 
     use serde_json::json;
@@ -216,7 +226,11 @@ mod tests {
         AtlasDirection, AtlasEdgeResponse, AtlasFactStatus, AtlasNodeResponse, AtlasRelationType,
     };
 
-    fn node(id: &str, label: &str, entity_type: AtlasEntityType) -> AtlasNodeResponse {
+    pub(in crate::wiki_atlas) fn node(
+        id: &str,
+        label: &str,
+        entity_type: AtlasEntityType,
+    ) -> AtlasNodeResponse {
         AtlasNodeResponse {
             id: id.to_owned(),
             entity_type,
@@ -245,14 +259,14 @@ mod tests {
     }
 
     #[derive(Clone, Copy)]
-    struct EdgeAttributes {
+    pub(in crate::wiki_atlas) struct EdgeAttributes {
         confidence: Option<f64>,
         evidence_count: i64,
         lifecycle_state: AtlasLifecycleState,
         accepted_fact: bool,
     }
 
-    fn edge_attributes(
+    pub(in crate::wiki_atlas) fn edge_attributes(
         confidence: Option<f64>,
         evidence_count: i64,
         lifecycle_state: AtlasLifecycleState,
@@ -266,7 +280,7 @@ mod tests {
         }
     }
 
-    fn edge(
+    pub(in crate::wiki_atlas) fn edge(
         id: &str,
         source_id: &str,
         target_id: &str,

@@ -33,10 +33,13 @@ pub const MAX_GDELT_EXPORT_ENTRIES: usize = 16;
 /// Maximum uncompressed CSV/TSV bytes read from one GDELT export entry.
 pub const MAX_GDELT_EXPORT_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
 
-// Headerless GDELT event rows use this 58-column order. The first generated
-// header field uses the spelling expected by the shared ingest parser.
-const GDELT_EXPORT_FIELD_COUNT: usize = 58;
-const GDELT_EXPORT_COLUMNS: [&str; GDELT_EXPORT_FIELD_COUNT] = [
+// Headerless GDELT event rows come in two layouts. The 2.0 export that the live
+// `lastupdate.txt` feed serves has 61 columns; the 1.0 layout has 58 (no `ADM2Code`
+// columns). The layout is chosen from the first row. The first generated header field
+// uses the spelling expected by the shared ingest parser.
+const GDELT_V1_FIELD_COUNT: usize = 58;
+const GDELT_V2_FIELD_COUNT: usize = 61;
+const GDELT_V1_COLUMNS: [&str; GDELT_V1_FIELD_COUNT] = [
     "GlobalEventID",
     "SQLDATE",
     "MonthYear",
@@ -90,6 +93,70 @@ const GDELT_EXPORT_COLUMNS: [&str; GDELT_EXPORT_FIELD_COUNT] = [
     "ActionGeo_FullName",
     "ActionGeo_CountryCode",
     "ActionGeo_ADM1Code",
+    "ActionGeo_Lat",
+    "ActionGeo_Long",
+    "ActionGeo_FeatureID",
+    "DATEADDED",
+    "SOURCEURL",
+];
+
+const GDELT_V2_COLUMNS: [&str; GDELT_V2_FIELD_COUNT] = [
+    "GlobalEventID",
+    "SQLDATE",
+    "MonthYear",
+    "Year",
+    "FractionDate",
+    "Actor1Code",
+    "Actor1Name",
+    "Actor1CountryCode",
+    "Actor1KnownGroupCode",
+    "Actor1EthnicCode",
+    "Actor1Religion1Code",
+    "Actor1Religion2Code",
+    "Actor1Type1Code",
+    "Actor1Type2Code",
+    "Actor1Type3Code",
+    "Actor2Code",
+    "Actor2Name",
+    "Actor2CountryCode",
+    "Actor2KnownGroupCode",
+    "Actor2EthnicCode",
+    "Actor2Religion1Code",
+    "Actor2Religion2Code",
+    "Actor2Type1Code",
+    "Actor2Type2Code",
+    "Actor2Type3Code",
+    "IsRootEvent",
+    "EventCode",
+    "EventBaseCode",
+    "EventRootCode",
+    "QuadClass",
+    "GoldsteinScale",
+    "NumMentions",
+    "NumSources",
+    "NumArticles",
+    "AvgTone",
+    "Actor1Geo_Type",
+    "Actor1Geo_FullName",
+    "Actor1Geo_CountryCode",
+    "Actor1Geo_ADM1Code",
+    "Actor1Geo_ADM2Code",
+    "Actor1Geo_Lat",
+    "Actor1Geo_Long",
+    "Actor1Geo_FeatureID",
+    "Actor2Geo_Type",
+    "Actor2Geo_FullName",
+    "Actor2Geo_CountryCode",
+    "Actor2Geo_ADM1Code",
+    "Actor2Geo_ADM2Code",
+    "Actor2Geo_Lat",
+    "Actor2Geo_Long",
+    "Actor2Geo_FeatureID",
+    "ActionGeo_Type",
+    "ActionGeo_FullName",
+    "ActionGeo_CountryCode",
+    "ActionGeo_ADM1Code",
+    "ActionGeo_ADM2Code",
     "ActionGeo_Lat",
     "ActionGeo_Long",
     "ActionGeo_FeatureID",
@@ -189,7 +256,7 @@ impl std::error::Error for GdeltExportParseError {}
 
 /// Read and parse the single `.export.CSV` entry from a bounded GDELT ZIP.
 ///
-/// The source entry is headerless. This helper adds names for its 58 columns,
+/// The source entry is headerless. This helper adds names for its 61 (GDELT 2.0) or 58 (GDELT 1.0) columns,
 /// maps `GLOBALEVENTID` to the shared parser's `GlobalEventID`, and adds only
 /// an empty `DocumentIdentifier` field before delegating row parsing.
 pub fn parse_gdelt_export_zip(
@@ -296,21 +363,23 @@ fn headerless_export_for_parser(tsv: &str) -> Result<String, GdeltExportParseErr
         return Err(GdeltExportParseError::UnexpectedHeader);
     }
 
-    let header_bytes = GDELT_EXPORT_COLUMNS
-        .iter()
-        .map(|column| column.len())
-        .sum::<usize>()
-        + GDELT_EXPORT_COLUMNS.len()
+    let first_width = tsv
+        .lines()
+        .find(|row| !row.is_empty())
+        .map_or(GDELT_V2_FIELD_COUNT, |row| row.split('\t').count());
+    let columns: &[&str] = if first_width == GDELT_V1_FIELD_COUNT {
+        &GDELT_V1_COLUMNS
+    } else {
+        &GDELT_V2_COLUMNS
+    };
+
+    let header_bytes = columns.iter().map(|column| column.len()).sum::<usize>()
+        + columns.len()
         + "DocumentIdentifier".len()
         + 1;
     let row_count = tsv.lines().count();
     let mut normalized = String::with_capacity(tsv.len() + header_bytes + row_count + 1);
-    for (index, column) in GDELT_EXPORT_COLUMNS.iter().enumerate() {
-        if index > 0 {
-            normalized.push('\t');
-        }
-        normalized.push_str(column);
-    }
+    normalized.push_str(&columns.join("\t"));
     normalized.push_str("\tDocumentIdentifier\n");
 
     for (index, row) in tsv.lines().enumerate() {
@@ -318,10 +387,10 @@ fn headerless_export_for_parser(tsv: &str) -> Result<String, GdeltExportParseErr
             continue;
         }
         let actual = row.split('\t').count();
-        if actual != GDELT_EXPORT_FIELD_COUNT {
+        if actual != columns.len() {
             return Err(GdeltExportParseError::InvalidRowFieldCount {
                 line: index + 1,
-                expected: GDELT_EXPORT_FIELD_COUNT,
+                expected: columns.len(),
                 actual,
             });
         }
@@ -1137,8 +1206,8 @@ mod gdelt_export_zip_tests {
 
     use super::{
         parse_gdelt_export_zip, parse_gdelt_export_zip_with_limits, GdeltExportParseError,
-        GdeltRecord, GDELT_EXPORT_COLUMNS, GDELT_EXPORT_FIELD_COUNT, MAX_GDELT_EXPORT_ENTRIES,
-        MAX_GDELT_SYNC_EVENT_LIMIT,
+        GdeltRecord, GDELT_V1_COLUMNS, GDELT_V1_FIELD_COUNT, GDELT_V2_COLUMNS,
+        GDELT_V2_FIELD_COUNT, MAX_GDELT_EXPORT_ENTRIES, MAX_GDELT_SYNC_EVENT_LIMIT,
     };
     use thesis_ingest::gdelt::parse_gdelt_tsv;
     use zip::write::{SimpleFileOptions, ZipWriter};
@@ -1173,7 +1242,7 @@ mod gdelt_export_zip_tests {
 
     /// Headerless GDELT export row with the given `(column, value)` fields set.
     fn event_row(columns: &[(usize, &str)]) -> String {
-        let mut fields = [""; GDELT_EXPORT_FIELD_COUNT];
+        let mut fields = [""; GDELT_V1_FIELD_COUNT];
         for &(column, value) in columns {
             fields[column] = value;
         }
@@ -1265,7 +1334,7 @@ mod gdelt_export_zip_tests {
     }
 
     fn expected_parser_input(rows: &[String]) -> String {
-        let mut input = GDELT_EXPORT_COLUMNS.join("\t");
+        let mut input = GDELT_V1_COLUMNS.join("\t");
         input.push_str("\tDocumentIdentifier\n");
         for row in rows {
             input.push_str(row);
@@ -1283,7 +1352,7 @@ mod gdelt_export_zip_tests {
         let rows = fixture_rows();
         assert!(rows
             .iter()
-            .all(|row| row.split('\t').count() == GDELT_EXPORT_FIELD_COUNT));
+            .all(|row| row.split('\t').count() == GDELT_V1_FIELD_COUNT));
         let raw_export = rows.join("\n");
         let archive = zip_files(&[("20260926190000.export.CSV", raw_export.as_str())]);
         let parsed = parse_gdelt_export_zip(&archive, 10).expect("parse headerless export");
@@ -1316,13 +1385,53 @@ mod gdelt_export_zip_tests {
     }
 
     #[test]
+    fn live_61_column_export_rows_parse_and_mixed_widths_are_rejected() {
+        let column = |name: &str| {
+            GDELT_V2_COLUMNS
+                .iter()
+                .position(|candidate| *candidate == name)
+                .expect("column exists in the 2.0 layout")
+        };
+        let mut fields = [""; GDELT_V2_FIELD_COUNT];
+        fields[column("GlobalEventID")] = "1301";
+        fields[column("SQLDATE")] = "20260926";
+        fields[column("Actor1Name")] = "Actor One";
+        fields[column("EventCode")] = "043";
+        fields[column("AvgTone")] = "-2.5";
+        fields[column("DATEADDED")] = "20260926190000";
+        fields[column("SOURCEURL")] = "https://www.example.org/live";
+        let row = fields.join("\t");
+        assert_eq!(row.split('\t').count(), 61);
+
+        let archive = zip_files(&[("20260926190000.export.CSV", row.as_str())]);
+        let parsed = parse_gdelt_export_zip(&archive, 10).expect("parse 61-column export");
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].global_event_id, "1301");
+        assert_eq!(parsed[0].source_url, "https://www.example.org/live");
+        assert_eq!(parsed[0].event_code, "043");
+        assert_eq!(parsed[0].actor1_name, "Actor One");
+        assert_eq!(parsed[0].avg_tone, "-2.5");
+
+        let mixed = format!("{row}\n{}", fixture_rows()[1]);
+        let archive = zip_files(&[("20260926190000.export.CSV", mixed.as_str())]);
+        assert_eq!(
+            parse_gdelt_export_zip(&archive, 10).expect_err("reject mixed layouts"),
+            GdeltExportParseError::InvalidRowFieldCount {
+                line: 2,
+                expected: GDELT_V2_FIELD_COUNT,
+                actual: GDELT_V1_FIELD_COUNT,
+            }
+        );
+    }
+
+    #[test]
     fn zip_parser_rejects_malformed_headered_and_wrong_width_rows() {
         assert!(matches!(
             parse_gdelt_export_zip(b"not a ZIP archive", 1),
             Err(GdeltExportParseError::InvalidArchive(_))
         ));
 
-        let mut header_columns = GDELT_EXPORT_COLUMNS;
+        let mut header_columns = GDELT_V1_COLUMNS;
         header_columns[0] = "GLOBALEVENTID";
         let source_header = header_columns.join("\t");
         let headered = zip_files(&[("20240923.export.CSV", source_header.as_str())]);
@@ -1336,7 +1445,7 @@ mod gdelt_export_zip_tests {
             parse_gdelt_export_zip(&malformed, 1).expect_err("reject wrong row width"),
             GdeltExportParseError::InvalidRowFieldCount {
                 line: 1,
-                expected: GDELT_EXPORT_FIELD_COUNT,
+                expected: GDELT_V2_FIELD_COUNT,
                 actual: 3,
             }
         );

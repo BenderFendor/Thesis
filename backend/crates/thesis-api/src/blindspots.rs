@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -9,31 +9,29 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{Duration, NaiveDateTime, Utc};
+use chrono::{NaiveDateTime, Utc};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use thesis_db::{
-    BlindspotArticleRecord, BlindspotSourceArticleRecord, Database, SourceCoverageStatsWrite,
-    TopicClusterSnapshotRecord,
-};
-use thesis_search::topics::{extract_keywords_from_titles, generate_cluster_label};
+use thesis_db::{BlindspotArticleRecord, TopicClusterSnapshotRecord};
+use thesis_search::semaxis;
 use utoipa::openapi::schema::{AdditionalProperties, ArrayBuilder, ObjectBuilder, Type};
 use utoipa::openapi::{RefOr, Schema};
 use utoipa::{IntoParams, ToSchema};
 
-use crate::chroma::{ChromaClient, ChromaGetRequest, ChromaInclude, ChromaQueryRequest};
-use crate::embedding::EmbeddingClient;
 use crate::models::{HttpValidationError, ValidationError, ValidationLocation};
 use crate::AppState;
 
-/// Future returned by the live database/vector analysis boundary.
+mod analysis;
+pub use analysis::LiveBlindspotAnalysisProvider;
+
+/// Future returned by the persisted article and topic analysis boundary.
 pub type BlindspotAnalysisFuture<T> =
     Pin<Box<dyn Future<Output = Result<T, BlindspotAnalysisError>> + Send>>;
 
 /// Failure returned by a blindspot analysis integration.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BlindspotAnalysisError {
-    /// Database, Chroma, or an embedding dependency is not configured or reachable.
+    /// Required analysis data has not been produced yet.
     Unavailable,
     /// A configured analysis or persistence operation failed.
     Failed(String),
@@ -41,9 +39,8 @@ pub enum BlindspotAnalysisError {
 
 /// Provider boundary for source/topic analysis and daily statistics persistence.
 ///
-/// Analysis implementations query live article/source data, topic vectors, and
-/// the embedding sidecar. They must not substitute `topic_cluster_snapshots` or
-/// treat a missing database/vector/embed dependency as a successful empty result.
+/// Implementations read persisted article observations and the shared story snapshots.
+/// Expected coverage is relevance-based, not every outlet for every story.
 /// The stats operation must commit today's source aggregates before returning.
 pub trait BlindspotAnalysisProvider: Send + Sync {
     fn analyze_source_coverage(
@@ -72,7 +69,7 @@ pub struct BlindspotAnalysisState {
 }
 
 impl BlindspotAnalysisState {
-    /// Build a state with a live database/Chroma analysis provider.
+    /// Build a state with a production analysis provider.
     pub fn with_provider(provider: impl BlindspotAnalysisProvider + 'static) -> Self {
         Self {
             provider: Some(Arc::new(provider)),
@@ -87,862 +84,6 @@ impl BlindspotAnalysisState {
     pub fn is_configured(&self) -> bool {
         self.provider.is_some()
     }
-}
-
-const SOURCE_TOPIC_ARTICLE_LIMIT: usize = 1_000;
-const GENERAL_TOPIC_ARTICLE_LIMIT: usize = 3_000;
-const TOPIC_RESULT_LIMIT: usize = 200;
-const SOURCE_TOPIC_RESULT_LIMIT: usize = 1_000;
-const CHROMA_GET_BATCH_SIZE: usize = 1_000;
-const EMBEDDING_BATCH_SIZE: usize = 256;
-const CHROMA_QUERY_BATCH_SIZE: usize = 128;
-const CHROMA_QUERY_RESULT_COUNT: usize = 50;
-const TOPIC_SIMILARITY_THRESHOLD: f64 = 0.82;
-
-/// Live provider built from the shared database, Chroma, and embedding clients.
-#[derive(Clone)]
-pub struct LiveBlindspotAnalysisProvider {
-    database: Database,
-    chroma: ChromaClient,
-    embeddings: EmbeddingClient,
-}
-
-impl BlindspotAnalysisState {
-    /// Build a production provider from the central shared service clients.
-    pub fn with_live_integrations(
-        database: Database,
-        chroma: ChromaClient,
-        embeddings: EmbeddingClient,
-    ) -> Self {
-        Self::with_provider(LiveBlindspotAnalysisProvider {
-            database,
-            chroma,
-            embeddings,
-        })
-    }
-}
-
-impl BlindspotAnalysisProvider for LiveBlindspotAnalysisProvider {
-    fn analyze_source_coverage(
-        &self,
-        source_name: String,
-        days: i64,
-    ) -> BlindspotAnalysisFuture<SourceBlindSpotsResponse> {
-        let provider = self.clone();
-        Box::pin(async move {
-            provider
-                .analyze_source_coverage_live(&source_name, days)
-                .await
-        })
-    }
-
-    fn identify_topic_blind_spots(
-        &self,
-        min_sources: i64,
-    ) -> BlindspotAnalysisFuture<Vec<TopicBlindSpotResponse>> {
-        let provider = self.clone();
-        Box::pin(async move { provider.identify_topic_blind_spots_live(min_sources).await })
-    }
-
-    fn generate_source_coverage_report(
-        &self,
-        days: i64,
-    ) -> BlindspotAnalysisFuture<CoverageReportResponse> {
-        let provider = self.clone();
-        Box::pin(async move { provider.generate_source_coverage_report_live(days).await })
-    }
-
-    fn update_daily_coverage_stats(&self) -> BlindspotAnalysisFuture<i64> {
-        let provider = self.clone();
-        Box::pin(async move { provider.update_daily_coverage_stats_live().await })
-    }
-}
-
-#[derive(Clone, Debug)]
-struct LiveTopicCluster {
-    cluster_id: i64,
-    member_ids: Vec<i64>,
-}
-
-#[derive(Clone, Debug)]
-struct LiveTopicDetail {
-    cluster_id: i64,
-    label: String,
-    keywords: Vec<String>,
-    article_count: i64,
-    member_ids: Vec<i64>,
-    covering_sources: Vec<String>,
-    blind_spot_sources: Vec<String>,
-}
-
-async fn load_live_topic_clusters(
-    database: &Database,
-    chroma: &ChromaClient,
-    embeddings: &EmbeddingClient,
-    since: NaiveDateTime,
-    article_limit: usize,
-    result_limit: usize,
-) -> Result<Vec<LiveTopicCluster>, BlindspotAnalysisError> {
-    let article_limit = i64::try_from(article_limit)
-        .map_err(|_| BlindspotAnalysisError::Failed("article limit overflowed".into()))?;
-    let article_ids = database
-        .list_recent_blindspot_article_ids(since, article_limit)
-        .await
-        .map_err(database_analysis_error)?;
-    if article_ids.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let health = embeddings
-        .health()
-        .await
-        .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-    if !health.ok {
-        return Err(BlindspotAnalysisError::Unavailable);
-    }
-    let collection = chroma
-        .get_collection()
-        .await
-        .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-    if collection
-        .count()
-        .await
-        .map_err(|_| BlindspotAnalysisError::Unavailable)?
-        == 0
-    {
-        return Err(BlindspotAnalysisError::Unavailable);
-    }
-
-    let mut documents = Vec::new();
-    for batch in article_ids.chunks(CHROMA_GET_BATCH_SIZE) {
-        let chroma_ids = batch
-            .iter()
-            .map(|article_id| format!("article_{article_id}"))
-            .collect();
-        let response = collection
-            .get(ChromaGetRequest {
-                ids: Some(chroma_ids),
-                include: vec![ChromaInclude::Documents],
-                ..ChromaGetRequest::default()
-            })
-            .await
-            .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-        let response_documents = response
-            .documents
-            .ok_or(BlindspotAnalysisError::Unavailable)?;
-        for (chroma_id, document) in response.ids.into_iter().zip(response_documents) {
-            let Some(article_id) = parse_chroma_article_id(&chroma_id) else {
-                continue;
-            };
-            let Some(document) = document.filter(|document| !document.trim().is_empty()) else {
-                continue;
-            };
-            documents.push((article_id, document));
-        }
-    }
-    if documents.is_empty() {
-        return Err(BlindspotAnalysisError::Unavailable);
-    }
-
-    let mut candidate_embeddings = Vec::with_capacity(documents.len());
-    for document_batch in documents.chunks(EMBEDDING_BATCH_SIZE) {
-        let texts = document_batch
-            .iter()
-            .map(|(_, document)| document.clone())
-            .collect::<Vec<_>>();
-        let response = embeddings
-            .embed(&texts, 32)
-            .await
-            .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-        candidate_embeddings.extend(
-            document_batch
-                .iter()
-                .zip(response.embeddings)
-                .map(|((article_id, _), vector)| (*article_id, vector)),
-        );
-    }
-
-    let mut candidates = BTreeMap::new();
-    for query_batch in candidate_embeddings.chunks(CHROMA_QUERY_BATCH_SIZE) {
-        let response = collection
-            .query(ChromaQueryRequest {
-                query_embeddings: query_batch
-                    .iter()
-                    .map(|(_, vector)| vector.clone())
-                    .collect(),
-                n_results: CHROMA_QUERY_RESULT_COUNT,
-                where_filter: None,
-                where_document: None,
-                include: vec![ChromaInclude::Distances],
-            })
-            .await
-            .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-        let distances = response
-            .distances
-            .ok_or(BlindspotAnalysisError::Unavailable)?;
-        for ((anchor_id, _), (member_ids, distances)) in query_batch
-            .iter()
-            .zip(response.ids.into_iter().zip(distances))
-        {
-            let members = topic_members_from_query(*anchor_id, member_ids, distances);
-            if members.len() >= 2 {
-                candidates.insert(*anchor_id, members);
-            }
-        }
-    }
-
-    Ok(live_clusters_from_candidates(candidates, result_limit))
-}
-
-fn topic_members_from_query(
-    anchor_id: i64,
-    member_ids: Vec<String>,
-    distances: Vec<f64>,
-) -> BTreeMap<i64, f64> {
-    let mut members = BTreeMap::new();
-    for (member_id, distance) in member_ids.into_iter().zip(distances) {
-        let Some(member_id) = parse_chroma_article_id(&member_id) else {
-            continue;
-        };
-        if !distance.is_finite() {
-            continue;
-        }
-        let similarity = 1.0 - distance;
-        if similarity >= TOPIC_SIMILARITY_THRESHOLD {
-            members.entry(member_id).or_insert(similarity);
-        }
-    }
-    members.entry(anchor_id).or_insert(1.0);
-    members
-}
-
-fn live_clusters_from_candidates(
-    candidates: BTreeMap<i64, BTreeMap<i64, f64>>,
-    result_limit: usize,
-) -> Vec<LiveTopicCluster> {
-    let mut parents = HashMap::new();
-    for (anchor_id, members) in &candidates {
-        for member_id in members.keys() {
-            union_find_add(&mut parents, *member_id);
-            union_find_union(&mut parents, *anchor_id, *member_id);
-        }
-    }
-    let ids = parents.keys().copied().collect::<Vec<_>>();
-    let mut components: BTreeMap<i64, BTreeSet<i64>> = BTreeMap::new();
-    for article_id in ids {
-        let root = union_find_root(&mut parents, article_id);
-        components.entry(root).or_default().insert(article_id);
-    }
-
-    let mut clusters = Vec::new();
-    for members in components.into_values() {
-        if members.len() < 5 {
-            continue;
-        }
-        let mut best_anchor = None;
-        let mut best_score = (0usize, f64::NEG_INFINITY);
-        for article_id in &members {
-            let Some(similarities) = candidates.get(article_id) else {
-                continue;
-            };
-            let average_similarity = similarities.values().sum::<f64>() / similarities.len() as f64;
-            let score = (similarities.len(), average_similarity);
-            if score > best_score {
-                best_anchor = Some(*article_id);
-                best_score = score;
-            }
-        }
-        let Some(cluster_id) = best_anchor else {
-            continue;
-        };
-        clusters.push(LiveTopicCluster {
-            cluster_id,
-            member_ids: members.into_iter().collect(),
-        });
-    }
-    clusters.sort_by_key(|cluster| cluster.cluster_id);
-    clusters.truncate(result_limit);
-    clusters
-}
-
-fn parse_chroma_article_id(chroma_id: &str) -> Option<i64> {
-    chroma_id
-        .strip_prefix("article_")
-        .and_then(|article_id| article_id.parse::<i64>().ok())
-        .filter(|article_id| *article_id > 0)
-}
-
-fn union_find_add(parents: &mut HashMap<i64, i64>, article_id: i64) {
-    parents.entry(article_id).or_insert(article_id);
-}
-
-fn union_find_root(parents: &mut HashMap<i64, i64>, article_id: i64) -> i64 {
-    let parent = *parents.entry(article_id).or_insert(article_id);
-    if parent == article_id {
-        return article_id;
-    }
-    let root = union_find_root(parents, parent);
-    parents.insert(article_id, root);
-    root
-}
-
-fn union_find_union(parents: &mut HashMap<i64, i64>, left: i64, right: i64) {
-    let left_root = union_find_root(parents, left);
-    let right_root = union_find_root(parents, right);
-    if left_root != right_root {
-        let (root, child) = if left_root < right_root {
-            (left_root, right_root)
-        } else {
-            (right_root, left_root)
-        };
-        parents.insert(child, root);
-    }
-}
-
-async fn load_live_topic_details(
-    database: &Database,
-    clusters: Vec<LiveTopicCluster>,
-    active_sources: Option<&BTreeSet<String>>,
-) -> Result<Vec<LiveTopicDetail>, BlindspotAnalysisError> {
-    let article_ids = clusters
-        .iter()
-        .flat_map(|cluster| cluster.member_ids.iter().copied())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    if article_ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    let records = database
-        .load_blindspot_articles(&article_ids)
-        .await
-        .map_err(database_analysis_error)?;
-    let records_by_id = records
-        .into_iter()
-        .map(|record| (record.id, record))
-        .collect::<HashMap<_, _>>();
-    let now = Utc::now().naive_utc();
-    let mut details = Vec::with_capacity(clusters.len());
-    for cluster in clusters {
-        let articles = cluster
-            .member_ids
-            .iter()
-            .filter_map(|article_id| records_by_id.get(article_id))
-            .collect::<Vec<_>>();
-        if articles.is_empty() {
-            continue;
-        }
-        let title_scores = articles
-            .iter()
-            .filter(|article| !article.title.is_empty())
-            .map(|article| (article.title.clone(), topic_title_score(article, now)))
-            .collect::<Vec<_>>();
-        let titles = articles
-            .iter()
-            .map(|article| article.title.clone())
-            .collect::<Vec<_>>();
-        let label = generate_cluster_label(title_scores);
-        let keywords = extract_keywords_from_titles(titles);
-        let covering_sources: Vec<String> = active_sources
-            .map(|_| {
-                articles
-                    .iter()
-                    .map(|article| article.source.as_str())
-                    .filter(|source| !source.is_empty())
-                    .map(str::to_owned)
-                    .collect::<BTreeSet<_>>()
-                    .into_iter()
-                    .collect()
-            })
-            .unwrap_or_default();
-        let blind_spot_sources = active_sources
-            .map(|sources| {
-                sources
-                    .iter()
-                    .filter(|source| !covering_sources.contains(*source))
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        let article_count = i64::try_from(cluster.member_ids.len())
-            .map_err(|_| BlindspotAnalysisError::Failed("topic article count overflowed".into()))?;
-        details.push(LiveTopicDetail {
-            cluster_id: cluster.cluster_id,
-            label,
-            keywords,
-            article_count,
-            member_ids: cluster.member_ids,
-            covering_sources,
-            blind_spot_sources,
-        });
-    }
-    Ok(details)
-}
-
-fn topic_title_score(article: &BlindspotArticleRecord, now: NaiveDateTime) -> f64 {
-    let title = article.title.trim();
-    let length = title.chars().count();
-    let length_score = match length {
-        40..=100 => 10.0,
-        30..=39 => 7.0,
-        101..=140 => 6.0,
-        0..=29 => 3.0,
-        _ => 1.0,
-    };
-    let credibility_score = match article.credibility.as_deref() {
-        Some("high") => 5.0,
-        Some("medium") => 2.0,
-        _ => 0.0,
-    };
-    let recency_score = article
-        .published_at
-        .map(|published_at| {
-            let hours = now.signed_duration_since(published_at).num_seconds() as f64 / 3_600.0;
-            if hours < 6.0 {
-                3.0
-            } else if hours < 24.0 {
-                2.0
-            } else if hours < 72.0 {
-                1.0
-            } else {
-                0.0
-            }
-        })
-        .unwrap_or(0.0);
-    let lower_title = title.to_lowercase();
-    let generic_penalty = ["breaking", "update", "news alert", "developing"]
-        .iter()
-        .filter(|term| lower_title.contains(**term))
-        .count() as f64
-        * -5.0;
-    let capitalization_score = (title
-        .split_whitespace()
-        .filter(|word| word.chars().next().is_some_and(char::is_uppercase))
-        .count() as f64
-        * 1.5)
-        .min(8.0);
-    length_score + credibility_score + recency_score + generic_penalty + capitalization_score
-}
-
-fn database_analysis_error(error: impl std::fmt::Display) -> BlindspotAnalysisError {
-    BlindspotAnalysisError::Failed(error.to_string())
-}
-
-impl LiveBlindspotAnalysisProvider {
-    async fn analyze_source_coverage_live(
-        &self,
-        source_name: &str,
-        days: i64,
-    ) -> Result<SourceBlindSpotsResponse, BlindspotAnalysisError> {
-        let since = analysis_since(days);
-        let articles = self
-            .database
-            .list_blindspot_source_articles(Some(source_name), since)
-            .await
-            .map_err(database_analysis_error)?;
-        let topics = if articles.is_empty() {
-            Vec::new()
-        } else {
-            let clusters = load_live_topic_clusters(
-                &self.database,
-                &self.chroma,
-                &self.embeddings,
-                since,
-                SOURCE_TOPIC_ARTICLE_LIMIT,
-                SOURCE_TOPIC_RESULT_LIMIT,
-            )
-            .await?;
-            load_live_topic_details(&self.database, clusters, None).await?
-        };
-        let source_article_ids = articles
-            .iter()
-            .map(|article| article.id)
-            .collect::<HashSet<_>>();
-        let topics_covered = topics
-            .iter()
-            .filter(|topic| {
-                topic
-                    .member_ids
-                    .iter()
-                    .any(|article_id| source_article_ids.contains(article_id))
-            })
-            .count();
-        let total_active_topics = i64::try_from(topics.len())
-            .map_err(|_| BlindspotAnalysisError::Failed("topic count overflowed".into()))?;
-        let topics_covered = i64::try_from(topics_covered)
-            .map_err(|_| BlindspotAnalysisError::Failed("covered topic count overflowed".into()))?;
-        let coverage_ratio = topics_covered as f64 / total_active_topics.max(1) as f64;
-        let article_count = i64::try_from(articles.len())
-            .map_err(|_| BlindspotAnalysisError::Failed("article count overflowed".into()))?;
-        Ok(SourceBlindSpotsResponse {
-            source: source_name.to_owned(),
-            article_count,
-            topics_covered,
-            total_active_topics,
-            coverage_ratio,
-            blind_spots: source_blind_spot_values(&topics, &source_article_ids),
-            coverage_gaps: identify_coverage_gaps(&articles),
-        })
-    }
-
-    async fn identify_topic_blind_spots_live(
-        &self,
-        min_sources: i64,
-    ) -> Result<Vec<TopicBlindSpotResponse>, BlindspotAnalysisError> {
-        let since = analysis_since(7);
-        let active_sources = self
-            .database
-            .list_active_source_names(since)
-            .await
-            .map_err(database_analysis_error)?
-            .into_iter()
-            .collect::<BTreeSet<_>>();
-        if active_sources.is_empty() {
-            return Ok(Vec::new());
-        }
-        let clusters = load_live_topic_clusters(
-            &self.database,
-            &self.chroma,
-            &self.embeddings,
-            since,
-            GENERAL_TOPIC_ARTICLE_LIMIT,
-            TOPIC_RESULT_LIMIT,
-        )
-        .await?;
-        let topics =
-            load_live_topic_details(&self.database, clusters, Some(&active_sources)).await?;
-        let mut topics = topics
-            .into_iter()
-            .filter(|topic| {
-                topic.covering_sources.len() >= min_sources as usize
-                    && !topic.blind_spot_sources.is_empty()
-            })
-            .map(topic_response)
-            .collect::<Result<Vec<_>, _>>()?;
-        topics.sort_by(|left, right| {
-            topic_severity_rank(&left.severity)
-                .cmp(&topic_severity_rank(&right.severity))
-                .then(left.cluster_id.cmp(&right.cluster_id))
-        });
-        Ok(topics)
-    }
-
-    async fn generate_source_coverage_report_live(
-        &self,
-        days: i64,
-    ) -> Result<CoverageReportResponse, BlindspotAnalysisError> {
-        let since = analysis_since(days);
-        let articles = self
-            .database
-            .list_blindspot_source_articles(None, since)
-            .await
-            .map_err(database_analysis_error)?;
-        let mut articles_by_source = BTreeMap::new();
-        for article in articles {
-            if let Some(source) = article
-                .source
-                .as_deref()
-                .filter(|source| !source.is_empty())
-            {
-                articles_by_source
-                    .entry(source.to_owned())
-                    .or_insert_with(Vec::new)
-                    .push(article);
-            }
-        }
-        let topics = if articles_by_source.is_empty() {
-            Vec::new()
-        } else {
-            let clusters = load_live_topic_clusters(
-                &self.database,
-                &self.chroma,
-                &self.embeddings,
-                since,
-                SOURCE_TOPIC_ARTICLE_LIMIT,
-                SOURCE_TOPIC_RESULT_LIMIT,
-            )
-            .await?;
-            load_live_topic_details(&self.database, clusters, None).await?
-        };
-
-        let mut source_rankings = Vec::with_capacity(articles_by_source.len());
-        let mut underperforming_sources = Vec::new();
-        let mut coverage_total = 0.0;
-        let mut article_total = 0.0;
-        for (source, source_articles) in &articles_by_source {
-            let source_article_ids = source_articles
-                .iter()
-                .map(|article| article.id)
-                .collect::<HashSet<_>>();
-            let topics_covered = topics
-                .iter()
-                .filter(|topic| {
-                    topic
-                        .member_ids
-                        .iter()
-                        .any(|article_id| source_article_ids.contains(article_id))
-                })
-                .count();
-            let coverage_ratio = topics_covered as f64 / topics.len().max(1) as f64;
-            let article_count = i64::try_from(source_articles.len()).map_err(|_| {
-                BlindspotAnalysisError::Failed("source article count overflowed".into())
-            })?;
-            coverage_total += coverage_ratio;
-            article_total += article_count as f64;
-            let blind_spots = source_blind_spot_values(&topics, &source_article_ids);
-            source_rankings.push(json!({
-                "source": source,
-                "coverage_ratio": coverage_ratio,
-                "topics_covered": topics_covered,
-                "article_count": article_count,
-                "blind_spot_count": blind_spots.len(),
-            }));
-            if coverage_ratio < 0.5 {
-                underperforming_sources.push(json!({
-                    "source": source,
-                    "coverage_ratio": coverage_ratio,
-                    "blind_spots": blind_spots.into_iter().take(5).collect::<Vec<_>>(),
-                }));
-            }
-        }
-        let source_count = i64::try_from(articles_by_source.len())
-            .map_err(|_| BlindspotAnalysisError::Failed("source count overflowed".into()))?;
-        let average_coverage_ratio = if source_count == 0 {
-            0.0
-        } else {
-            round_decimal(coverage_total / source_count as f64, 100.0)
-        };
-        let average_articles_per_source = if source_count == 0 {
-            0.0
-        } else {
-            round_decimal(article_total / source_count as f64, 10.0)
-        };
-        let systemic_blind_spots = self
-            .identify_topic_blind_spots_live(4)
-            .await?
-            .into_iter()
-            .take(10)
-            .map(serde_json::to_value)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| BlindspotAnalysisError::Failed(error.to_string()))?;
-        Ok(CoverageReportResponse {
-            report_period_days: days,
-            generated_at: format_utc_timestamp(Utc::now().naive_utc()),
-            total_sources: source_count,
-            average_coverage_ratio,
-            average_articles_per_source,
-            source_rankings,
-            systemic_blind_spots,
-            underperforming_sources,
-        })
-    }
-
-    async fn update_daily_coverage_stats_live(&self) -> Result<i64, BlindspotAnalysisError> {
-        let today = Utc::now().date_naive();
-        let daily_articles = self
-            .database
-            .list_daily_article_coverage(today)
-            .await
-            .map_err(database_analysis_error)?;
-        if daily_articles.is_empty() {
-            return Ok(0);
-        }
-        let health = self
-            .embeddings
-            .health()
-            .await
-            .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-        if !health.ok {
-            return Err(BlindspotAnalysisError::Unavailable);
-        }
-        let collection = self
-            .chroma
-            .get_collection()
-            .await
-            .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-        if collection
-            .count()
-            .await
-            .map_err(|_| BlindspotAnalysisError::Unavailable)?
-            == 0
-        {
-            return Err(BlindspotAnalysisError::Unavailable);
-        }
-        let article_ids = daily_articles
-            .iter()
-            .flat_map(|record| record.article_ids.iter().copied())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>();
-        let mut embedded_ids = HashSet::new();
-        for batch in article_ids.chunks(CHROMA_GET_BATCH_SIZE) {
-            let response = collection
-                .get(ChromaGetRequest {
-                    ids: Some(
-                        batch
-                            .iter()
-                            .map(|article_id| format!("article_{article_id}"))
-                            .collect(),
-                    ),
-                    ..ChromaGetRequest::default()
-                })
-                .await
-                .map_err(|_| BlindspotAnalysisError::Unavailable)?;
-            embedded_ids.extend(
-                response
-                    .ids
-                    .iter()
-                    .filter_map(|chroma_id| parse_chroma_article_id(chroma_id)),
-            );
-        }
-        let records = daily_articles
-            .into_iter()
-            .map(|record| {
-                let cluster_ids = record
-                    .article_ids
-                    .iter()
-                    .copied()
-                    .filter(|article_id| embedded_ids.contains(article_id))
-                    .collect::<Vec<_>>();
-                let topics_covered = i64::try_from(cluster_ids.len()).map_err(|_| {
-                    BlindspotAnalysisError::Failed("daily topic count overflowed".into())
-                })?;
-                Ok(SourceCoverageStatsWrite {
-                    source_name: record.source_name,
-                    date: today,
-                    article_count: record.article_count,
-                    article_count_by_category: record.article_count_by_category,
-                    topics_covered,
-                    cluster_ids: Value::Array(cluster_ids.into_iter().map(Value::from).collect()),
-                })
-            })
-            .collect::<Result<Vec<_>, BlindspotAnalysisError>>()?;
-        let updated = self
-            .database
-            .upsert_source_coverage_stats(&records)
-            .await
-            .map_err(database_analysis_error)?;
-        i64::try_from(updated)
-            .map_err(|_| BlindspotAnalysisError::Failed("updated source count overflowed".into()))
-    }
-}
-fn analysis_since(days: i64) -> NaiveDateTime {
-    Utc::now().naive_utc() - Duration::days(days)
-}
-
-fn format_utc_timestamp(value: NaiveDateTime) -> String {
-    format!("{}+00:00", value.format("%Y-%m-%dT%H:%M:%S%.f"))
-}
-
-fn round_decimal(value: f64, precision: f64) -> f64 {
-    (value * precision).round_ties_even() / precision
-}
-
-fn source_topic_is_covered(topic: &LiveTopicDetail, article_ids: &HashSet<i64>) -> bool {
-    topic
-        .member_ids
-        .iter()
-        .any(|article_id| article_ids.contains(article_id))
-}
-
-fn source_blind_spot_values(topics: &[LiveTopicDetail], article_ids: &HashSet<i64>) -> Vec<Value> {
-    let mut blind_spots = topics
-        .iter()
-        .filter(|topic| !source_topic_is_covered(topic, article_ids))
-        .map(|topic| {
-            json!({
-                "cluster_id": topic.cluster_id,
-                "cluster_label": topic.label,
-                "topic_keywords": topic.keywords,
-                "total_articles": topic.article_count,
-                "severity": source_blind_spot_severity(topic.article_count),
-            })
-        })
-        .collect::<Vec<_>>();
-    blind_spots.sort_by(|left, right| {
-        right["severity"]
-            .as_str()
-            .unwrap_or_default()
-            .cmp(left["severity"].as_str().unwrap_or_default())
-    });
-    blind_spots.truncate(20);
-    blind_spots
-}
-
-fn source_blind_spot_severity(article_count: i64) -> &'static str {
-    if article_count >= 20 {
-        "high"
-    } else if article_count >= 10 {
-        "medium"
-    } else {
-        "low"
-    }
-}
-
-fn topic_blind_spot_severity(
-    covering_count: i64,
-    blind_count: i64,
-    article_count: i64,
-) -> &'static str {
-    let source_count = covering_count + blind_count;
-    let blind_ratio = if source_count > 0 {
-        blind_count as f64 / source_count as f64
-    } else {
-        0.0
-    };
-    if article_count >= 15 && covering_count >= 6 && blind_ratio >= 0.4 {
-        "high"
-    } else if article_count >= 8 && covering_count >= 3 && blind_ratio >= 0.25 {
-        "medium"
-    } else {
-        "low"
-    }
-}
-
-fn topic_response(
-    topic: LiveTopicDetail,
-) -> Result<TopicBlindSpotResponse, BlindspotAnalysisError> {
-    let covering_count = i64::try_from(topic.covering_sources.len())
-        .map_err(|_| BlindspotAnalysisError::Failed("covering source count overflowed".into()))?;
-    let blind_spot_count = i64::try_from(topic.blind_spot_sources.len())
-        .map_err(|_| BlindspotAnalysisError::Failed("blindspot source count overflowed".into()))?;
-    let severity = topic_blind_spot_severity(covering_count, blind_spot_count, topic.article_count);
-    Ok(TopicBlindSpotResponse {
-        cluster_id: topic.cluster_id,
-        cluster_label: topic.label,
-        keywords: topic.keywords,
-        article_count: topic.article_count,
-        covering_sources: topic.covering_sources,
-        covering_count,
-        blind_spot_sources: topic.blind_spot_sources,
-        blind_spot_count,
-        severity: severity.to_owned(),
-        date_identified: format_utc_timestamp(Utc::now().naive_utc()),
-    })
-}
-
-fn identify_coverage_gaps(articles: &[BlindspotSourceArticleRecord]) -> Vec<Value> {
-    let mut dates = articles
-        .iter()
-        .filter_map(|article| article.published_at)
-        .collect::<Vec<_>>();
-    dates.sort_unstable();
-    let mut gaps = Vec::new();
-    for pair in dates.windows(2) {
-        let gap_hours =
-            pair[1].signed_duration_since(pair[0]).num_milliseconds() as f64 / 3_600_000.0;
-        if gap_hours > 24.0 {
-            gaps.push(json!({
-                "start": format_utc_timestamp(pair[0]),
-                "end": format_utc_timestamp(pair[1]),
-                "duration_hours": round_decimal(gap_hours, 10.0),
-            }));
-            if gaps.len() == 5 {
-                break;
-            }
-        }
-    }
-    gaps
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -1043,6 +184,28 @@ const MIN_CLUSTER_SOURCES: usize = 4;
 const DEFAULT_PER_LANE: i64 = 10;
 const MAX_CARD_ARTICLES: usize = 8;
 const BLINDSPOT_SHARE_GAP: f64 = 0.35;
+/// A future returned by a [`SemAxisScorer`].
+pub type SemAxisFuture = Pin<Box<dyn Future<Output = Result<HashMap<i64, f32>, String>> + Send>>;
+
+/// Scores articles on the institutional (high) to populist (low) axis from stored embeddings.
+pub trait SemAxisScorer: Send + Sync {
+    /// Scores for the ids that have an embedding; ids without one are simply absent. `Err` says
+    /// why the lens cannot work (model loading, no axis).
+    fn scores(&self, article_ids: Vec<i64>) -> SemAxisFuture;
+    /// Why scoring cannot run right now, or `None` when it can.
+    fn unavailable_reason(&self) -> Option<String>;
+}
+
+/// What the viewer knows about the SemAxis lens for this request.
+enum SemAxisInput {
+    /// The lens cannot work; the text says why.
+    Unavailable(String),
+    /// Another lens was requested, so no scores were fetched; the lens is listed as available.
+    NotRequested,
+    /// Axis scores per article id.
+    Scores(HashMap<i64, f32>),
+}
+
 const SEMAXIS_UNAVAILABLE_REASON: &str = "Stored embeddings were unavailable for the SemAxis lens.";
 const INITIALIZING_REASON: &str = "Topic clusters are still initializing.";
 
@@ -1157,6 +320,9 @@ struct PaywallConcentrationResponse {
     paywalled_articles: usize,
     free_articles: usize,
     unknown_articles: usize,
+    /// Articles whose paywall status is observed or catalogued (paywalled plus free).
+    known_articles: usize,
+    /// Paywalled share of the known articles only; 0 when none are known.
     paywall_share: f64,
     status: String,
     best_free_sources: Vec<String>,
@@ -1683,7 +849,7 @@ pub(crate) async fn get_source_blind_spots(
         Ok(result) => result,
         Err(error) => return blindspot_provider_error(error, "Failed to analyze source coverage"),
     };
-    if result.article_count <= 0
+    if result.article_count < 0
         || result.topics_covered < 0
         || result.total_active_topics < 0
         || !result.coverage_ratio.is_finite()
@@ -2001,7 +1167,10 @@ pub(crate) async fn get_blindspot_viewer(
         Ok(per_lane) => per_lane,
         Err(error) => return error.into_response(),
     };
-    let category = normalize_category(params.get("category").cloned());
+    let category = thesis_search::category_filter::normalize_category(
+        params.get("category").map(String::as_str),
+    )
+    .map(str::to_owned);
     let selected_sources = normalize_source_filters(params.get("sources").map(String::as_str));
 
     let snapshot = match state.database.load_latest_topic_snapshot(&window).await {
@@ -2035,14 +1204,18 @@ pub(crate) async fn get_blindspot_viewer(
             return (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response();
         }
     };
+    let semaxis = semaxis_input(&state, lens, &article_ids).await;
     match build_viewer_payload(
         lens,
         category,
         &selected_sources,
         per_lane as usize,
-        &snapshot,
-        &clusters,
-        &articles,
+        SnapshotData {
+            snapshot: &snapshot,
+            clusters: &clusters,
+            database_articles: &articles,
+        },
+        semaxis,
     ) {
         Ok(response) => Json(response).into_response(),
         Err(error) => {
@@ -2152,12 +1325,6 @@ fn parameter_error(
     }
 }
 
-fn normalize_category(category: Option<String>) -> Option<String> {
-    category
-        .map(|category| category.trim().to_owned())
-        .filter(|category| !category.is_empty() && !category.eq_ignore_ascii_case("all"))
-}
-
 fn normalize_source_filters(values: Option<&str>) -> BTreeSet<String> {
     values
         .into_iter()
@@ -2226,15 +1393,89 @@ fn snapshot_article_ids(clusters: &[SnapshotCluster<'_>]) -> Vec<i64> {
         .collect()
 }
 
+async fn semaxis_input(
+    state: &AppState,
+    lens: BlindspotLensId,
+    article_ids: &[i64],
+) -> SemAxisInput {
+    let Some(scorer) = &state.semaxis else {
+        return SemAxisInput::Unavailable(SEMAXIS_UNAVAILABLE_REASON.to_owned());
+    };
+    if let Some(reason) = scorer.unavailable_reason() {
+        return SemAxisInput::Unavailable(reason);
+    }
+    if lens != BlindspotLensId::InstitutionalPopulist {
+        return SemAxisInput::NotRequested;
+    }
+    match scorer.scores(article_ids.to_vec()).await {
+        Ok(scores) => SemAxisInput::Scores(scores),
+        Err(reason) => SemAxisInput::Unavailable(reason),
+    }
+}
+
+/// Mean axis score per distinct source over the articles that have one.
+fn source_axis_scores(articles: &[SnapshotArticle<'_>], scores: &HashMap<i64, f32>) -> Vec<f32> {
+    let mut per_source: HashMap<String, (f32, usize)> = HashMap::new();
+    for article in articles {
+        let Some(score) = article
+            .payload
+            .get("id")
+            .and_then(Value::as_i64)
+            .and_then(|id| scores.get(&id))
+        else {
+            continue;
+        };
+        let entry = per_source.entry(article.unique_source_key()).or_default();
+        entry.0 += score;
+        entry.1 += 1;
+    }
+    per_source
+        .into_values()
+        .map(|(sum, count)| sum / count as f32)
+        .collect()
+}
+
+fn semaxis_counts(
+    articles: &[SnapshotArticle<'_>],
+    scores: &HashMap<i64, f32>,
+    low: f32,
+    high: f32,
+) -> BlindspotCoverageCountsResponse {
+    let mut counts = BlindspotCoverageCountsResponse {
+        pole_a: 0,
+        shared: 0,
+        pole_b: 0,
+    };
+    for score in source_axis_scores(articles, scores) {
+        match semaxis::classify(score, low, high) {
+            semaxis::Pole::PoleA => counts.pole_a += 1,
+            semaxis::Pole::Shared => counts.shared += 1,
+            semaxis::Pole::PoleB => counts.pole_b += 1,
+        }
+    }
+    counts
+}
+
+/// The persisted snapshot and the database rows backing it.
+struct SnapshotData<'a> {
+    snapshot: &'a TopicClusterSnapshotRecord,
+    clusters: &'a [SnapshotCluster<'a>],
+    database_articles: &'a [BlindspotArticleRecord],
+}
+
 fn build_viewer_payload(
     lens: BlindspotLensId,
     category: Option<String>,
     selected_sources: &BTreeSet<String>,
     per_lane: usize,
-    snapshot: &TopicClusterSnapshotRecord,
-    clusters: &[SnapshotCluster<'_>],
-    database_articles: &[BlindspotArticleRecord],
+    data: SnapshotData<'_>,
+    semaxis: SemAxisInput,
 ) -> Result<BlindspotViewerResponse, String> {
+    let SnapshotData {
+        snapshot,
+        clusters,
+        database_articles,
+    } = data;
     let article_by_id = database_articles
         .iter()
         .map(|article| (article.id, article))
@@ -2271,14 +1512,36 @@ fn build_viewer_payload(
             continue;
         }
         eligible_clusters += 1;
-        if lens != BlindspotLensId::InstitutionalPopulist {
-            eligible_cluster_data.push((cluster, matching_articles, preview_articles));
-        }
+        eligible_cluster_data.push((cluster, matching_articles, preview_articles));
     }
 
     let trailing_articles = trailing_articles.unwrap_or_default();
+    // Cut points between the poles: the 30th and 70th percentile of all source scores, and at
+    // least four scored sources.
+    let semaxis_cut = match (&semaxis, lens) {
+        (SemAxisInput::Scores(scores), BlindspotLensId::InstitutionalPopulist) => {
+            let all: Vec<f32> = eligible_cluster_data
+                .iter()
+                .flat_map(|(_, articles, _)| source_axis_scores(articles, scores))
+                .collect();
+            if all.len() >= MIN_CLUSTER_SOURCES {
+                semaxis::thresholds(&all)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    };
     for (cluster, matching_articles, preview_articles) in eligible_cluster_data {
-        let counts = metadata_counts(lens, &matching_articles);
+        let counts = match (&semaxis, semaxis_cut, lens) {
+            (
+                SemAxisInput::Scores(scores),
+                Some((low, high)),
+                BlindspotLensId::InstitutionalPopulist,
+            ) => semaxis_counts(&matching_articles, scores, low, high),
+            (_, _, BlindspotLensId::InstitutionalPopulist) => continue,
+            _ => metadata_counts(lens, &matching_articles),
+        };
         if counts.total() < MIN_CLUSTER_SOURCES {
             continue;
         }
@@ -2299,10 +1562,16 @@ fn build_viewer_payload(
         });
     }
 
-    let semaxis_unavailable_reason = if eligible_clusters == 0 {
-        "No articles were available for semantic scoring."
-    } else {
-        SEMAXIS_UNAVAILABLE_REASON
+    let semaxis_unavailable_reason: Option<String> = match &semaxis {
+        SemAxisInput::Unavailable(reason) => Some(reason.clone()),
+        SemAxisInput::NotRequested => None,
+        SemAxisInput::Scores(_) if semaxis_cut.is_some() => None,
+        SemAxisInput::Scores(_) if eligible_clusters == 0 => {
+            Some("No articles were available for semantic scoring.".to_owned())
+        }
+        SemAxisInput::Scores(_) => {
+            Some("Fewer than four sources had stored embeddings.".to_owned())
+        }
     };
     let mut cards = Vec::new();
     for lane in BlindspotLaneId::ALL {
@@ -2321,14 +1590,20 @@ fn build_viewer_payload(
         .map(|id| {
             let lens_definition = LensDefinition::for_lens(id);
             if id == BlindspotLensId::InstitutionalPopulist {
-                lens_definition.response(false, Some(semaxis_unavailable_reason))
+                lens_definition.response(
+                    semaxis_unavailable_reason.is_none(),
+                    semaxis_unavailable_reason.as_deref(),
+                )
             } else {
                 lens_definition.response(true, None)
             }
         })
         .collect();
     let selected_lens = if lens == BlindspotLensId::InstitutionalPopulist {
-        definition.response(false, Some(semaxis_unavailable_reason))
+        definition.response(
+            semaxis_unavailable_reason.is_none(),
+            semaxis_unavailable_reason.as_deref(),
+        )
     } else {
         definition.response(true, None)
     };
@@ -2661,6 +1936,9 @@ fn geography_signals(articles: &[SnapshotArticle<'_>]) -> Vec<BlindspotGeography
         .collect()
 }
 
+/// Paywall concentration of one card. The share is over articles with a known status only, the
+/// known count is returned, and the status is `unknown` when fewer than half of the articles have
+/// a known one (plan 03 section 6, audit F5): an unknown article is not evidence of a free one.
 fn paywall_concentration(articles: &[SnapshotArticle<'_>]) -> PaywallConcentrationResponse {
     let mut paywalled = 0;
     let mut free = 0;
@@ -2669,7 +1947,9 @@ fn paywall_concentration(articles: &[SnapshotArticle<'_>]) -> PaywallConcentrati
     let mut seen_free_sources = HashSet::new();
     for article in articles {
         match article.paywall_status().trim().to_lowercase().as_str() {
-            "hard_paywall" | "paywalled" | "metered" | "subscription_required" => paywalled += 1,
+            "hard" | "hard_paywall" | "paywalled" | "metered" | "subscription_required" => {
+                paywalled += 1;
+            }
             "free" | "open" | "available" => {
                 free += 1;
                 let source_name = article.source_name();
@@ -2682,12 +1962,13 @@ fn paywall_concentration(articles: &[SnapshotArticle<'_>]) -> PaywallConcentrati
         }
     }
     let total = paywalled + free + unknown;
-    let paywall_share = if total == 0 {
+    let known = paywalled + free;
+    let paywall_share = if known == 0 {
         0.0
     } else {
-        round_four(paywalled as f64 / total as f64)
+        round_four(paywalled as f64 / known as f64)
     };
-    let status = if total == 0 {
+    let status = if known == 0 || known * 2 < total {
         "unknown"
     } else if paywall_share >= 0.6 {
         "high"
@@ -2702,6 +1983,7 @@ fn paywall_concentration(articles: &[SnapshotArticle<'_>]) -> PaywallConcentrati
         paywalled_articles: paywalled,
         free_articles: free,
         unknown_articles: unknown,
+        known_articles: known,
         paywall_share,
         status: status.to_owned(),
         best_free_sources,
@@ -2759,7 +2041,7 @@ mod tests {
 
     use super::{
         build_viewer_payload, parse_snapshot_clusters, BlindspotLaneId, BlindspotLensId,
-        SEMAXIS_UNAVAILABLE_REASON,
+        SemAxisInput, SnapshotData, SEMAXIS_UNAVAILABLE_REASON,
     };
 
     fn snapshot() -> TopicClusterSnapshotRecord {
@@ -2792,9 +2074,12 @@ mod tests {
             None,
             &BTreeSet::new(),
             10,
-            &snapshot,
-            &clusters,
-            &articles,
+            SnapshotData {
+                snapshot: &snapshot,
+                clusters: &clusters,
+                database_articles: &articles,
+            },
+            SemAxisInput::Unavailable(SEMAXIS_UNAVAILABLE_REASON.to_owned()),
         )
         .expect("viewer response");
 
@@ -2821,6 +2106,135 @@ mod tests {
         );
     }
 
+    fn semaxis_response(
+        input: SemAxisInput,
+        lens: BlindspotLensId,
+    ) -> super::BlindspotViewerResponse {
+        let snapshot = snapshot();
+        let clusters = parse_snapshot_clusters(&snapshot.clusters_json).expect("snapshot clusters");
+        build_viewer_payload(
+            lens,
+            None,
+            &BTreeSet::new(),
+            10,
+            SnapshotData {
+                snapshot: &snapshot,
+                clusters: &clusters,
+                database_articles: &[],
+            },
+            input,
+        )
+        .expect("viewer response")
+    }
+
+    fn paywall_card(statuses: &[&str]) -> super::PaywallConcentrationResponse {
+        let payloads: Vec<serde_json::Value> = statuses
+            .iter()
+            .enumerate()
+            .map(|(index, status)| {
+                json!({
+                    "id": index, "title": "T", "source": format!("Source {index}"),
+                    "source_id": format!("source-{index}"), "url": "https://e.test",
+                    "paywall_status": status,
+                })
+            })
+            .collect();
+        let articles: Vec<super::SnapshotArticle<'_>> = payloads
+            .iter()
+            .map(|payload| super::SnapshotArticle {
+                payload,
+                database: None,
+            })
+            .collect();
+        super::paywall_concentration(&articles)
+    }
+
+    #[test]
+    fn paywall_share_is_over_known_statuses_and_unknown_is_not_free() {
+        // 2 paywalled and 1 free are known; the unknown one is left out of the share.
+        let card = paywall_card(&["paywalled", "metered", "free", "unknown"]);
+        assert_eq!((card.known_articles, card.unknown_articles), (3, 1));
+        assert!((card.paywall_share - 0.6667).abs() < 1e-4);
+        assert_eq!(card.status, "high");
+        assert_eq!(
+            card.best_free_sources,
+            ["Source 2"],
+            "only known-free sources are listed"
+        );
+
+        let mixed = paywall_card(&["paywalled", "free", "free", "free"]);
+        assert_eq!((mixed.paywall_share, mixed.status.as_str()), (0.25, "low"));
+        let between = paywall_card(&["paywalled", "paywalled", "free", "free", "free"]);
+        assert_eq!(between.status, "mixed");
+        assert_eq!(paywall_card(&["hard", "hard"]).status, "high");
+    }
+
+    #[test]
+    fn a_card_with_fewer_than_half_known_statuses_reports_unknown() {
+        let card = paywall_card(&["paywalled", "unknown", "unknown", "unknown"]);
+        assert_eq!((card.known_articles, card.status.as_str()), (1, "unknown"));
+        let exactly_half = paywall_card(&["paywalled", "paywalled", "unknown", "unknown"]);
+        assert_eq!(exactly_half.status, "high", "half known is enough");
+        let none = paywall_card(&["unknown", ""]);
+        assert_eq!(
+            (
+                none.known_articles,
+                none.paywall_share,
+                none.status.as_str()
+            ),
+            (0, 0.0, "unknown")
+        );
+        assert!(paywall_card(&[]).best_free_sources.is_empty());
+    }
+
+    #[test]
+    fn semaxis_lens_places_sources_by_percentile_cut_points() {
+        // Four sources scored 0.9, 0.1, 0.0 and -0.8 give cut points -0.08 and 0.18: one source
+        // above, two between, one below.
+        let scores = std::collections::HashMap::from([(1, 0.9), (2, 0.1), (3, 0.0), (4, -0.8)]);
+        let response = semaxis_response(
+            SemAxisInput::Scores(scores),
+            BlindspotLensId::InstitutionalPopulist,
+        );
+        assert!(response.available_lenses[3].available);
+        assert!(response.selected_lens.available);
+        assert_eq!(response.cards.len(), 1);
+        let counts = &response.cards[0].coverage_counts;
+        assert_eq!((counts.pole_a, counts.shared, counts.pole_b), (1, 2, 1));
+        assert_eq!(response.cards[0].lane, BlindspotLaneId::Shared);
+    }
+
+    #[test]
+    fn semaxis_lens_reports_why_it_is_unavailable() {
+        let few = std::collections::HashMap::from([(1, 0.9), (2, 0.1)]);
+        let response = semaxis_response(
+            SemAxisInput::Scores(few),
+            BlindspotLensId::InstitutionalPopulist,
+        );
+        assert!(!response.selected_lens.available);
+        assert_eq!(
+            response.selected_lens.unavailable_reason.as_deref(),
+            Some("Fewer than four sources had stored embeddings.")
+        );
+        assert!(response.cards.is_empty());
+
+        let loading = semaxis_response(
+            SemAxisInput::Unavailable("the embedding model is still loading".to_owned()),
+            BlindspotLensId::InstitutionalPopulist,
+        );
+        assert_eq!(
+            loading.selected_lens.unavailable_reason.as_deref(),
+            Some("the embedding model is still loading")
+        );
+    }
+
+    #[test]
+    fn other_lenses_list_the_semaxis_lens_as_available_when_a_scorer_is_ready() {
+        let response = semaxis_response(SemAxisInput::NotRequested, BlindspotLensId::Bias);
+        assert!(response.available_lenses[3].available);
+        assert!(response.available_lenses[3].unavailable_reason.is_none());
+    }
+
     #[test]
     fn category_and_source_filters_reduce_snapshot_eligibility() {
         let snapshot = snapshot();
@@ -2830,9 +2244,12 @@ mod tests {
             Some("WORLD".to_owned()),
             &BTreeSet::from(["source-one".to_owned(), "source-two".to_owned()]),
             10,
-            &snapshot,
-            &clusters,
-            &[],
+            SnapshotData {
+                snapshot: &snapshot,
+                clusters: &clusters,
+                database_articles: &[],
+            },
+            SemAxisInput::Unavailable(SEMAXIS_UNAVAILABLE_REASON.to_owned()),
         )
         .expect("filtered viewer response");
 
@@ -2856,10 +2273,9 @@ mod b13_analysis_tests {
     use tower::ServiceExt;
 
     use super::{
-        analysis_router, live_clusters_from_candidates, topic_members_from_query,
-        BlindspotAnalysisError, BlindspotAnalysisFuture, BlindspotAnalysisProvider,
-        BlindspotAnalysisState, CoverageReportResponse, SourceBlindSpotsResponse,
-        TopicBlindSpotResponse, TOPIC_RESULT_LIMIT,
+        analysis_router, BlindspotAnalysisError, BlindspotAnalysisFuture,
+        BlindspotAnalysisProvider, BlindspotAnalysisState, CoverageReportResponse,
+        SourceBlindSpotsResponse, TopicBlindSpotResponse,
     };
 
     #[derive(Clone, Debug, PartialEq, Eq)]
@@ -3182,7 +2598,7 @@ mod b13_analysis_tests {
         );
 
         let mut empty_fixture = fixture_provider(None);
-        empty_fixture.source.article_count = 0;
+        empty_fixture.source.article_count = -1;
         let router = app(BlindspotAnalysisState::with_provider(empty_fixture));
         let (status, body) = call(&router, Method::GET, "/blindspots/source/Reuters").await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
@@ -3206,41 +2622,5 @@ mod b13_analysis_tests {
             assert_eq!(body["detail"][0]["loc"], json!(["query", field]));
         }
         assert!(fixture.calls.lock().expect("provider call lock").is_empty());
-    }
-    #[test]
-    fn live_chroma_neighbors_apply_similarity_boundary_and_merge_components() {
-        use std::collections::BTreeMap;
-
-        let members = topic_members_from_query(
-            1,
-            vec![
-                "article_1".to_owned(),
-                "article_2".to_owned(),
-                "article_3".to_owned(),
-                "not-an-article".to_owned(),
-                "article_4".to_owned(),
-            ],
-            vec![0.0, 0.18, 0.181, 0.0, f64::NAN],
-        );
-        assert_eq!(members.keys().copied().collect::<Vec<_>>(), [1, 2]);
-
-        let candidates = BTreeMap::from([
-            (
-                1,
-                BTreeMap::from([(1, 1.0), (2, 0.9), (3, 0.9), (4, 0.9), (5, 0.9)]),
-            ),
-            (
-                5,
-                BTreeMap::from([(5, 1.0), (6, 0.9), (7, 0.9), (8, 0.9), (9, 0.9)]),
-            ),
-            (
-                10,
-                BTreeMap::from([(10, 1.0), (11, 0.9), (12, 0.9), (13, 0.9)]),
-            ),
-        ]);
-        let clusters = live_clusters_from_candidates(candidates, TOPIC_RESULT_LIMIT);
-        assert_eq!(clusters.len(), 1);
-        assert_eq!(clusters[0].cluster_id, 1);
-        assert_eq!(clusters[0].member_ids, (1..=9).collect::<Vec<_>>());
     }
 }

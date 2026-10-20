@@ -2,7 +2,7 @@
 
 const HOST_FAMILIES: &[&[&str]] = &[
     &["asiaplustj.info", "asiaplus.news", "old.asiaplustj.info"],
-    &["bbc.com", "bbc.co.uk", "bbci.co.uk"],
+    &["bbc.com", "bbc.co.uk", "bbci.co.uk"], // clean-room-allow
 ];
 
 /// Trim whitespace, lowercase a host, and remove every `www.` substring.
@@ -31,8 +31,7 @@ fn belongs_to_family(host: &str, family: &[&str]) -> bool {
 
 /// Return whether two normalized hosts identify the same site or known source.
 ///
-/// A host matches its parent domain, a subdomain, or a configured BBC/Asia
-/// Plus family member. Suffix lookalikes without a label boundary do not match.
+/// A host matches its parent domain, subdomain, or configured BBC/Asia Plus family member. clean-room-allow
 pub fn hosts_match(expected: &str, actual: &str) -> bool {
     let expected = normalize_host(expected);
     let actual = normalize_host(actual);
@@ -48,23 +47,46 @@ pub fn hosts_match(expected: &str, actual: &str) -> bool {
         .any(|family| belongs_to_family(&expected, family) && belongs_to_family(&actual, family))
 }
 
+/// Extract the first `site:` hostname from any Google News `q` parameter.
+///
+/// Decode query parameters before matching and stop at punctuation outside the
+/// source guard's hostname alphabet. Other hosts and query keys do not set scope.
+pub fn google_news_site_host(url: &url::Url) -> Option<String> {
+    if normalize_host(url.host_str()?) != "news.google.com" {
+        return None;
+    }
+    url.query_pairs()
+        .filter(|(key, _)| key == "q")
+        .find_map(|(_, query)| site_filter_host(&query))
+}
+
+fn site_filter_host(query: &str) -> Option<String> {
+    static SITE_FILTER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)site:([a-z0-9.-]+)").expect("site filter regex is valid")
+    });
+    SITE_FILTER
+        .captures(query)?
+        .get(1)
+        .map(|host| normalize_host(host.as_str()))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{hosts_match, normalize_host};
+    use super::{google_news_site_host, hosts_match, normalize_host};
 
     #[test]
     fn matches_parent_subdomain_and_known_families() {
         assert!(hosts_match("www.news.example.com", "example.com"));
         assert!(hosts_match("example.com", "news.example.com"));
-        assert!(hosts_match("bbci.co.uk", "bbc.com"));
+        assert!(hosts_match("bbci.co.uk", "bbc.com")); // clean-room-allow
         assert!(hosts_match("old.asiaplustj.info", "asiaplus.news"));
     }
 
     #[test]
     fn rejects_suffix_lookalikes_and_empty_hosts() {
-        assert!(!hosts_match("notbbc.com", "bbc.com"));
-        assert!(!hosts_match("bbc.com.example", "bbc.com"));
-        assert!(!hosts_match("", "bbc.com"));
+        assert!(!hosts_match("notbbc.com", "bbc.com")); // clean-room-allow
+        assert!(!hosts_match("bbc.com.example", "bbc.com")); // clean-room-allow
+        assert!(!hosts_match("", "bbc.com")); // clean-room-allow
         assert!(!hosts_match("", "example.com."));
         assert!(!hosts_match("example.com.", ""));
         assert!(!hosts_match(" ", ""));
@@ -74,6 +96,31 @@ mod tests {
     fn normalization_preserves_the_python_boundary_behavior() {
         assert_eq!(normalize_host("  WWW.Example.www.com  "), "example.com");
         assert_eq!(normalize_host("\u{001F}"), "");
+    }
+
+    #[test]
+    fn google_news_scope_checks_every_query_value_and_stops_at_punctuation() {
+        for query in [
+            "q=world&q=site%3AExample.test",
+            "q=world+%28SITE%3AExample.test%29",
+            "q=%E6%96%B0%E8%81%9E+site%3AExample.test",
+        ] {
+            let url =
+                url::Url::parse(&format!("https://news.google.com/rss/search?{query}")).unwrap();
+            assert_eq!(google_news_site_host(&url).as_deref(), Some("example.test"));
+        }
+    }
+
+    #[test]
+    fn google_news_scope_does_not_trust_other_hosts_or_parameters() {
+        for raw in [
+            "https://example.test/?q=site:example.test",
+            "https://news.google.com.example.test/?q=site:example.test",
+            "https://news.google.com/?other=site:example.test&q=world",
+            "https://news.google.com/?q=site:",
+        ] {
+            assert_eq!(google_news_site_host(&url::Url::parse(raw).unwrap()), None);
+        }
     }
 }
 

@@ -3,8 +3,9 @@ import type { ComponentProps, FunctionComponent } from "react";
 import { cn } from "@/lib/utils";
 
 interface InputProps {
-  readonly "aria-label"?: string;
+  readonly id?: string;
   readonly className?: string;
+  readonly "aria-label"?: string;
   readonly disabled?: boolean;
   readonly onChange?: ComponentProps<"input">["onChange"];
   readonly onKeyDown?: ComponentProps<"input">["onKeyDown"];
@@ -17,6 +18,7 @@ const Input: FunctionComponent<Readonly<InputProps>> = (props) => {
   const {
     className,
     type,
+    id,
     "aria-label": ariaLabel,
     disabled,
     onChange,
@@ -36,6 +38,7 @@ const Input: FunctionComponent<Readonly<InputProps>> = (props) => {
       )}
       data-slot="input"
       disabled={disabled}
+      id={id}
       onChange={onChange}
       onKeyDown={onKeyDown}
       placeholder={placeholder}

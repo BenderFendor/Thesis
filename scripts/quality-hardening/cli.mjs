@@ -237,7 +237,13 @@ const runVerify = async (argumentsList) => {
    scope,
   });
  if (options.json) { console.log(JSON.stringify(result)); }
- else { console.error(`verification ${result.scope}: ${result.exit_code === 0 ? "passed" : "failed"}`); }
+ else {
+  for (const check of result.checks) {
+   console.error(`${check.status}: ${check.label} (${(check.duration_ms / 1000).toFixed(2)}s)`);
+   if (check.status === "failed") { console.error(check.output); }
+  }
+  console.error(`verification ${result.scope}: ${result.exit_code === 0 ? "passed" : "failed"}`);
+ }
  return result.exit_code;
 }
 

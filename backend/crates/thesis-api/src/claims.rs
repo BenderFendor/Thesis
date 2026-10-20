@@ -167,7 +167,7 @@ const MATERIALIZE_RELATIONSHIP_RELOAD_FAILED: &str =
     "materialized relationship could not be reloaded";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum MaterializeAuthorizationError {
+pub(crate) enum MaterializeAuthorizationError {
     TokenNotConfigured,
     InvalidToken,
 }
@@ -182,13 +182,13 @@ impl MaterializeAuthorizationError {
         }
     }
 
-    fn into_response(self) -> Response {
+    pub(crate) fn into_response(self) -> Response {
         let (status, detail) = self.status_and_detail();
         (status, Json(json!({"detail": detail}))).into_response()
     }
 }
 
-fn authorize_materialization(
+pub(crate) fn authorize_materialization(
     configured_token: Option<&str>,
     supplied_token: Option<&str>,
 ) -> Result<(), MaterializeAuthorizationError> {

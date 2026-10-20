@@ -2,18 +2,17 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Display;
 use std::sync::Arc;
 
-use chrono::{DateTime, Duration, NaiveDateTime, SecondsFormat, Utc};
+use chrono::{DateTime, Duration, NaiveDateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
-use thesis_api::chroma::{
-    ChromaClient, ChromaCollection, ChromaError, ChromaGetRequest, ChromaInclude,
-    ChromaQueryRequest,
-};
 use thesis_api::discovery::{
     similarity, trending, ClusterSnapshotCache, DiscoveryError, DiscoveryFuture, DiscoveryProvider,
     DiscoveryState,
 };
-use thesis_api::embedding::{EmbeddingClient, EmbeddingError};
+use thesis_search::vector::{Embedder, VectorIndex};
+
+use crate::embedder::MODEL_NAME;
+use crate::embedding_job::SearchIndex;
 use thesis_db::{
     sha256_hex, Database, DiscoveryArticleRecord, StoryLineageArticleEdgeWrite,
     StoryLineageArticleRef, StoryLineageClaimEdgeWrite, StoryLineageClaimKey,
@@ -23,34 +22,72 @@ use thesis_search::topics::{
     cluster_articles_lexical, extract_keywords_from_titles, generate_cluster_label, ArticleInput,
 };
 
-use super::ProviderClients;
-
-const CHROMA_ARTICLE_PREFIX: &str = "article_";
-const CHROMA_GET_BATCH_SIZE: usize = 1_000;
-const CHROMA_QUERY_BATCH_SIZE: usize = 32;
-const NEAREST_NEIGHBOR_LIMIT: usize = 50;
 const SIMILARITY_THRESHOLD: f64 = 0.82;
 const CLUSTER_ARTICLES_LIMIT: usize = 12;
 const LEXICAL_CLUSTER_ARTICLES_LIMIT: usize = 3_000;
 
 /// Compose the production discovery provider and its durable PostgreSQL snapshot cache.
-pub(crate) fn build_discovery_state(
+pub(crate) fn build_discovery_state(database: Database, search: SearchIndex) -> DiscoveryState {
+    let (provider, snapshots) = discovery_adapters(database, search);
+    DiscoveryState::with_adapters(Some(provider), Some(snapshots))
+}
+
+fn discovery_adapters(
     database: Database,
-    clients: ProviderClients,
-) -> DiscoveryState {
+    search: SearchIndex,
+) -> (Arc<dyn DiscoveryProvider>, Arc<dyn ClusterSnapshotCache>) {
     let snapshots = Arc::new(DatabaseClusterSnapshotCache {
         database: database.clone(),
     });
     let cluster_data = Arc::new(DatabaseClusterDataStore {
         database: database.clone(),
     });
-    let provider = Arc::new(DatabaseChromaDiscoveryProvider {
+    let provider = Arc::new(IndexDiscoveryProvider {
         database,
         cluster_data,
-        chroma: clients.chroma,
-        embedding: clients.embedding,
+        search,
     });
-    DiscoveryState::with_adapters(Some(provider), Some(snapshots))
+    (provider, snapshots)
+}
+
+/// Computes cluster snapshots and stores them for the routes that read them.
+#[derive(Clone)]
+pub(crate) struct ClusterWorker {
+    provider: Arc<dyn DiscoveryProvider>,
+    snapshots: Arc<dyn ClusterSnapshotCache>,
+}
+
+/// Smallest cluster kept in a snapshot, as in the Python worker.
+const SNAPSHOT_MIN_ARTICLES: i64 = 2;
+/// Most clusters kept per window snapshot, as in the Python worker.
+const SNAPSHOT_MAX_CLUSTERS: i64 = 1000;
+
+impl ClusterWorker {
+    /// Compute and store the snapshot for one window (`1d`, `1w` or `1m`). Returns how many
+    /// clusters were stored. A failure leaves the previous snapshot readable.
+    pub(crate) async fn refresh(&self, window: &str) -> Result<usize, DiscoveryError> {
+        let clusters = self
+            .provider
+            .all_clusters(
+                window.to_owned(),
+                SNAPSHOT_MIN_ARTICLES,
+                SNAPSHOT_MAX_CLUSTERS,
+            )
+            .await?;
+        let stored = clusters.len();
+        self.snapshots
+            .save_snapshot(window.to_owned(), clusters)
+            .await?;
+        Ok(stored)
+    }
+}
+
+pub(crate) fn build_cluster_worker(database: Database, search: SearchIndex) -> ClusterWorker {
+    let (provider, snapshots) = discovery_adapters(database, search);
+    ClusterWorker {
+        provider,
+        snapshots,
+    }
 }
 
 struct DatabaseClusterSnapshotCache {
@@ -158,25 +195,20 @@ impl ClusterDataStore for DatabaseClusterDataStore {
     }
 }
 
-struct DatabaseChromaDiscoveryProvider {
+struct IndexDiscoveryProvider {
     database: Database,
     cluster_data: Arc<dyn ClusterDataStore>,
-    chroma: ChromaClient,
-    embedding: EmbeddingClient,
+    search: SearchIndex,
 }
 
-impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
+impl DiscoveryProvider for IndexDiscoveryProvider {
     fn trending_clusters(
         &self,
         window: String,
         limit: i64,
     ) -> DiscoveryFuture<Vec<trending::TrendingCluster>> {
         let cluster_data = self.cluster_data.clone();
-        let chroma = self.chroma.clone();
         Box::pin(async move {
-            if chroma.heartbeat().await.is_err() {
-                return Err(DiscoveryError::VectorStoreUnavailable);
-            }
             let window_start = window_start(&window)?;
             let limit = positive_usize(limit, "trending limit")?;
             let fetch_limit = limit.saturating_mul(50).min(200);
@@ -249,11 +281,7 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
 
     fn breaking_clusters(&self, limit: i64) -> DiscoveryFuture<Vec<trending::BreakingCluster>> {
         let cluster_data = self.cluster_data.clone();
-        let chroma = self.chroma.clone();
         Box::pin(async move {
-            if chroma.heartbeat().await.is_err() {
-                return Err(DiscoveryError::VectorStoreUnavailable);
-            }
             let limit = positive_usize(limit, "breaking limit")?;
             let now = Utc::now();
             let window_start = now - Duration::hours(3);
@@ -363,6 +391,7 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
                     )?,
                     representative_article: Some(serialize_cluster_article(representative, None)?),
                     articles: serialize_recent_cluster_articles(&cluster_articles, None)?,
+                    member_article_ids: cluster.member_ids,
                     gdelt_context: None,
                 };
                 attach_gdelt_context(
@@ -422,17 +451,17 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
 
     fn trending_stats(&self) -> DiscoveryFuture<trending::TrendingStats> {
         let database = self.database.clone();
-        let chroma = self.chroma.clone();
         Box::pin(async move {
-            if chroma.heartbeat().await.is_err() {
-                return Err(DiscoveryError::VectorStoreUnavailable);
-            }
             let total_article_assignments = database
                 .count_discovery_articles_since(Utc::now() - Duration::days(1))
                 .await
                 .map_err(backend_error)?;
+            let active_clusters = match load_snapshot(&database, "1d").await? {
+                Some(snapshot) => checked_i64(snapshot.clusters.len(), "active cluster count")?,
+                None => 0,
+            };
             Ok(trending::TrendingStats {
-                active_clusters: 0,
+                active_clusters,
                 baseline_days: 0,
                 breaking_window_hours: 3,
                 recent_spikes: 0,
@@ -449,7 +478,7 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
         exclude_same_source: bool,
     ) -> DiscoveryFuture<Option<similarity::RelatedSnapshot>> {
         let database = self.database.clone();
-        let chroma = self.chroma.clone();
+        let search = self.search.clone();
         Box::pin(async move {
             let source_rows = database
                 .load_discovery_articles_by_ids(&[article_id])
@@ -459,53 +488,67 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
                 return Ok(None);
             };
             let limit = positive_usize(limit, "related-article limit")?;
-            let collection = get_collection(&chroma).await?;
-            let source_chroma_id = chroma_article_id(article_id)?;
-            let embedding_response = collection
-                .get(ChromaGetRequest {
-                    ids: Some(vec![source_chroma_id.clone()]),
-                    include: vec![ChromaInclude::Embeddings],
-                    ..ChromaGetRequest::default()
-                })
-                .await
-                .map_err(chroma_error)?;
-            let source_embedding = embedding_for_id(embedding_response, article_id)?;
-            let Some(source_embedding) = source_embedding else {
-                return Ok(Some(similarity::RelatedSnapshot {
+            if !search.index_loaded() {
+                return Err(DiscoveryError::VectorStoreUnavailable);
+            }
+            let empty = || {
+                Some(similarity::RelatedSnapshot {
                     source_article_id: article_id,
                     hits: Vec::new(),
                     articles: BTreeMap::new(),
-                }));
-            };
-            let where_filter = exclude_same_source
-                .then_some(source.source_id.as_deref())
-                .flatten()
-                .filter(|source_id| !source_id.is_empty())
-                .map(|source_id| json!({"source_id": {"$ne": source_id}}));
-            let response = collection
-                .query(ChromaQueryRequest {
-                    query_embeddings: vec![source_embedding],
-                    n_results: limit.saturating_add(1),
-                    where_filter,
-                    where_document: None,
-                    include: vec![
-                        ChromaInclude::Metadatas,
-                        ChromaInclude::Documents,
-                        ChromaInclude::Distances,
-                    ],
                 })
-                .await
-                .map_err(chroma_error)?;
-            let hits = related_hits(article_id, limit, &response)?;
-            let related_ids = hits.iter().map(|hit| hit.article_id).collect::<Vec<_>>();
-            let related_rows = database
-                .load_discovery_articles_by_ids(&related_ids)
+            };
+            let Ok(stored_id) = i32::try_from(article_id) else {
+                return Ok(empty());
+            };
+            let stored = database
+                .embeddings_by_ids(MODEL_NAME, &[stored_id])
                 .await
                 .map_err(backend_error)?;
-            let articles = related_rows
+            let Some((_, vector)) = stored.into_iter().next() else {
+                return Ok(empty());
+            };
+            // Same-source hits are dropped after the search, so look further down the ranking.
+            let fetch = if exclude_same_source {
+                limit.saturating_add(1).saturating_mul(5)
+            } else {
+                limit.saturating_add(1)
+            };
+            let found = search
+                .index
+                .nearest(&vector, fetch.min(500), None)
+                .await
+                .map_err(|error| DiscoveryError::Backend(error.to_string()))?;
+            let candidate_ids: Vec<i64> = found
+                .iter()
+                .map(|hit| hit.id)
+                .filter(|id| *id != article_id)
+                .collect();
+            let rows = database
+                .load_discovery_articles_by_ids(&candidate_ids)
+                .await
+                .map_err(backend_error)?;
+            let own_source = source.source_id.as_deref().filter(|id| !id.is_empty());
+            let mut articles = BTreeMap::new();
+            for row in rows {
+                if exclude_same_source
+                    && own_source.is_some()
+                    && row.source_id.as_deref() == own_source
+                {
+                    continue;
+                }
+                articles.insert(row.id, similarity_article(row)?);
+            }
+            let hits: Vec<similarity::RelatedHit> = found
                 .into_iter()
-                .map(|article| Ok((article.id, similarity_article(article)?)))
-                .collect::<Result<BTreeMap<_, _>, DiscoveryError>>()?;
+                .filter(|hit| articles.contains_key(&hit.id))
+                .take(limit)
+                .map(|hit| similarity::RelatedHit {
+                    article_id: hit.id,
+                    similarity_score: f64::from(hit.score),
+                })
+                .collect();
+            articles.retain(|id, _| hits.iter().any(|hit| hit.article_id == *id));
             Ok(Some(similarity::RelatedSnapshot {
                 source_article_id: article_id,
                 hits,
@@ -519,33 +562,61 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
         query: String,
         limit: i64,
     ) -> DiscoveryFuture<Vec<similarity::SearchSuggestion>> {
-        let chroma = self.chroma.clone();
-        let embedding = self.embedding.clone();
+        let database = self.database.clone();
+        let search = self.search.clone();
         Box::pin(async move {
             let limit = positive_usize(limit, "search-suggestion limit")?;
-            let embedded = embedding
-                .embed(std::slice::from_ref(&query), 1)
+            let mut vectors = search
+                .embedder
+                .embed(std::slice::from_ref(&query))
                 .await
-                .map_err(embedding_error)?;
-            let query_embedding = embedded.embeddings.into_iter().next().ok_or_else(|| {
-                DiscoveryError::InvalidData("embedding sidecar returned no query vector".to_owned())
-            })?;
-            let collection = get_collection(&chroma).await?;
-            let response = collection
-                .query(ChromaQueryRequest {
-                    query_embeddings: vec![query_embedding],
-                    n_results: limit.saturating_mul(2),
-                    where_filter: None,
-                    where_document: None,
-                    include: vec![
-                        ChromaInclude::Metadatas,
-                        ChromaInclude::Documents,
-                        ChromaInclude::Distances,
-                    ],
+                .map_err(|_| DiscoveryError::VectorStoreUnavailable)?;
+            let Some(vector) = vectors.pop() else {
+                return Ok(Vec::new());
+            };
+            let Some(snapshot) = load_snapshot(&database, "1w").await? else {
+                return Ok(Vec::new());
+            };
+            let membership: BTreeMap<i64, (i64, &str)> = snapshot
+                .clusters
+                .iter()
+                .flat_map(|cluster| {
+                    cluster.articles.iter().map(move |article| {
+                        (
+                            article.id,
+                            (
+                                cluster.cluster_id,
+                                cluster.label.as_deref().unwrap_or_default(),
+                            ),
+                        )
+                    })
                 })
+                .collect();
+            let found = search
+                .index
+                .nearest(&vector, limit.saturating_mul(20).min(500), None)
                 .await
-                .map_err(chroma_error)?;
-            search_suggestion_rows(limit, response)
+                .map_err(|error| DiscoveryError::Backend(error.to_string()))?;
+            // Nearest articles, mapped to their cluster; a cluster is suggested once, by its best hit.
+            let mut seen = HashSet::new();
+            let mut suggestions = Vec::new();
+            for hit in found {
+                let Some((cluster_id, label)) = membership.get(&hit.id) else {
+                    continue;
+                };
+                if label.is_empty() || !seen.insert(*cluster_id) {
+                    continue;
+                }
+                suggestions.push(similarity::SearchSuggestion {
+                    cluster_id: *cluster_id,
+                    label: (*label).to_owned(),
+                    relevance: round_to(f64::from(hit.score), 3),
+                });
+                if suggestions.len() >= limit {
+                    break;
+                }
+            }
+            Ok(suggestions)
         })
     }
 
@@ -554,23 +625,23 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
         source_ids: Vec<String>,
         sample_size: i64,
     ) -> DiscoveryFuture<similarity::SourceCoveragePayload> {
-        let chroma = self.chroma.clone();
+        let database = self.database.clone();
         Box::pin(async move {
             let sample_size = positive_usize(sample_size, "source coverage sample size")?;
-            let collection = get_collection(&chroma).await?;
             let mut source_embeddings = BTreeMap::<String, Vec<Vec<f64>>>::new();
             let mut all_embeddings = Vec::<Vec<f64>>::new();
             for source_id in source_ids {
-                let response = collection
-                    .get(ChromaGetRequest {
-                        where_filter: Some(json!({"source_id": source_id})),
-                        limit: Some(sample_size),
-                        include: vec![ChromaInclude::Embeddings],
-                        ..ChromaGetRequest::default()
-                    })
+                let embeddings: Vec<Vec<f64>> = database
+                    .embeddings_for_source(
+                        MODEL_NAME,
+                        &source_id,
+                        i64::try_from(sample_size).unwrap_or(i64::MAX),
+                    )
                     .await
-                    .map_err(chroma_error)?;
-                let embeddings = embedding_rows(response)?;
+                    .map_err(backend_error)?
+                    .into_iter()
+                    .map(|vector| vector.into_iter().map(f64::from).collect())
+                    .collect();
                 all_embeddings.extend(embeddings.iter().cloned());
                 source_embeddings.insert(source_id, embeddings);
             }
@@ -626,61 +697,31 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
         &self,
         article_ids: Vec<i64>,
     ) -> DiscoveryFuture<Vec<similarity::ArticleEmbedding>> {
-        let chroma = self.chroma.clone();
+        let database = self.database.clone();
         Box::pin(async move {
-            let collection = get_collection(&chroma).await?;
-            let mut result = Vec::new();
-            let article_ids = unique_ids(&article_ids);
-            for ids in article_ids.chunks(CHROMA_GET_BATCH_SIZE) {
-                let requested = ids
-                    .iter()
-                    .map(|id| chroma_article_id(*id))
-                    .collect::<Result<Vec<_>, _>>()?;
-                let response = collection
-                    .get(ChromaGetRequest {
-                        ids: Some(requested),
-                        include: vec![ChromaInclude::Embeddings],
-                        ..ChromaGetRequest::default()
-                    })
-                    .await
-                    .map_err(chroma_error)?;
-                result.extend(article_embeddings_from_get(ids, response)?);
-            }
-            Ok(result)
+            let ids: Vec<i32> = unique_ids(&article_ids)
+                .into_iter()
+                .filter_map(|id| i32::try_from(id).ok())
+                .collect();
+            let rows = database
+                .embeddings_by_ids(MODEL_NAME, &ids)
+                .await
+                .map_err(backend_error)?;
+            Ok(rows
+                .into_iter()
+                .map(|(id, vector)| similarity::ArticleEmbedding {
+                    article_id: i64::from(id),
+                    values: vector.into_iter().map(f64::from).collect(),
+                })
+                .collect())
         })
     }
 
     fn article_topics(&self, article_id: i64) -> DiscoveryFuture<Vec<similarity::ArticleTopic>> {
         let database = self.database.clone();
-        let chroma = self.chroma.clone();
         Box::pin(async move {
-            let collection = get_collection(&chroma).await?;
-            let candidates = query_anchor_candidates(&collection, &[article_id]).await?;
-            let Some(cluster) = candidates.get(&article_id) else {
-                return Ok(Vec::new());
-            };
-            let article_rows = database
-                .load_discovery_articles_by_ids(&cluster.member_ids)
-                .await
-                .map_err(backend_error)?;
-            let articles = article_map(article_rows);
-            let articles = available_cluster_articles(cluster, &articles);
-            if articles.is_empty() {
-                return Ok(Vec::new());
-            }
-            Ok(vec![similarity::ArticleTopic {
-                cluster_id: cluster.anchor_id,
-                label: Some(cluster_label(&articles)),
-                similarity: Some(round_to(
-                    cluster
-                        .similarities
-                        .get(&article_id)
-                        .copied()
-                        .unwrap_or(1.0),
-                    3,
-                )),
-                keywords: cluster_keywords(&articles),
-            }])
+            let mut found = snapshot_topics(&database, &[article_id]).await?;
+            Ok(found.remove(&article_id).into_iter().collect())
         })
     }
 
@@ -689,51 +730,52 @@ impl DiscoveryProvider for DatabaseChromaDiscoveryProvider {
         article_ids: Vec<i64>,
     ) -> DiscoveryFuture<BTreeMap<i64, Vec<similarity::ArticleTopic>>> {
         let database = self.database.clone();
-        let chroma = self.chroma.clone();
         Box::pin(async move {
             let article_ids = unique_ids(&article_ids);
             if article_ids.is_empty() {
                 return Ok(BTreeMap::new());
             }
-            let collection = get_collection(&chroma).await?;
-            let candidates = query_anchor_candidates(&collection, &article_ids).await?;
-            let mut all_member_ids = BTreeSet::new();
-            for cluster in candidates.values() {
-                all_member_ids.extend(cluster.member_ids.iter().copied());
-            }
-            let article_rows = database
-                .load_discovery_articles_by_ids(&all_member_ids.into_iter().collect::<Vec<_>>())
-                .await
-                .map_err(backend_error)?;
-            let articles = article_map(article_rows);
-            let mut result = BTreeMap::new();
-            for article_id in article_ids {
-                let topics = candidates
-                    .get(&article_id)
-                    .and_then(|cluster| {
-                        let cluster_articles = available_cluster_articles(cluster, &articles);
-                        (!cluster_articles.is_empty()).then(|| {
-                            vec![similarity::ArticleTopic {
-                                cluster_id: cluster.anchor_id,
-                                label: Some(cluster_label(&cluster_articles)),
-                                similarity: Some(round_to(
-                                    cluster
-                                        .similarities
-                                        .get(&article_id)
-                                        .copied()
-                                        .unwrap_or(1.0),
-                                    3,
-                                )),
-                                keywords: cluster_keywords(&cluster_articles),
-                            }]
-                        })
-                    })
-                    .unwrap_or_default();
-                result.insert(article_id, topics);
-            }
-            Ok(result)
+            let mut found = snapshot_topics(&database, &article_ids).await?;
+            Ok(article_ids
+                .into_iter()
+                .map(|id| (id, found.remove(&id).into_iter().collect()))
+                .collect())
         })
     }
+}
+
+/// The cluster of the newest snapshot that holds each article, trying `1d`, then `1w`, then `1m`.
+/// Cluster ids are the same ones the cluster pages serve. Lexical clusters carry no per-article
+/// similarity, so it is left empty rather than invented.
+async fn snapshot_topics(
+    database: &Database,
+    article_ids: &[i64],
+) -> Result<BTreeMap<i64, similarity::ArticleTopic>, DiscoveryError> {
+    let mut found = BTreeMap::new();
+    for window in ["1d", "1w", "1m"] {
+        if found.len() == article_ids.len() {
+            break;
+        }
+        let Some(snapshot) = load_snapshot(database, window).await? else {
+            continue;
+        };
+        for cluster in &snapshot.clusters {
+            for article in &cluster.articles {
+                if article_ids.contains(&article.id) && !found.contains_key(&article.id) {
+                    found.insert(
+                        article.id,
+                        similarity::ArticleTopic {
+                            cluster_id: cluster.cluster_id,
+                            label: cluster.label.clone(),
+                            similarity: None,
+                            keywords: cluster.keywords.clone(),
+                        },
+                    );
+                }
+            }
+        }
+    }
+    Ok(found)
 }
 
 async fn load_snapshot(
@@ -803,6 +845,8 @@ struct StoredCluster {
     #[serde(default)]
     articles: Vec<StoredClusterArticle>,
     #[serde(default)]
+    member_article_ids: Vec<i64>,
+    #[serde(default)]
     gdelt_context: Option<StoredGdeltContext>,
 }
 
@@ -871,6 +915,7 @@ impl From<StoredCluster> for trending::AllCluster {
             source_diversity: cluster.source_diversity,
             representative_article: cluster.representative_article.map(Into::into),
             articles: cluster.articles.into_iter().map(Into::into).collect(),
+            member_article_ids: cluster.member_article_ids,
             gdelt_context: cluster.gdelt_context.map(Into::into),
         }
     }
@@ -952,112 +997,6 @@ fn lexical_cluster_candidates(
             similarities: cluster.similarities.into_iter().collect(),
         })
         .collect())
-}
-
-async fn get_collection(chroma: &ChromaClient) -> Result<ChromaCollection, DiscoveryError> {
-    chroma.get_collection().await.map_err(chroma_error)
-}
-
-async fn query_anchor_candidates(
-    collection: &ChromaCollection,
-    article_ids: &[i64],
-) -> Result<BTreeMap<i64, CandidateCluster>, DiscoveryError> {
-    let mut candidates = BTreeMap::new();
-    for requested_ids in article_ids.chunks(CHROMA_GET_BATCH_SIZE) {
-        if requested_ids.is_empty() {
-            continue;
-        }
-        let requested_chroma_ids = requested_ids
-            .iter()
-            .map(|article_id| chroma_article_id(*article_id))
-            .collect::<Result<Vec<_>, _>>()?;
-        let embeddings_response = collection
-            .get(ChromaGetRequest {
-                ids: Some(requested_chroma_ids),
-                include: vec![ChromaInclude::Embeddings],
-                ..ChromaGetRequest::default()
-            })
-            .await
-            .map_err(chroma_error)?;
-        let embeddings = article_embeddings_from_get(requested_ids, embeddings_response)?;
-        let mut embeddings_by_id = embeddings
-            .into_iter()
-            .map(|embedding| (embedding.article_id, embedding.values))
-            .collect::<BTreeMap<_, _>>();
-        let anchors = requested_ids
-            .iter()
-            .filter_map(|article_id| {
-                embeddings_by_id
-                    .remove(article_id)
-                    .map(|embedding| (*article_id, embedding))
-            })
-            .collect::<Vec<_>>();
-
-        for anchor_batch in anchors.chunks(CHROMA_QUERY_BATCH_SIZE) {
-            let response = collection
-                .query(ChromaQueryRequest {
-                    query_embeddings: anchor_batch
-                        .iter()
-                        .map(|(_, embedding)| embedding.clone())
-                        .collect(),
-                    n_results: NEAREST_NEIGHBOR_LIMIT,
-                    where_filter: None,
-                    where_document: None,
-                    include: vec![ChromaInclude::Distances],
-                })
-                .await
-                .map_err(chroma_error)?;
-            let distances = response.distances.as_ref().ok_or_else(|| {
-                DiscoveryError::InvalidData("Chroma query omitted distances".to_owned())
-            })?;
-            for ((anchor_id, _), (neighbor_ids, neighbor_distances)) in
-                anchor_batch.iter().zip(response.ids.iter().zip(distances))
-            {
-                if let Some(candidate) =
-                    candidate_from_neighbors(*anchor_id, neighbor_ids, neighbor_distances)?
-                {
-                    candidates.insert(*anchor_id, candidate);
-                }
-            }
-        }
-    }
-    Ok(candidates)
-}
-
-fn candidate_from_neighbors(
-    anchor_id: i64,
-    neighbor_ids: &[String],
-    distances: &[f64],
-) -> Result<Option<CandidateCluster>, DiscoveryError> {
-    if neighbor_ids.len() != distances.len() {
-        return Err(DiscoveryError::InvalidData(
-            "Chroma neighbor IDs and distances are misaligned".to_owned(),
-        ));
-    }
-    let mut similarities = BTreeMap::new();
-    for (raw_id, distance) in neighbor_ids.iter().zip(distances) {
-        if !distance.is_finite() {
-            return Err(DiscoveryError::InvalidData(
-                "Chroma returned a non-finite distance".to_owned(),
-            ));
-        }
-        let Some(article_id) = parse_chroma_article_id(raw_id) else {
-            continue;
-        };
-        let similarity = 1.0 - distance;
-        if similarity >= SIMILARITY_THRESHOLD {
-            similarities.insert(article_id, similarity);
-        }
-    }
-    similarities.entry(anchor_id).or_insert(1.0);
-    if similarities.len() < 2 {
-        return Ok(None);
-    }
-    Ok(Some(CandidateCluster {
-        anchor_id,
-        member_ids: similarities.keys().copied().collect(),
-        similarities,
-    }))
 }
 
 fn cluster_member_ids(clusters: &[CandidateCluster]) -> Vec<i64> {
@@ -1254,9 +1193,7 @@ fn serialize_cluster_article(
         source_id: source_slug(&article.source),
         url,
         image_url: article.image_url.clone(),
-        published_at: article
-            .published_at
-            .map(|published_at| published_at.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+        published_at: article.published_at.map(python_isoformat),
         summary: article
             .summary
             .as_deref()
@@ -1296,9 +1233,7 @@ fn serialize_cluster_detail_article(
         source_id: None,
         url,
         image_url: article.image_url.clone(),
-        published_at: article
-            .published_at
-            .map(|published_at| published_at.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+        published_at: article.published_at.map(python_isoformat),
         summary: None,
         similarity: Some(similarity),
         author: None,
@@ -1327,12 +1262,12 @@ fn build_cluster_detail(
         .iter()
         .filter_map(|article| article.published_at)
         .min()
-        .map(|published_at| published_at.to_rfc3339_opts(SecondsFormat::AutoSi, true));
+        .map(python_isoformat);
     let last_seen = articles
         .iter()
         .filter_map(|article| article.published_at)
         .max()
-        .map(|published_at| published_at.to_rfc3339_opts(SecondsFormat::AutoSi, true));
+        .map(python_isoformat);
     Ok(trending::ClusterDetail {
         id: cluster_id,
         label: Some(cluster_label(articles)),
@@ -2117,219 +2052,6 @@ fn rounded_average(values: &[f64]) -> Option<f64> {
     (!values.is_empty()).then(|| round_to(values.iter().sum::<f64>() / values.len() as f64, 3))
 }
 
-fn validate_embedding_rows(ids: &[String], embeddings: &[Vec<f64>]) -> Result<(), DiscoveryError> {
-    if embeddings.len() != ids.len() {
-        return Err(DiscoveryError::InvalidData(
-            "Chroma embedding rows do not match returned IDs".to_owned(),
-        ));
-    }
-    if embeddings
-        .iter()
-        .any(|embedding| embedding.is_empty() || embedding.iter().any(|value| !value.is_finite()))
-    {
-        return Err(DiscoveryError::InvalidData(
-            "Chroma returned an empty or non-finite embedding".to_owned(),
-        ));
-    }
-    if let Some(dimension) = embeddings.first().map(Vec::len) {
-        if embeddings
-            .iter()
-            .any(|embedding| embedding.len() != dimension)
-        {
-            return Err(DiscoveryError::InvalidData(
-                "Chroma embedding rows have inconsistent dimensions".to_owned(),
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn embedding_rows(
-    response: thesis_api::chroma::ChromaGetResponse,
-) -> Result<Vec<Vec<f64>>, DiscoveryError> {
-    let thesis_api::chroma::ChromaGetResponse {
-        ids, embeddings, ..
-    } = response;
-    let Some(embeddings) = embeddings else {
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        return Err(DiscoveryError::InvalidData(
-            "Chroma get omitted requested embeddings".to_owned(),
-        ));
-    };
-    validate_embedding_rows(&ids, &embeddings)?;
-    Ok(embeddings)
-}
-
-fn article_embeddings_from_get(
-    requested_ids: &[i64],
-    response: thesis_api::chroma::ChromaGetResponse,
-) -> Result<Vec<similarity::ArticleEmbedding>, DiscoveryError> {
-    let thesis_api::chroma::ChromaGetResponse {
-        ids, embeddings, ..
-    } = response;
-    let Some(embeddings) = embeddings else {
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        return Err(DiscoveryError::InvalidData(
-            "Chroma get omitted requested embeddings".to_owned(),
-        ));
-    };
-    validate_embedding_rows(&ids, &embeddings)?;
-    let requested = requested_ids.iter().copied().collect::<HashSet<_>>();
-    let mut seen = HashSet::new();
-    let mut result = Vec::with_capacity(ids.len());
-    for (chroma_id, values) in ids.into_iter().zip(embeddings) {
-        let Some(article_id) = parse_chroma_article_id(&chroma_id) else {
-            return Err(DiscoveryError::InvalidData(
-                "Chroma returned an invalid article identifier".to_owned(),
-            ));
-        };
-        if !requested.contains(&article_id) || !seen.insert(article_id) {
-            return Err(DiscoveryError::InvalidData(
-                "Chroma returned an unknown or duplicate article embedding".to_owned(),
-            ));
-        }
-        result.push(similarity::ArticleEmbedding { article_id, values });
-    }
-    Ok(result)
-}
-
-fn embedding_for_id(
-    response: thesis_api::chroma::ChromaGetResponse,
-    article_id: i64,
-) -> Result<Option<Vec<f64>>, DiscoveryError> {
-    let thesis_api::chroma::ChromaGetResponse {
-        ids, embeddings, ..
-    } = response;
-    let Some(embeddings) = embeddings else {
-        if ids.is_empty() {
-            return Ok(None);
-        }
-        return Err(DiscoveryError::InvalidData(
-            "Chroma get omitted requested embeddings".to_owned(),
-        ));
-    };
-    validate_embedding_rows(&ids, &embeddings)?;
-    let mut found = None;
-    for (chroma_id, embedding) in ids.into_iter().zip(embeddings) {
-        if parse_chroma_article_id(&chroma_id) != Some(article_id) || found.is_some() {
-            return Err(DiscoveryError::InvalidData(
-                "Chroma returned an unknown or duplicate source embedding".to_owned(),
-            ));
-        }
-        found = Some(embedding);
-    }
-    Ok(found)
-}
-
-fn related_hits(
-    source_id: i64,
-    limit: usize,
-    response: &thesis_api::chroma::ChromaQueryResponse,
-) -> Result<Vec<similarity::RelatedHit>, DiscoveryError> {
-    let ids = response.ids.first().ok_or_else(|| {
-        DiscoveryError::InvalidData("Chroma query omitted the requested result row".to_owned())
-    })?;
-    let distances = response
-        .distances
-        .as_ref()
-        .and_then(|batches| batches.first())
-        .ok_or_else(|| DiscoveryError::InvalidData("Chroma query omitted distances".to_owned()))?;
-    if ids.len() != distances.len() {
-        return Err(DiscoveryError::InvalidData(
-            "Chroma related IDs and distances are misaligned".to_owned(),
-        ));
-    }
-    let mut hits = Vec::with_capacity(limit);
-    for (chroma_id, distance) in ids.iter().zip(distances) {
-        if !distance.is_finite() {
-            return Err(DiscoveryError::InvalidData(
-                "Chroma returned a non-finite related distance".to_owned(),
-            ));
-        }
-        let Some(article_id) = parse_chroma_article_id(chroma_id) else {
-            continue;
-        };
-        if article_id == source_id {
-            continue;
-        }
-        hits.push(similarity::RelatedHit {
-            article_id,
-            similarity_score: 1.0 - distance,
-        });
-        if hits.len() >= limit {
-            break;
-        }
-    }
-    Ok(hits)
-}
-
-fn search_suggestion_rows(
-    limit: usize,
-    response: thesis_api::chroma::ChromaQueryResponse,
-) -> Result<Vec<similarity::SearchSuggestion>, DiscoveryError> {
-    let ids = response.ids.first().ok_or_else(|| {
-        DiscoveryError::InvalidData("Chroma query omitted the requested result row".to_owned())
-    })?;
-    let distances = response
-        .distances
-        .as_ref()
-        .and_then(|batches| batches.first())
-        .ok_or_else(|| DiscoveryError::InvalidData("Chroma query omitted distances".to_owned()))?;
-    let metadatas = response
-        .metadatas
-        .as_ref()
-        .and_then(|batches| batches.first())
-        .ok_or_else(|| DiscoveryError::InvalidData("Chroma query omitted metadata".to_owned()))?;
-    let documents = response
-        .documents
-        .as_ref()
-        .and_then(|batches| batches.first())
-        .ok_or_else(|| DiscoveryError::InvalidData("Chroma query omitted documents".to_owned()))?;
-    if ids.len() != distances.len() || ids.len() != metadatas.len() || ids.len() != documents.len()
-    {
-        return Err(DiscoveryError::InvalidData(
-            "Chroma suggestion fields are misaligned".to_owned(),
-        ));
-    }
-    let mut suggestions = Vec::with_capacity(limit);
-    for (index, (chroma_id, distance)) in ids.iter().zip(distances).enumerate() {
-        if !distance.is_finite() {
-            return Err(DiscoveryError::InvalidData(
-                "Chroma returned a non-finite suggestion distance".to_owned(),
-            ));
-        }
-        let Some(cluster_id) = parse_chroma_article_id(chroma_id) else {
-            continue;
-        };
-        let title = metadatas[index]
-            .as_ref()
-            .and_then(|metadata| metadata.get("title"))
-            .and_then(Value::as_str)
-            .filter(|title| !title.is_empty());
-        let label = title
-            .map(str::to_owned)
-            .or_else(|| {
-                documents[index]
-                    .as_deref()
-                    .map(|document| truncate_chars(document, 60))
-            })
-            .unwrap_or_default();
-        suggestions.push(similarity::SearchSuggestion {
-            cluster_id,
-            label,
-            relevance: round_to(1.0 - distance, 3),
-        });
-        if suggestions.len() >= limit {
-            break;
-        }
-    }
-    Ok(suggestions)
-}
-
 fn similarity_article(
     article: DiscoveryArticleRecord,
 ) -> Result<similarity::SimilarityArticle, DiscoveryError> {
@@ -2343,9 +2065,7 @@ fn similarity_article(
         source_id: article.source_id,
         summary: article.summary,
         image: article.image_url,
-        published_at: article
-            .published_at
-            .map(|published_at| published_at.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+        published_at: article.published_at.map(python_isoformat),
         category: article.category,
         url,
     })
@@ -2395,28 +2115,6 @@ fn unique_ids(ids: &[i64]) -> Vec<i64> {
     ids.iter().copied().filter(|id| seen.insert(*id)).collect()
 }
 
-fn article_chroma_id(article_id: i64) -> Result<String, DiscoveryError> {
-    if article_id <= 0 {
-        return Err(DiscoveryError::InvalidData(
-            "article ID must be positive".to_owned(),
-        ));
-    }
-    Ok(format!("{CHROMA_ARTICLE_PREFIX}{article_id}"))
-}
-
-fn chroma_article_id(article_id: i64) -> Result<String, DiscoveryError> {
-    article_chroma_id(article_id)
-}
-
-fn parse_chroma_article_id(chroma_id: &str) -> Option<i64> {
-    let suffix = chroma_id.strip_prefix(CHROMA_ARTICLE_PREFIX)?;
-    if suffix.is_empty() || !suffix.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    let article_id = suffix.parse::<i64>().ok()?;
-    (article_id > 0).then_some(article_id)
-}
-
 fn positive_usize(value: i64, label: &str) -> Result<usize, DiscoveryError> {
     usize::try_from(value)
         .ok()
@@ -2442,6 +2140,17 @@ fn window_start(window: &str) -> Result<DateTime<Utc>, DiscoveryError> {
     Ok(Utc::now() - duration)
 }
 
+/// Format a stored UTC timestamp the way Python's naive `datetime.isoformat()` does for the
+/// `timestamp without time zone` column: no zone suffix, microseconds only when non-zero.
+fn python_isoformat(value: DateTime<Utc>) -> String {
+    let naive = value.naive_utc();
+    if value.timestamp_subsec_micros() == 0 {
+        naive.format("%Y-%m-%dT%H:%M:%S").to_string()
+    } else {
+        naive.format("%Y-%m-%dT%H:%M:%S%.6f").to_string()
+    }
+}
+
 fn recency_bonus(published_at: Option<DateTime<Utc>>) -> f64 {
     let Some(published_at) = published_at else {
         return 1.0;
@@ -2465,44 +2174,29 @@ fn backend_error(error: impl Display) -> DiscoveryError {
     DiscoveryError::Backend(error.to_string())
 }
 
-fn chroma_error(error: ChromaError) -> DiscoveryError {
-    match error {
-        ChromaError::Http(_)
-        | ChromaError::HttpStatus { .. }
-        | ChromaError::BodyTooLarge { .. } => DiscoveryError::VectorStoreUnavailable,
-        ChromaError::InvalidResponse { message, .. } => DiscoveryError::InvalidData(message),
-        other => backend_error(other),
-    }
-}
-
-fn embedding_error(error: EmbeddingError) -> DiscoveryError {
-    match error {
-        EmbeddingError::Http(_)
-        | EmbeddingError::HttpStatus { .. }
-        | EmbeddingError::BodyTooLarge { .. } => DiscoveryError::VectorStoreUnavailable,
-        EmbeddingError::InvalidResponse { message, .. } => DiscoveryError::InvalidData(message),
-        other => backend_error(other),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn python_isoformat_matches_naive_datetime_isoformat() {
+        use chrono::{TimeZone, Utc};
+        let whole = Utc.with_ymd_and_hms(2026, 10, 1, 20, 38, 39).unwrap();
+        assert_eq!(super::python_isoformat(whole), "2026-10-01T20:38:39");
+        let fractional = whole + chrono::Duration::microseconds(120_000);
+        assert_eq!(
+            super::python_isoformat(fractional),
+            "2026-10-01T20:38:39.120000"
+        );
+    }
+
     use super::{
-        lineage_numbers, parse_chroma_article_id, ClusterDataStore,
-        DatabaseChromaDiscoveryProvider, DiscoveryFuture, GdeltEvent,
+        lineage_numbers, ClusterDataStore, DiscoveryFuture, GdeltEvent, IndexDiscoveryProvider,
     };
     use axum::body::{to_bytes, Body};
     use chrono::{Duration as ChronoDuration, Utc};
     use serde_json::{json, Value};
     use std::collections::{BTreeMap, BTreeSet};
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
     use std::sync::Arc;
-    use std::thread;
-    use std::time::{Duration, Instant};
-    use thesis_api::chroma::{ChromaClient, ChromaConfig};
-    use thesis_api::discovery::{DiscoveryError, DiscoveryProvider, DiscoveryState};
-    use thesis_api::embedding::{EmbeddingClient, EmbeddingConfig};
+    use thesis_api::discovery::{DiscoveryProvider, DiscoveryState};
     use thesis_db::{
         Database, DiscoveryArticleRecord, PersistedStoryLineage, StoryLineageArticleEdgeRecord,
         StoryLineageRecord, StoryLineageWrite,
@@ -2566,87 +2260,19 @@ mod tests {
     fn test_provider(
         database: Database,
         cluster_data: Arc<dyn ClusterDataStore>,
-        chroma: ChromaClient,
-    ) -> DatabaseChromaDiscoveryProvider {
-        let http = reqwest::Client::builder()
-            .no_proxy()
-            .build()
-            .expect("build no-proxy test HTTP client");
-        let embedding = EmbeddingClient::new(
-            http,
-            EmbeddingConfig::new("http://127.0.0.1:1", Duration::from_secs(1))
-                .expect("valid unused embedding endpoint"),
-        );
-        DatabaseChromaDiscoveryProvider {
+    ) -> IndexDiscoveryProvider {
+        IndexDiscoveryProvider {
             database,
             cluster_data,
-            chroma,
-            embedding,
+            search: crate::embedding_job::SearchIndex::new(
+                crate::embedder::LocalEmbedder::unavailable("test"),
+            ),
         }
     }
 
     fn database() -> Database {
         Database::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused")
             .expect("valid lazy database URL")
-    }
-
-    fn mock_chroma(
-        status: u16,
-        body: &'static str,
-        request_count: usize,
-    ) -> (ChromaClient, thread::JoinHandle<()>) {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock Chroma");
-        listener
-            .set_nonblocking(true)
-            .expect("enable timed mock Chroma accept");
-        let address = listener.local_addr().expect("read mock Chroma address");
-        let server = thread::spawn(move || {
-            for _ in 0..request_count {
-                let deadline = Instant::now() + Duration::from_secs(3);
-                let (mut stream, _) = loop {
-                    match listener.accept() {
-                        Ok(connection) => break connection,
-                        Err(error)
-                            if error.kind() == std::io::ErrorKind::WouldBlock
-                                && Instant::now() < deadline =>
-                        {
-                            thread::sleep(Duration::from_millis(10));
-                        }
-                        Err(error) => panic!("timed out accepting Chroma request: {error}"),
-                    }
-                };
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(2)))
-                    .expect("set Chroma read timeout");
-                let mut request = [0_u8; 2048];
-                let _ = stream.read(&mut request).expect("read Chroma request");
-                let response = format!(
-                    "HTTP/1.1 {status} Fixture\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                    body.len()
-                );
-                stream
-                    .write_all(response.as_bytes())
-                    .expect("write Chroma response");
-            }
-        });
-        let config = ChromaConfig::new(
-            &format!("http://{address}"),
-            "default_tenant",
-            "default_database",
-            "news-articles",
-            Duration::from_secs(1),
-        )
-        .expect("valid mock Chroma configuration");
-        (
-            ChromaClient::new(
-                reqwest::Client::builder()
-                    .no_proxy()
-                    .build()
-                    .expect("build no-proxy Chroma test client"),
-                config,
-            ),
-            server,
-        )
     }
 
     fn lexical_fixture() -> Arc<FixtureClusterData> {
@@ -2725,14 +2351,43 @@ mod tests {
         }
     }
 
-    #[test]
-    fn chroma_ids_require_the_article_prefix_and_positive_decimal_id() {
-        assert_eq!(parse_chroma_article_id("article_42"), Some(42));
-        assert_eq!(parse_chroma_article_id("article_0"), None);
-        assert_eq!(parse_chroma_article_id("article_-1"), None);
-        assert_eq!(parse_chroma_article_id("article_42_extra"), None);
-        assert_eq!(parse_chroma_article_id("42"), None);
+    #[tokio::test]
+    async fn story_snapshots_keep_members_omitted_from_the_display_preview() {
+        let now = Utc::now() - ChronoDuration::minutes(10);
+        let articles = (1..=13)
+            .map(|id| {
+                article(
+                    id,
+                    "Climate scientists discover carbon policy evidence",
+                    &format!("Outlet {id}"),
+                    now,
+                )
+            })
+            .collect();
+        let provider = test_provider(
+            database(),
+            Arc::new(FixtureClusterData {
+                articles,
+                persisted_lineage: None,
+            }),
+        );
+        let snapshots = provider
+            .all_clusters("1w".into(), 2, 10)
+            .await
+            .expect("snapshot");
+        let story = &snapshots[0];
+        assert_eq!(story.article_count, 13);
+        assert_eq!(story.articles.len(), 12);
+        assert_eq!(
+            story
+                .member_article_ids
+                .iter()
+                .copied()
+                .collect::<BTreeSet<_>>(),
+            (1..=13).collect::<BTreeSet<_>>()
+        );
     }
+
     #[test]
     fn lineage_article_edges_link_only_from_the_earliest_article() {
         let article = |id: i64, published_at: &str| super::trending::ClusterArticle {
@@ -2784,8 +2439,7 @@ mod tests {
 
     #[tokio::test]
     async fn lexical_titles_flow_through_trending_snapshot_and_detail_without_neighbor_queries() {
-        let (chroma, server) = mock_chroma(200, r#"{"nanosecond heartbeat":1}"#, 2);
-        let provider = test_provider(database(), lexical_fixture(), chroma);
+        let provider = test_provider(database(), lexical_fixture());
 
         let trending = provider
             .trending_clusters("1d".to_owned(), 10)
@@ -2832,8 +2486,6 @@ mod tests {
                 && article.authors.is_empty()
                 && article.source_id.is_none()
         }));
-
-        server.join().expect("mock Chroma server completed");
     }
 
     #[tokio::test]
@@ -2843,9 +2495,8 @@ mod tests {
             articles: fixture.articles.clone(),
             persisted_lineage: Some(persisted_lineage_fixture()),
         });
-        let (chroma, server) = mock_chroma(503, "", 0);
         let database = database();
-        let provider = Arc::new(test_provider(database.clone(), cluster_data, chroma));
+        let provider = Arc::new(test_provider(database.clone(), cluster_data));
         let state = DiscoveryState::with_adapters(Some(provider), None);
         let app = thesis_api::router_with_sidecars(
             database,
@@ -2878,55 +2529,5 @@ mod tests {
             "President Trump executive order targets immigration"
         );
         assert_eq!(lineage["article_edges"][0]["evidence"], json!({}));
-        server.join().expect("unused Chroma fixture completed");
-    }
-
-    #[tokio::test]
-    async fn stats_heartbeat_failure_serializes_the_fastapi_zero_payload_without_database_access() {
-        let (chroma, server) = mock_chroma(503, "", 2);
-        let database = database();
-        let provider = Arc::new(test_provider(
-            database.clone(),
-            Arc::new(FixtureClusterData {
-                articles: Vec::new(),
-                persisted_lineage: None,
-            }),
-            chroma,
-        ));
-        assert_eq!(
-            provider.trending_stats().await.unwrap_err(),
-            DiscoveryError::VectorStoreUnavailable
-        );
-        let state = DiscoveryState::with_adapters(Some(provider), None);
-        let app = thesis_api::router_with_sidecars(
-            database,
-            thesis_api::RouterSidecars::default().with_discovery(state),
-        );
-        let response = app
-            .oneshot(
-                axum::http::Request::builder()
-                    .uri("/trending/stats")
-                    .body(Body::empty())
-                    .expect("build stats request"),
-            )
-            .await
-            .expect("stats route response");
-        assert_eq!(response.status(), axum::http::StatusCode::OK);
-        let body = to_bytes(response.into_body(), 8_192)
-            .await
-            .expect("read stats response");
-        let stats: Value = serde_json::from_slice(&body).expect("decode stats response");
-        assert_eq!(
-            stats,
-            json!({
-                "active_clusters": 0,
-                "baseline_days": 0,
-                "breaking_window_hours": 3,
-                "recent_spikes": 0,
-                "similarity_threshold": 0.0,
-                "total_article_assignments": 0
-            })
-        );
-        server.join().expect("mock Chroma server completed");
     }
 }

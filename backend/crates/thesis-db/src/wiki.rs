@@ -242,7 +242,7 @@ impl Database {
         limit: i64,
     ) -> Result<Vec<WikiReporterCardRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiReporterCardRow>(
-            "SELECT r.id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
+            "SELECT r.id::bigint AS id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
                 r.leaning_confidence, r.article_count, r.wikipedia_url, r.canonical_name, \
                 r.match_status, r.research_confidence \
              FROM reporters r \
@@ -270,7 +270,7 @@ impl Database {
         offset: i64,
     ) -> Result<Vec<WikiReporterCardRecord>, sqlx::Error> {
         let mut query = QueryBuilder::<Postgres>::new(
-            "SELECT r.id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
+            "SELECT r.id::bigint AS id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
                 r.leaning_confidence, r.article_count, r.wikipedia_url, r.canonical_name, \
                 r.match_status, r.research_confidence \
              FROM reporters r WHERE r.retirement_reason IS NULL",
@@ -324,7 +324,7 @@ impl Database {
             return Ok(None);
         };
         let articles = sqlx::query_as::<_, WikiReporterArticleRecord>(
-            "SELECT a.id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
+            "SELECT a.id::bigint AS id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
              FROM articles a \
              JOIN article_authors aa ON aa.article_id = a.id \
              WHERE aa.reporter_id = $1 \
@@ -346,7 +346,7 @@ impl Database {
             return Ok(None);
         };
         let Some(reporter) = sqlx::query_as::<_, WikiReporterDossierRecord>(
-            "SELECT id, name, normalized_name, bio, career_history, topics, education, \
+            "SELECT id::bigint AS id, name, normalized_name, bio, career_history, topics, education, \
                 political_leaning, leaning_confidence, leaning_sources, twitter_handle, \
                 linkedin_url, wikipedia_url, wikidata_qid, wikidata_url, canonical_name, \
                 match_status, overview, dossier_sections, citations, search_links, \
@@ -363,7 +363,7 @@ impl Database {
             return Ok(None);
         };
         let recent_articles = sqlx::query_as::<_, WikiReporterArticleRecord>(
-            "SELECT a.id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
+            "SELECT a.id::bigint AS id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
              FROM articles a \
              JOIN article_authors aa ON aa.article_id = a.id \
              WHERE aa.reporter_id = $1 \
@@ -380,7 +380,7 @@ impl Database {
 
     async fn resolve_reporter_id(&self, reporter_id: i64) -> Result<Option<i64>, sqlx::Error> {
         let Some(mut reporter) = sqlx::query_as::<_, ReporterMergeRow>(
-            "SELECT id, merged_into, retirement_reason FROM reporters WHERE id = $1",
+            "SELECT id::bigint AS id, merged_into::bigint AS merged_into, retirement_reason FROM reporters WHERE id = $1",
         )
         .bind(reporter_id)
         .fetch_optional(&self.pool)
@@ -394,7 +394,7 @@ impl Database {
                 break;
             };
             let Some(next) = sqlx::query_as::<_, ReporterMergeRow>(
-                "SELECT id, merged_into, retirement_reason FROM reporters WHERE id = $1",
+                "SELECT id::bigint AS id, merged_into::bigint AS merged_into, retirement_reason FROM reporters WHERE id = $1",
             )
             .bind(next_id)
             .fetch_optional(&self.pool)
@@ -416,8 +416,8 @@ impl Database {
         offset: i64,
     ) -> Result<Vec<WikiOrganizationRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiOrganizationRecord>(
-            "SELECT id, name, org_type, funding_type, media_bias_rating, factual_reporting, \
-                parent_org_id, wikipedia_url, research_confidence \
+            "SELECT id::bigint AS id, name, org_type, funding_type, media_bias_rating, factual_reporting, \
+                parent_org_id::bigint AS parent_org_id, wikipedia_url, research_confidence \
              FROM organizations ORDER BY name LIMIT $1 OFFSET $2",
         )
         .bind(limit)
@@ -495,12 +495,12 @@ pub struct FundingBiasCatalogOutlet {
     pub catalog_bias_rating: Option<String>,
 }
 
-/// A catalog outlet with both funding and bias values resolved from claims,
-/// legacy metadata, or the RSS catalog, in that precedence order.
+/// A catalog outlet with a bias rating, and its catalog funding type when known, resolved from
+/// claims, legacy metadata, or the RSS catalog, in that precedence order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FundingBiasSample {
     pub name: String,
-    pub funding_type: String,
+    pub funding_type: Option<String>,
     pub bias_rating: String,
     pub claim_ids: Vec<String>,
 }
@@ -742,7 +742,7 @@ impl Database {
                 metadata.and_then(|row| row.political_bias.as_deref()),
                 outlet.catalog_bias_rating.as_deref(),
             );
-            let (Some(funding_type), Some(bias_rating)) = (funding_type, bias_rating) else {
+            let Some(bias_rating) = bias_rating else {
                 continue;
             };
             let claim_ids = [funding_claim_id, bias_claim_id]
@@ -904,7 +904,7 @@ impl Database {
         normalized_name: &str,
     ) -> Result<Option<WikiSourceOrganizationRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiSourceOrganizationRecord>(
-            "SELECT id, name, org_type, funding_type, funding_sources, major_advertisers, \
+            "SELECT id::bigint AS id, name, org_type, funding_type, funding_sources, major_advertisers, \
                 ein, annual_revenue, media_bias_rating, factual_reporting, wikipedia_url, \
                 research_confidence \
              FROM organizations WHERE normalized_name = $1",
@@ -919,7 +919,7 @@ impl Database {
         source_names: &[String],
     ) -> Result<Vec<WikiSourceClaimWithEvidence>, sqlx::Error> {
         let claims = sqlx::query_as::<_, WikiSourceClaimRecord>(
-            "SELECT id, claim_type, claim_kind, claim_value, confidence, parser_version, \
+            "SELECT id::bigint AS id, claim_type, claim_kind, claim_value, confidence, parser_version, \
                 valid_from, valid_to \
              FROM source_claims \
              WHERE source_name = ANY($1) AND is_current = TRUE",
@@ -1237,6 +1237,32 @@ mod tests {
             factual_reporting: "high".to_owned(),
             is_paywalled: false,
         }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn list_queries_decode_the_integer_keys_of_the_legacy_schema(pool: PgPool) {
+        sqlx::query("INSERT INTO reporters (name, is_collective) VALUES ('Ada Writer', FALSE)")
+            .execute(&pool)
+            .await
+            .expect("insert reporter");
+        sqlx::query("INSERT INTO organizations (name) VALUES ('Example Org')")
+            .execute(&pool)
+            .await
+            .expect("insert organization");
+        let database = crate::Database { pool };
+
+        let reporters = database
+            .wiki_reporters(None, None, None, 10, 0)
+            .await
+            .expect("reporter cards decode INT4 ids");
+        assert_eq!(reporters.len(), 1);
+        assert_eq!(reporters[0].name, "Ada Writer");
+        let organizations = database
+            .wiki_organizations(10, 0)
+            .await
+            .expect("organizations decode INT4 ids");
+        assert_eq!(organizations.len(), 1);
+        assert_eq!(organizations[0].name, "Example Org");
     }
 
     #[sqlx::test(migrations = false)]

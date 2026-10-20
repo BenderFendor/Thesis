@@ -9,9 +9,8 @@ use reqwest::header::CONTENT_TYPE;
 use reqwest::redirect::Policy;
 use reqwest::{Client, StatusCode, Url};
 use serde_json::Value;
-use thesis_api::chroma::{ChromaInclude, ChromaQueryRequest};
 use thesis_api::verification::{
-    is_domain_allowed, ConfidenceLevel, VerificationCache, VerificationConfig, VerificationFuture,
+    is_domain_allowed, VerificationCache, VerificationConfig, VerificationFuture,
     VerificationProvider, VerificationRequest, VerificationResult, VerificationSourceInfo,
     VerificationSourceType, VerificationState, VerificationWorkspaceCleaner, VerifiedClaim,
 };
@@ -20,8 +19,7 @@ use tokio::sync::OnceCell;
 use tokio::time::{self, Instant};
 use tracing::warn;
 
-use super::ProviderClients;
-
+use crate::embedding_job::{SearchEntity, SearchIndex};
 const DDG_SEARCH_URL: &str = "https://html.duckduckgo.com/html/";
 const SERVICE_USER_AGENT: &str = "ThesisRustShadow/0.1";
 const DDG_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -39,24 +37,17 @@ fn new_ddg_client() -> Result<Client, reqwest::Error> {
         .user_agent(SERVICE_USER_AGENT)
         .build()
 }
-/// Build the live verification state used by the Rust server composition layer.
-///
-/// Search uses a dedicated no-redirect client for the fixed DDG POST endpoint;
-/// Chroma and embeddings keep their process-shared typed clients.
+/// Build source cross-reference state around the shared native search index.
 pub(crate) fn build_verification_state(
     database: Database,
-    clients: &ProviderClients,
+    search: SearchIndex,
 ) -> VerificationState {
     let config = VerificationConfig::from_environment();
     let cache = Arc::new(DatabaseVerificationCache {
         database: database.clone(),
     });
     let workspace_cleaner = Arc::new(LocalVerificationWorkspaceCleaner::from_environment());
-    let provider = match VerificationHttpProvider::new(
-        database,
-        clients.chroma.clone(),
-        clients.embedding.clone(),
-    ) {
+    let provider = match VerificationHttpProvider::new(database, search) {
         Ok(provider) => Some(Arc::new(provider) as Arc<dyn VerificationProvider>),
         Err(error) => {
             warn!(%error, "verification provider could not initialize its DDG client");
@@ -71,24 +62,18 @@ pub(crate) fn build_verification_state(
 pub(crate) struct VerificationHttpProvider {
     database: Database,
     ddg_http: Client,
-    chroma: thesis_api::chroma::ChromaClient,
-    embedding: thesis_api::embedding::EmbeddingClient,
+    search: SearchIndex,
     source_credibility: Arc<OnceCell<HashMap<String, SourceScore>>>,
 }
 
 impl VerificationHttpProvider {
-    fn new(
-        database: Database,
-        chroma: thesis_api::chroma::ChromaClient,
-        embedding: thesis_api::embedding::EmbeddingClient,
-    ) -> Result<Self, reqwest::Error> {
+    fn new(database: Database, search: SearchIndex) -> Result<Self, reqwest::Error> {
         let ddg_http = new_ddg_client()?;
 
         Ok(Self {
             database,
             ddg_http,
-            chroma,
-            embedding,
+            search,
             source_credibility: Arc::new(OnceCell::new()),
         })
     }
@@ -107,6 +92,7 @@ impl VerificationHttpProvider {
         let candidate_claims = extract_claims(answer, nonnegative_limit(config.max_claims));
         let mut verified_claims = Vec::with_capacity(candidate_claims.len());
         let mut sources = BTreeMap::new();
+        let mut footnote_numbers = HashMap::new();
         let mut footnote_counter = 0usize;
 
         for claim_text in candidate_claims {
@@ -120,34 +106,29 @@ impl VerificationHttpProvider {
                     Ok(outcome) => outcome,
                     Err(_) => break,
                 };
-            let source_count = outcome.sources.len();
             let mut claim = outcome.claim;
-            if outcome.cache_hit {
-                claim.footnotes = (1..=source_count)
-                    .map(|footnote| Value::from(u64::try_from(footnote).unwrap_or(u64::MAX)))
-                    .collect();
-                footnote_counter = footnote_counter.saturating_add(source_count);
-            } else {
-                claim.footnotes = (0..source_count)
-                    .map(|_| {
-                        footnote_counter = footnote_counter.saturating_add(1);
-                        Value::from(u64::try_from(footnote_counter).unwrap_or(u64::MAX))
-                    })
-                    .collect();
-            }
             for source in outcome.sources {
-                sources.insert(source.id.clone(), source);
+                sources.entry(source.id.clone()).or_insert(source);
             }
+            claim.footnotes = claim
+                .related_sources
+                .iter()
+                .map(|source_id| {
+                    let number = *footnote_numbers
+                        .entry(source_id.clone())
+                        .or_insert_with(|| {
+                            footnote_counter = footnote_counter.saturating_add(1);
+                            footnote_counter
+                        });
+                    Value::from(u64::try_from(number).unwrap_or(u64::MAX))
+                })
+                .collect();
             verified_claims.push(claim);
         }
 
-        let overall_confidence = calculate_overall_confidence(&verified_claims);
-        let markdown_report =
-            format_markdown_report(&verified_claims, &sources, overall_confidence);
+        let markdown_report = format_markdown_report(&verified_claims, &sources);
         VerificationResult {
             query: request.query,
-            overall_confidence,
-            overall_confidence_level: confidence_level(overall_confidence),
             verified_claims,
             sources,
             markdown_report,
@@ -164,18 +145,10 @@ impl VerificationHttpProvider {
         }
 
         let sources = self.search_sources(&claim_text, &config).await;
-        let claim = if sources.is_empty() {
-            claim_without_sources(claim_hash, claim_text)
-        } else {
-            claim_with_sources(claim_hash, claim_text, &sources, config.recheck_threshold)
-        };
+        let claim = claim_with_sources(claim_hash, claim_text, &sources);
         self.cache_claim(&claim, &sources, config.cache_ttl_hours)
             .await;
-        ClaimOutcome {
-            claim,
-            sources,
-            cache_hit: false,
-        }
+        ClaimOutcome { claim, sources }
     }
 
     async fn cached_claim(
@@ -211,8 +184,6 @@ impl VerificationHttpProvider {
             .upsert_verification_cache_ttl(
                 &claim.id,
                 &claim.claim_text,
-                claim.confidence,
-                confidence_level_name(claim.confidence_level),
                 Some(sources_json),
                 ttl_hours,
             )
@@ -265,139 +236,121 @@ impl VerificationHttpProvider {
                 Vec::new()
             }
         };
-
         let mut sources = Vec::with_capacity(INTERNAL_SEARCH_LIMIT * 2);
         let mut seen_article_ids = HashSet::new();
         let mut seen_urls = HashSet::new();
         for article in keyword_articles {
-            if article.url.trim().is_empty() {
-                continue;
-            }
             seen_article_ids.insert(article.id);
-            if let Some(source) = self.article_source(&article, 0.7).await {
+            if let Some(source) = self.article_source(&article).await {
                 push_unique_source(&mut sources, &mut seen_urls, source, usize::MAX);
             }
         }
 
-        let vector_results = self.vector_search(claim_text).await;
-        let vector_ids: Vec<i64> = vector_results
-            .iter()
-            .map(|(article_id, _)| *article_id)
-            .filter(|article_id| !seen_article_ids.contains(article_id))
-            .collect();
-        if vector_ids.is_empty() {
-            return sources;
-        }
-
-        let vector_articles = match self.database.load_news_articles_by_ids(&vector_ids).await {
-            Ok(articles) => articles,
+        let hits = match self
+            .search
+            .hybrid_search_all(claim_text, INTERNAL_SEARCH_LIMIT)
+            .await
+        {
+            Ok(hits) => hits,
             Err(error) => {
-                warn!(%error, "verification vector article lookup failed");
+                warn!(%error, "verification native search failed; retaining database keyword results");
                 return sources;
             }
         };
-        let articles_by_id: HashMap<i64, _> = vector_articles
-            .into_iter()
-            .map(|article| (article.id, article))
-            .collect();
-        for (article_id, similarity) in vector_results {
-            if seen_article_ids.contains(&article_id) {
-                continue;
+        let article_ids = hits
+            .iter()
+            .filter_map(|hit| match hit.entity {
+                SearchEntity::Article(id) if !seen_article_ids.contains(&id) => Some(id),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let document_ids = hits
+            .iter()
+            .filter_map(|hit| match hit.entity {
+                SearchEntity::ResearchDocument(id) => Some(id),
+                SearchEntity::Article(_) => None,
+            })
+            .collect::<Vec<_>>();
+        let articles_by_id = match self.database.load_news_articles_by_ids(&article_ids).await {
+            Ok(articles) => articles
+                .into_iter()
+                .map(|article| (article.id, article))
+                .collect::<HashMap<_, _>>(),
+            Err(error) => {
+                warn!(%error, "verification native article hydration failed");
+                HashMap::new()
             }
-            let Some(article) = articles_by_id.get(&article_id) else {
-                continue;
+        };
+        let documents_by_id = match self.database.research_documents_by_ids(&document_ids).await {
+            Ok(documents) => documents
+                .into_iter()
+                .map(|document| (document.id, document))
+                .collect::<HashMap<_, _>>(),
+            Err(error) => {
+                warn!(%error, "verification research document hydration failed");
+                HashMap::new()
+            }
+        };
+        for hit in hits {
+            let source = match hit.entity {
+                SearchEntity::Article(id) if !seen_article_ids.contains(&id) => {
+                    let Some(article) = articles_by_id.get(&id) else {
+                        continue;
+                    };
+                    seen_article_ids.insert(id);
+                    self.article_source(article).await
+                }
+                SearchEntity::ResearchDocument(id) => {
+                    let Some(document) = documents_by_id.get(&id) else {
+                        continue;
+                    };
+                    self.research_document_source(document).await
+                }
+                SearchEntity::Article(_) => None,
             };
-            if article.url.trim().is_empty() {
-                continue;
-            }
-            seen_article_ids.insert(article_id);
-            if let Some(source) = self.article_source(article, similarity).await {
+            if let Some(source) = source {
                 push_unique_source(&mut sources, &mut seen_urls, source, usize::MAX);
             }
         }
         sources
     }
 
-    async fn vector_search(&self, claim_text: &str) -> Vec<(i64, f64)> {
-        let texts = [claim_text.to_owned()];
-        let embedded = match self.embedding.embed(&texts, 1).await {
-            Ok(response) => response,
-            Err(error) => {
-                warn!(%error, "verification embedding search failed");
-                return Vec::new();
-            }
-        };
-        let Some(query_embedding) = embedded.embeddings.into_iter().next() else {
-            return Vec::new();
-        };
-        let collection = match self.chroma.get_collection().await {
-            Ok(collection) => collection,
-            Err(error) => {
-                warn!(%error, "verification Chroma collection lookup failed");
-                return Vec::new();
-            }
-        };
-        let response = match collection
-            .query(ChromaQueryRequest {
-                query_embeddings: vec![query_embedding],
-                n_results: INTERNAL_SEARCH_LIMIT,
-                where_filter: None,
-                where_document: None,
-                include: vec![ChromaInclude::Distances],
-            })
-            .await
-        {
-            Ok(response) => response,
-            Err(error) => {
-                warn!(%error, "verification Chroma vector search failed");
-                return Vec::new();
-            }
-        };
-
-        let ids = response.ids.first().map(Vec::as_slice).unwrap_or_default();
-        let distances = response
-            .distances
-            .as_ref()
-            .and_then(|rows| rows.first())
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        ids.iter()
-            .enumerate()
-            .filter_map(|(index, chroma_id)| {
-                let article_id = chroma_id.strip_prefix("article_")?.parse::<i64>().ok()?;
-                let distance = distances.get(index).copied().unwrap_or(0.5);
-                let similarity = if distance.is_finite() {
-                    1.0 - distance
-                } else {
-                    0.5
-                };
-                Some((article_id, similarity))
-            })
-            .collect()
-    }
-
     async fn article_source(
         &self,
         article: &thesis_db::SearchArticleRecord,
-        similarity_score: f64,
     ) -> Option<VerificationSourceInfo> {
         let (url, domain) = parse_http_url(&article.url)?;
-        let (stored_score, source_type) = self.source_score(&domain).await;
-        let similarity_floor = 0.6 + similarity_score * 0.2;
-        let credibility_score = stored_score.max(similarity_floor).clamp(0.0, 1.0);
+        let (credibility_score, source_type) = self.source_score(&domain).await;
         Some(VerificationSourceInfo {
-            id: format!("internal_{}", article.id),
+            id: format!("internal_article_{}", article.id),
             url,
             title: Some(article.title.clone()),
             domain,
             credibility_score,
             source_type,
             published_at: Some(article.published_at.to_string().replace(' ', "T")),
-            supports_claim: true,
             excerpt: Some(truncate_chars(
                 article.summary.as_deref().unwrap_or_default(),
                 200,
             )),
+        })
+    }
+
+    async fn research_document_source(
+        &self,
+        document: &thesis_db::ResearchDocumentRecord,
+    ) -> Option<VerificationSourceInfo> {
+        let (url, domain) = parse_http_url(&document.url)?;
+        let (credibility_score, source_type) = self.source_score(&domain).await;
+        Some(VerificationSourceInfo {
+            id: format!("internal_research_document_{}", document.id),
+            url,
+            title: Some(document.title.clone()),
+            domain,
+            credibility_score,
+            source_type,
+            published_at: document.published_at.map(|date| date.to_rfc3339()),
+            excerpt: Some(truncate_chars(&document.content, 200)),
         })
     }
 
@@ -484,7 +437,6 @@ impl VerificationHttpProvider {
                 credibility_score,
                 source_type,
                 published_at: None,
-                supports_claim: true,
                 excerpt: Some(truncate_chars(&result.excerpt, 200)),
             };
             push_unique_source(&mut sources, &mut seen_urls, source, max_sources);
@@ -506,6 +458,21 @@ impl VerificationProvider for VerificationHttpProvider {
         Box::pin(async move { Ok(provider.verify_request(request, config).await) })
     }
 }
+fn parse_source_type(value: Option<&str>) -> VerificationSourceType {
+    match value.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("wire") => VerificationSourceType::Wire,
+        Some("newspaper") => VerificationSourceType::Newspaper,
+        Some("magazine") => VerificationSourceType::Magazine,
+        Some("broadcast") => VerificationSourceType::Broadcast,
+        Some("nonprofit") => VerificationSourceType::Nonprofit,
+        Some("fact_checker" | "fact checker") => VerificationSourceType::FactChecker,
+        Some("government") => VerificationSourceType::Government,
+        Some("academic") => VerificationSourceType::Academic,
+        Some("blog") => VerificationSourceType::Blog,
+        Some("social") => VerificationSourceType::Social,
+        _ => VerificationSourceType::Unknown,
+    }
+}
 
 #[derive(Clone, Copy)]
 struct SourceScore {
@@ -516,7 +483,6 @@ struct SourceScore {
 struct ClaimOutcome {
     claim: VerifiedClaim,
     sources: Vec<VerificationSourceInfo>,
-    cache_hit: bool,
 }
 
 struct DdgSearchResult {
@@ -746,46 +712,25 @@ fn is_verifiable_claim(sentence: &str) -> bool {
             .any(|phrase| lowered.contains(phrase))
 }
 
-fn claim_without_sources(claim_hash: String, claim_text: String) -> VerifiedClaim {
-    VerifiedClaim {
-        id: claim_hash,
-        claim_text,
-        confidence: 0.2,
-        confidence_level: ConfidenceLevel::Low,
-        supporting_sources: Vec::new(),
-        conflicting_sources: Vec::new(),
-        footnotes: Vec::new(),
-        needs_recheck: true,
-        recheck_reason: Some("No sources found".to_owned()),
-    }
-}
-
 fn claim_with_sources(
     claim_hash: String,
     claim_text: String,
     sources: &[VerificationSourceInfo],
-    recheck_threshold: f64,
 ) -> VerifiedClaim {
-    let confidence = calculate_claim_confidence(sources, SystemTime::now());
-    let needs_recheck = confidence < recheck_threshold;
+    let mut seen = HashSet::with_capacity(sources.len());
+    let related_sources = sources
+        .iter()
+        .filter(|source| seen.insert(source.id.clone()))
+        .map(|source| source.id.clone())
+        .collect::<Vec<_>>();
+    let needs_recheck = related_sources.is_empty();
     VerifiedClaim {
         id: claim_hash,
         claim_text,
-        confidence,
-        confidence_level: confidence_level(confidence),
-        supporting_sources: sources
-            .iter()
-            .filter(|source| source.supports_claim)
-            .map(|source| source.id.clone())
-            .collect(),
-        conflicting_sources: sources
-            .iter()
-            .filter(|source| !source.supports_claim)
-            .map(|source| source.id.clone())
-            .collect(),
+        related_sources,
         footnotes: Vec::new(),
         needs_recheck,
-        recheck_reason: needs_recheck.then(|| "Low confidence".to_owned()),
+        recheck_reason: needs_recheck.then(|| "No related sources found".to_owned()),
     }
 }
 
@@ -793,9 +738,6 @@ fn cached_claim_outcome(
     cached: thesis_db::VerificationCacheRecord,
     config: &VerificationConfig,
 ) -> Option<ClaimOutcome> {
-    if !cached.confidence.is_finite() || !(0.0..=1.0).contains(&cached.confidence) {
-        return None;
-    }
     let sources: Vec<VerificationSourceInfo> = match cached.sources_json {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(values)) => serde_json::from_value(Value::Array(values)).ok()?,
@@ -813,265 +755,12 @@ fn cached_claim_outcome(
         source.domain = domain;
         validated_sources.push(source);
     }
-    let sources = validated_sources;
-
-    let max_sources = nonnegative_limit(config.max_sources_per_claim);
-    let mut sources = sources;
-    let sources_were_truncated = sources.len() > max_sources;
-    sources.truncate(max_sources);
-    let mut claim = VerifiedClaim {
-        id: cached.claim_hash,
-        claim_text: cached.claim_text,
-        confidence: cached.confidence,
-        confidence_level: parse_confidence_level(&cached.confidence_level),
-        supporting_sources: sources
-            .iter()
-            .filter(|source| source.supports_claim)
-            .map(|source| source.id.clone())
-            .collect(),
-        conflicting_sources: sources
-            .iter()
-            .filter(|source| !source.supports_claim)
-            .map(|source| source.id.clone())
-            .collect(),
-        footnotes: Vec::new(),
-        needs_recheck: false,
-        recheck_reason: None,
-    };
-    if sources_were_truncated {
-        if sources.is_empty() {
-            claim.confidence = 0.2;
-            claim.confidence_level = ConfidenceLevel::Low;
-            claim.needs_recheck = true;
-            claim.recheck_reason = Some("No sources found".to_owned());
-        } else {
-            claim.confidence = calculate_claim_confidence(&sources, SystemTime::now());
-            claim.confidence_level = confidence_level(claim.confidence);
-            claim.needs_recheck = claim.confidence < config.recheck_threshold;
-            claim.recheck_reason = claim.needs_recheck.then(|| "Low confidence".to_owned());
-        }
-    }
+    validated_sources.truncate(nonnegative_limit(config.max_sources_per_claim));
+    let claim = claim_with_sources(cached.claim_hash, cached.claim_text, &validated_sources);
     Some(ClaimOutcome {
         claim,
-        sources,
-        cache_hit: true,
+        sources: validated_sources,
     })
-}
-
-fn confidence_level(confidence: f64) -> ConfidenceLevel {
-    if confidence >= 0.8 {
-        ConfidenceLevel::High
-    } else if confidence >= 0.5 {
-        ConfidenceLevel::Medium
-    } else if confidence >= 0.2 {
-        ConfidenceLevel::Low
-    } else {
-        ConfidenceLevel::VeryLow
-    }
-}
-
-fn confidence_level_name(level: ConfidenceLevel) -> &'static str {
-    match level {
-        ConfidenceLevel::High => "high",
-        ConfidenceLevel::Medium => "medium",
-        ConfidenceLevel::Low => "low",
-        ConfidenceLevel::VeryLow => "very_low",
-    }
-}
-
-fn parse_confidence_level(level: &str) -> ConfidenceLevel {
-    match level {
-        "high" => ConfidenceLevel::High,
-        "low" => ConfidenceLevel::Low,
-        "very_low" => ConfidenceLevel::VeryLow,
-        _ => ConfidenceLevel::Medium,
-    }
-}
-
-fn calculate_overall_confidence(claims: &[VerifiedClaim]) -> f64 {
-    if claims.is_empty() {
-        return 0.0;
-    }
-    let source_count: usize = claims
-        .iter()
-        .map(|claim| claim.supporting_sources.len() + claim.conflicting_sources.len())
-        .sum();
-    if source_count == 0 {
-        return claims.iter().map(|claim| claim.confidence).sum::<f64>() / claims.len() as f64;
-    }
-    let weighted_sum: f64 = claims
-        .iter()
-        .map(|claim| {
-            let count = claim.supporting_sources.len() + claim.conflicting_sources.len();
-            claim.confidence * count as f64
-        })
-        .sum();
-    (weighted_sum / source_count as f64).clamp(0.0, 1.0)
-}
-
-fn calculate_claim_confidence(sources: &[VerificationSourceInfo], now: SystemTime) -> f64 {
-    if sources.is_empty() {
-        return 0.0;
-    }
-    let supporting: Vec<&VerificationSourceInfo> = sources
-        .iter()
-        .filter(|source| source.supports_claim)
-        .collect();
-    let conflicting: Vec<&VerificationSourceInfo> = sources
-        .iter()
-        .filter(|source| !source.supports_claim)
-        .collect();
-    if supporting.is_empty() {
-        return if conflicting.is_empty() { 0.0 } else { 0.1 };
-    }
-
-    let average_credibility = supporting
-        .iter()
-        .map(|source| normalized_score(source.credibility_score, 0.3))
-        .sum::<f64>()
-        / supporting.len() as f64;
-    let source_diversity = source_diversity(&supporting);
-    let recency = supporting
-        .iter()
-        .map(|source| source_recency_score(source, now))
-        .sum::<f64>()
-        / supporting.len() as f64;
-    let agreement = agreement_score(&supporting, &conflicting);
-    (0.35 * average_credibility + 0.25 * source_diversity + 0.20 * recency + 0.20 * agreement)
-        .clamp(0.0, 1.0)
-}
-
-fn source_diversity(sources: &[&VerificationSourceInfo]) -> f64 {
-    if sources.len() <= 1 {
-        return 0.5;
-    }
-    let unique_types: HashSet<&'static str> = sources
-        .iter()
-        .map(|source| source_type_name(source.source_type))
-        .collect();
-    let unique_domains: HashSet<&str> = sources
-        .iter()
-        .map(|source| source.domain.as_str())
-        .collect();
-    let type_diversity = (unique_types.len() as f64 / 4.0).min(1.0);
-    let domain_diversity = (unique_domains.len() as f64 / 3.0).min(1.0);
-    let type_quality = unique_types
-        .iter()
-        .map(|source_type| source_type_weight(source_type))
-        .sum::<f64>()
-        / unique_types.len().max(1) as f64;
-    0.4 * type_diversity + 0.3 * domain_diversity + 0.3 * type_quality
-}
-
-fn agreement_score(
-    supporting: &[&VerificationSourceInfo],
-    conflicting: &[&VerificationSourceInfo],
-) -> f64 {
-    if supporting.is_empty() && conflicting.is_empty() {
-        return 0.5;
-    }
-    let supporting_weight = supporting
-        .iter()
-        .map(|source| normalized_score(source.credibility_score, 0.3))
-        .sum::<f64>();
-    let conflicting_weight = conflicting
-        .iter()
-        .map(|source| normalized_score(source.credibility_score, 0.3))
-        .sum::<f64>();
-    let total_weight = supporting_weight + conflicting_weight;
-    if total_weight == 0.0 {
-        return 0.5;
-    }
-    let agreement_ratio = supporting_weight / total_weight;
-    let strongest_conflict = conflicting
-        .iter()
-        .map(|source| normalized_score(source.credibility_score, 0.3))
-        .reduce(f64::max);
-    let conflict_penalty = match strongest_conflict {
-        Some(score) if score > 0.8 => 0.2,
-        Some(score) if score > 0.6 => 0.1,
-        _ => 0.0,
-    };
-    (agreement_ratio - conflict_penalty).max(0.0)
-}
-
-fn source_recency_score(source: &VerificationSourceInfo, now: SystemTime) -> f64 {
-    let Some(published_at) = source.published_at.as_deref() else {
-        return 0.5;
-    };
-    let Some(published_seconds) = parse_iso8601_seconds(published_at) else {
-        return 0.5;
-    };
-    let now_seconds = now.duration_since(UNIX_EPOCH).map_or(0, |duration| {
-        i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
-    });
-    let days_old = now_seconds
-        .saturating_sub(published_seconds)
-        .div_euclid(24 * 60 * 60);
-    if days_old < 1 {
-        1.0
-    } else if days_old < 7 {
-        0.9
-    } else if days_old < 30 {
-        0.8
-    } else if days_old < 90 {
-        0.6
-    } else if days_old < 365 {
-        0.4
-    } else {
-        0.2
-    }
-}
-
-fn source_type_weight(source_type: &str) -> f64 {
-    match source_type {
-        "wire" => 1.0,
-        "fact_checker" | "academic" => 0.95,
-        "government" => 0.90,
-        "broadcast" => 0.88,
-        "newspaper" => 0.85,
-        "magazine" => 0.80,
-        "nonprofit" => 0.75,
-        "blog" => 0.40,
-        "social" => 0.20,
-        _ => 0.30,
-    }
-}
-
-fn source_type_name(source_type: VerificationSourceType) -> &'static str {
-    match source_type {
-        VerificationSourceType::Wire => "wire",
-        VerificationSourceType::Newspaper => "newspaper",
-        VerificationSourceType::Magazine => "magazine",
-        VerificationSourceType::Broadcast => "broadcast",
-        VerificationSourceType::Nonprofit => "nonprofit",
-        VerificationSourceType::FactChecker => "fact_checker",
-        VerificationSourceType::Government => "government",
-        VerificationSourceType::Academic => "academic",
-        VerificationSourceType::Blog => "blog",
-        VerificationSourceType::Social => "social",
-        VerificationSourceType::Unknown => "unknown",
-    }
-}
-
-fn parse_source_type(source_type: Option<&str>) -> VerificationSourceType {
-    match source_type
-        .unwrap_or_default()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "wire" => VerificationSourceType::Wire,
-        "newspaper" => VerificationSourceType::Newspaper,
-        "magazine" => VerificationSourceType::Magazine,
-        "broadcast" => VerificationSourceType::Broadcast,
-        "nonprofit" => VerificationSourceType::Nonprofit,
-        "fact_checker" => VerificationSourceType::FactChecker,
-        "government" => VerificationSourceType::Government,
-        "academic" => VerificationSourceType::Academic,
-        "blog" => VerificationSourceType::Blog,
-        "social" => VerificationSourceType::Social,
-        _ => VerificationSourceType::Unknown,
-    }
 }
 
 fn normalized_score(score: f64, fallback: f64) -> f64 {
@@ -1503,45 +1192,33 @@ fn decode_entity(entity: &str) -> Option<char> {
 fn format_markdown_report(
     claims: &[VerifiedClaim],
     sources: &BTreeMap<String, VerificationSourceInfo>,
-    overall_confidence: f64,
 ) -> String {
     if claims.is_empty() {
-        return "No claims were verified.".to_owned();
+        return "No claims were cross-referenced.".to_owned();
     }
     let mut lines = vec![
-        "## Verification Summary".to_owned(),
+        "## Source Cross-Reference".to_owned(),
         String::new(),
-        format!(
-            "**Overall Confidence:** {:.0}% {}",
-            overall_confidence * 100.0,
-            confidence_indicator(confidence_level(overall_confidence))
-        ),
-        String::new(),
-        "## Verified Claims".to_owned(),
+        "## Claims".to_owned(),
         String::new(),
     ];
     let mut footnote_numbers = BTreeMap::new();
     let mut next_footnote = 0usize;
     for claim in claims {
-        lines.push(format!(
-            "- {} {}",
-            confidence_indicator(claim.confidence_level),
-            claim.claim_text
-        ));
-        let mut references = Vec::new();
-        for source_id in claim
-            .supporting_sources
+        lines.push(format!("- {}", claim.claim_text));
+        let references = claim
+            .related_sources
             .iter()
-            .chain(claim.conflicting_sources.iter())
-        {
-            let footnote = *footnote_numbers
-                .entry(source_id.clone())
-                .or_insert_with(|| {
-                    next_footnote = next_footnote.saturating_add(1);
-                    next_footnote
-                });
-            references.push(format!("[^{footnote}]"));
-        }
+            .map(|source_id| {
+                let footnote = *footnote_numbers
+                    .entry(source_id.clone())
+                    .or_insert_with(|| {
+                        next_footnote = next_footnote.saturating_add(1);
+                        next_footnote
+                    });
+                format!("[^{footnote}]")
+            })
+            .collect::<Vec<_>>();
         if !references.is_empty() {
             if let Some(line) = lines.last_mut() {
                 line.push(' ');
@@ -1569,111 +1246,16 @@ fn format_markdown_report(
                 .as_deref()
                 .filter(|title| !title.is_empty())
                 .unwrap_or(&source.domain);
-            let support_text = if source.supports_claim {
-                "supports"
-            } else {
-                "contradicts"
-            };
             lines.push(format!(
-                "[^{number}]: [{title}]({}) ({support_text}, credibility: {:.0}%)",
+                "[^{number}]: [{title}]({}) ({}, source credibility: {:.0}%)",
                 source.url,
+                source.domain,
                 source.credibility_score * 100.0
             ));
         }
     }
     lines.join("\n")
 }
-
-fn confidence_indicator(level: ConfidenceLevel) -> &'static str {
-    match level {
-        ConfidenceLevel::High => "[HIGH]",
-        ConfidenceLevel::Medium => "[MEDIUM]",
-        ConfidenceLevel::Low => "[LOW]",
-        ConfidenceLevel::VeryLow => "[VERY LOW]",
-    }
-}
-
-fn parse_iso8601_seconds(value: &str) -> Option<i64> {
-    let (date, time) = value
-        .split_once('T')
-        .or_else(|| value.split_once(' '))
-        .unwrap_or((value, "00:00:00"));
-    let mut date_parts = date.split('-');
-    let year = date_parts.next()?.parse::<i64>().ok()?;
-    let month = date_parts.next()?.parse::<u32>().ok()?;
-    let day = date_parts.next()?.parse::<u32>().ok()?;
-    if !(1..=9999).contains(&year) || date_parts.next().is_some() || !(1..=12).contains(&month) {
-        return None;
-    }
-    let days_in_month = match month {
-        2 if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    if day == 0 || day > days_in_month {
-        return None;
-    }
-
-    let zone_start = time.find(['+', '-', 'Z', 'z']).unwrap_or(time.len());
-    let clock = &time[..zone_start];
-    let mut clock_parts = clock.split(':');
-    let hour = clock_parts.next().unwrap_or("0").parse::<i64>().ok()?;
-    let minute = clock_parts.next().unwrap_or("0").parse::<i64>().ok()?;
-    let second = clock_parts
-        .next()
-        .unwrap_or("0")
-        .split('.')
-        .next()?
-        .parse::<i64>()
-        .ok()?;
-    if clock_parts.next().is_some() || !(0..=23).contains(&hour) || !(0..=59).contains(&minute) {
-        return None;
-    }
-    if !(0..=59).contains(&second) {
-        return None;
-    }
-
-    let zone = &time[zone_start..];
-    let offset = if zone.is_empty() || zone == "Z" || zone == "z" {
-        0
-    } else {
-        let sign = if zone.starts_with('+') {
-            1
-        } else if zone.starts_with('-') {
-            -1
-        } else {
-            return None;
-        };
-        let mut offset_parts = zone[1..].split(':');
-        let offset_hour = offset_parts.next()?.parse::<i64>().ok()?;
-        let offset_minute = offset_parts.next().unwrap_or("0").parse::<i64>().ok()?;
-        if offset_parts.next().is_some()
-            || !(0..=23).contains(&offset_hour)
-            || !(0..=59).contains(&offset_minute)
-        {
-            return None;
-        }
-        sign * (offset_hour * 3600 + offset_minute * 60)
-    };
-    Some(
-        days_from_civil(year, month, day)
-            .saturating_mul(24 * 60 * 60)
-            .saturating_add(hour * 3600 + minute * 60 + second)
-            .saturating_sub(offset),
-    )
-}
-
-fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let adjusted_year = year - i64::from(month <= 2);
-    let era = adjusted_year.div_euclid(400);
-    let year_of_era = adjusted_year - era * 400;
-    let adjusted_month = i64::from(month) + if month > 2 { -3 } else { 9 };
-    let day_of_year = (153 * adjusted_month + 2) / 5 + i64::from(day) - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468
-}
-
 fn iso8601_now() -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1789,41 +1371,85 @@ mod tests {
     }
 
     #[test]
-    fn source_scoring_matches_the_single_source_weights() {
+    fn related_sources_do_not_encode_claim_truth_or_confidence() {
         let source = VerificationSourceInfo {
-            id: "source-1".to_owned(),
+            id: "internal_article_7".to_owned(),
             url: "https://reuters.com/story".to_owned(),
             title: Some("Report".to_owned()),
             domain: "reuters.com".to_owned(),
             credibility_score: 0.9,
             source_type: VerificationSourceType::Wire,
             published_at: None,
-            supports_claim: true,
-            excerpt: None,
+            excerpt: Some("A report related to the claim.".to_owned()),
         };
-        let confidence = calculate_claim_confidence(&[source], SystemTime::now());
-        assert!((confidence - 0.74).abs() < 0.000_001);
-        assert_eq!(confidence_level(0.8), ConfidenceLevel::High);
-        assert_eq!(confidence_level(0.5), ConfidenceLevel::Medium);
-        assert_eq!(confidence_level(0.2), ConfidenceLevel::Low);
-        assert_eq!(confidence_level(0.199), ConfidenceLevel::VeryLow);
+        let claim = claim_with_sources(
+            "claim-hash".to_owned(),
+            "The agency announced a change.".to_owned(),
+            std::slice::from_ref(&source),
+        );
+        assert_eq!(claim.related_sources, ["internal_article_7"]);
+        assert!(!claim.needs_recheck);
+        assert_eq!(
+            claim_with_sources("empty".to_owned(), "Claim without sources.".to_owned(), &[])
+                .recheck_reason
+                .as_deref(),
+            Some("No related sources found")
+        );
+
+        let report = format_markdown_report(
+            std::slice::from_ref(&claim),
+            &BTreeMap::from([(source.id.clone(), source)]),
+        );
+        assert!(report.contains("The agency announced a change."));
+        assert!(report.contains("https://reuters.com/story"));
+        assert!(!report.contains("supports"));
+        assert!(!report.contains("contradicts"));
+        assert!(!report.contains("confidence"));
     }
 
     #[test]
-    fn timestamp_parser_handles_naive_and_offset_values() {
+    fn cached_legacy_support_flag_is_ignored_and_missing_sources_need_recheck() {
+        let config = VerificationConfig {
+            enabled: true,
+            max_duration_seconds: 15,
+            max_claims: 10,
+            max_sources_per_claim: 5,
+            cache_ttl_hours: 24,
+            allowed_domains: Vec::new(),
+        };
+        let cached = thesis_db::VerificationCacheRecord {
+            claim_hash: "claim-hash".to_owned(),
+            claim_text: "The agency announced a change.".to_owned(),
+            sources_json: Some(serde_json::json!([{
+                "id": "internal_article_7",
+                "url": "https://example.org/report",
+                "title": "Related coverage",
+                "domain": "example.org",
+                "credibility_score": 0.7,
+                "source_type": "unknown",
+                "published_at": null,
+                "supports_claim": false,
+                "excerpt": "Related coverage"
+            }])),
+            verified_at: chrono::Utc::now(),
+            expires_at: None,
+        };
+        let outcome = cached_claim_outcome(cached, &config).expect("valid source cache");
+        assert_eq!(outcome.claim.related_sources, ["internal_article_7"]);
+        assert!(!outcome.claim.needs_recheck);
+        let no_sources = thesis_db::VerificationCacheRecord {
+            claim_hash: "empty".to_owned(),
+            claim_text: "No matching coverage.".to_owned(),
+            sources_json: None,
+            verified_at: chrono::Utc::now(),
+            expires_at: None,
+        };
+        let outcome = cached_claim_outcome(no_sources, &config).expect("empty cache is valid");
+        assert!(outcome.claim.needs_recheck);
         assert_eq!(
-            parse_iso8601_seconds("2000-01-01T00:00:00"),
-            Some(946_684_800)
+            outcome.claim.recheck_reason.as_deref(),
+            Some("No related sources found")
         );
-        assert_eq!(
-            parse_iso8601_seconds("2000-01-01T01:00:00+01:00"),
-            Some(946_684_800)
-        );
-        assert_eq!(parse_iso8601_seconds("2000-02-29"), Some(951_782_400));
-        assert!(parse_iso8601_seconds("2001-02-29").is_none());
-        assert!(parse_iso8601_seconds("0000-01-01").is_none());
-        assert!(parse_iso8601_seconds("10000-01-01").is_none());
-        assert!(parse_iso8601_seconds("2000-01-01T00:00:60Z").is_none());
     }
 
     #[test]

@@ -17,7 +17,7 @@ use super::shared::{
 };
 
 static RSS_CATALOG: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../../../app/data/rss_sources.json"))
+    serde_json::from_str(include_str!("../../../../../data/rss_sources.json"))
         .expect("checked-in RSS catalog must be valid JSON")
 });
 
@@ -123,6 +123,52 @@ struct Reporter<'a> {
     canonical_author_url: Option<&'a str>,
     updated_at: Option<NaiveDateTime>,
     institutional_affiliations: Option<&'a Value>,
+}
+
+/// Catalog fields the entity inspector reads; `None` where the raw config omits the key.
+pub(in crate::wiki_atlas) struct CatalogConfig {
+    pub website: Option<String>,
+    pub category: Option<String>,
+    pub funding_type: Option<String>,
+    pub bias_rating: Option<String>,
+    pub factual_reporting: Option<String>,
+}
+
+fn raw_text(config: &Value, key: &str) -> Option<String> {
+    config.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+/// The first configured source named `name` once ` - N` feed suffixes are dropped.
+pub(in crate::wiki_atlas) fn catalog_config_for(name: &str) -> Option<CatalogConfig> {
+    let source = catalog_sources()
+        .into_iter()
+        .find(|source| source.name == name)?;
+    let config = source.config?;
+    let site_url = crate::source_catalog::configured_catalog()
+        .iter()
+        .find(|entry| entry.name.split(" - ").next().unwrap_or(&entry.name).trim() == name)
+        .map(|entry| entry.site_url.clone())
+        .filter(|url| !url.is_empty());
+    let feed_url = match config.get("url") {
+        Some(Value::String(url)) => Some(url.clone()),
+        Some(Value::Array(urls)) => urls.first().and_then(Value::as_str).map(str::to_owned),
+        _ => None,
+    };
+    Some(CatalogConfig {
+        website: site_url.or(feed_url),
+        category: raw_text(config, "category"),
+        funding_type: raw_text(config, "funding_type"),
+        bias_rating: raw_text(config, "bias_rating"),
+        factual_reporting: raw_text(config, "factual_reporting"),
+    })
+}
+
+/// The catalog source whose stable outlet id is `entity_id`, for databases not yet backfilled.
+pub(in crate::wiki_atlas) fn catalog_name_for_outlet_id(entity_id: &str) -> Option<String> {
+    catalog_sources()
+        .into_iter()
+        .map(|source| source.name)
+        .find(|name| stable_source_id(name) == entity_id)
 }
 
 fn catalog_sources() -> Vec<CatalogSource<'static>> {

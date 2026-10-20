@@ -2,16 +2,18 @@ mod cache;
 mod http;
 mod material;
 mod normalize;
+mod openalex;
 mod organization;
 mod reporter;
 mod source;
 mod source_cache;
 
+use reqwest::Url;
 use std::sync::Arc;
 
-use reqwest::Url;
+use crate::embedder::LocalEmbedder;
+use crate::embedding_job::SearchIndex;
 use serde_json::Value;
-use thesis_api::embedding::EmbeddingClient;
 use thesis_api::entity_research::{
     EntityResearchFuture, EntityResearchProvider, EntityResearchState, JsonObject,
     MaterialContextRequest, MaterialContextResponse, OrganizationResearchRequest,
@@ -27,7 +29,7 @@ use self::cache::DatabaseEntityResearchCache;
 struct HttpEntityResearchProvider {
     database: Database,
     fetcher: SafeHttpFetcher,
-    embedding: EmbeddingClient,
+    embedder: LocalEmbedder,
     chat: Option<ChatCompletionClient>,
 }
 
@@ -37,9 +39,11 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
         request: ReporterProfileRequest,
     ) -> EntityResearchFuture<ProviderResult<ReporterProfileResponse>> {
         let fetcher = self.fetcher;
-        let embedding = self.embedding.clone();
+        let embedder = self.embedder.clone();
+        let database = self.database.clone();
         Box::pin(async move {
-            let response = reporter::research_reporter(&fetcher, &embedding, request).await;
+            let response =
+                reporter::research_reporter(&database, &fetcher, &embedder, request).await;
             let provenance = response.research_sources.clone().unwrap_or_default();
             Ok(ProviderResult {
                 value: response,
@@ -175,15 +179,15 @@ impl EntityResearchProvider for HttpEntityResearchProvider {
     }
 }
 
-/// The HTTP-backed provider shared by the entity-research routes and the wiki indexer.
 pub(crate) fn entity_research_provider(
     database: Database,
     clients: ProviderClients,
+    search: SearchIndex,
 ) -> Arc<dyn EntityResearchProvider> {
     Arc::new(HttpEntityResearchProvider {
         database,
         fetcher: clients.safe_http,
-        embedding: clients.embedding,
+        embedder: search.embedder,
         chat: clients.chat,
     })
 }
@@ -191,8 +195,9 @@ pub(crate) fn entity_research_provider(
 pub(crate) fn entity_research_state(
     database: Database,
     clients: ProviderClients,
+    search: SearchIndex,
 ) -> EntityResearchState {
-    let provider = entity_research_provider(database.clone(), clients);
+    let provider = entity_research_provider(database.clone(), clients, search);
     let cache = DatabaseEntityResearchCache::new(database);
     EntityResearchState::new(Some(provider), Some(Arc::new(cache)))
 }

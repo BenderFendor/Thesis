@@ -6,7 +6,7 @@ const root = resolve(import.meta.dirname, ".."),
   maximumLines = 1_000,
   warningLines = 750,
   sourceExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".rs"]),
-  ignoredDirectories = new Set(["node_modules", ".next", ".git", "coverage", "dist", "build", "__pycache__"]),
+  ignoredDirectories = new Set(["node_modules", ".next", ".git", "coverage", "dist", "build", "target", "__pycache__"]),
   ignoredPrefixes = new Set([".agent", ".agents", ".claude", ".codex", ".continue", ".cursor", ".gemini", ".opencode", ".pi", ".roo", ".windsurf"]);
 
 const shouldSkipDirectory = (name) =>

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Print the database URL after making the local application database available.
+set -euo pipefail
+export PGCONNECT_TIMEOUT=2
+if ! command -v initdb >/dev/null && command -v pg_config >/dev/null; then
+    PATH="$(pg_config --bindir):$PATH"
+    export PATH
+fi
+
+database_url="${THESIS_RUST_DATABASE_URL:-${DATABASE_URL:-}}"
+if [[ -n "$database_url" ]]; then
+    psql "${database_url/postgresql+asyncpg:/postgresql:}" -XAtc 'SELECT 1' >/dev/null
+    printf '%s\n' "$database_url"
+    exit
+fi
+
+for command in initdb pg_ctl psql createdb node flock; do
+    command -v "$command" >/dev/null || {
+        printf 'Required command is not installed: %s\n' "$command" >&2
+        exit 1
+    }
+done
+
+data_dir="${SCOOP_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/scoop}/postgres"
+socket_dir="$data_dir/socket"
+mkdir -p "$data_dir"
+chmod 700 "$data_dir"
+exec 9>"$data_dir/launcher.lock"
+flock 9
+if [[ ! -f "$data_dir/cluster/PG_VERSION" ]]; then
+    printf 'Initializing persistent PostgreSQL in %s\n' "$data_dir" >&2
+    initdb -D "$data_dir/cluster" -A trust --encoding=UTF8 >&2
+fi
+cluster_dir="$data_dir/cluster"
+mkdir -p "$socket_dir"
+chmod 700 "$socket_dir"
+if ! pg_ctl -D "$cluster_dir" status >/dev/null 2>&1; then
+    printf 'Starting local PostgreSQL\n' >&2
+    printf -v postgres_options '%s %q' "-h '' -k" "$socket_dir"
+    pg_ctl -D "$cluster_dir" -l "$data_dir/postgres.log" -w start \
+        -o "$postgres_options" 9>&- >&2
+fi
+if [[ "$(psql -h "$socket_dir" -U "$(id -un)" -d postgres -XAtc \
+    "SELECT 1 FROM pg_database WHERE datname = 'newsdb'")" != 1 ]]; then
+    createdb -h "$socket_dir" -U "$(id -un)" newsdb
+fi
+node --input-type=module - "$socket_dir" "$(id -un)" <<'JS'
+const url = new URL('postgresql://localhost/newsdb');
+url.username = process.argv[3];
+url.searchParams.set('host', process.argv[2]);
+console.log(url.href);
+JS

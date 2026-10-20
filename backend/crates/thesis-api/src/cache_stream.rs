@@ -43,6 +43,10 @@ use utoipa::openapi::{RefOr, Schema};
 use utoipa::{IntoParams, PartialSchema, ToSchema};
 
 use crate::models::{HttpValidationError, ValidationLocation};
+mod sse_registry;
+pub use sse_registry::{
+    SseStreamCounts, SseStreamGuard, SseStreamRegistry, SseStreamSnapshot, TrackedSseStream,
+};
 
 const MAX_PENDING_INVALIDATIONS: usize = 100;
 const MAX_REFRESH_EVENTS: usize = 100;
@@ -571,6 +575,7 @@ struct CacheStreamInner {
     next_subscriber_id: u64,
     active_news_streams: u32,
     next_stream_id: u64,
+    update_count: u64,
 }
 
 /// Shared local cache and bounded transport state for cache/news/update routes.
@@ -580,6 +585,7 @@ pub struct CacheStreamState {
     refresh_provider: Option<Arc<dyn CacheRefreshProvider>>,
     news_provider: Option<Arc<dyn NewsStreamProvider>>,
     update_publisher: Option<Arc<dyn CacheUpdatePublisher>>,
+    sse_registry: SseStreamRegistry,
     clock: Arc<dyn CacheStreamClock>,
     keepalive_interval: Duration,
 }
@@ -611,10 +617,12 @@ impl CacheStreamState {
                 next_subscriber_id: 1,
                 active_news_streams: 0,
                 next_stream_id: 1,
+                update_count: 0,
             })),
             refresh_provider: None,
             news_provider: None,
             update_publisher: None,
+            sse_registry: SseStreamRegistry::new(),
             clock: Arc::new(SystemCacheStreamClock),
             keepalive_interval: DEFAULT_KEEPALIVE_INTERVAL,
         }
@@ -637,6 +645,10 @@ impl CacheStreamState {
         self.update_publisher = Some(publisher);
         self
     }
+    /// Clone the process-local registry shared by the SSE routes using this state.
+    pub fn sse_registry(&self) -> SseStreamRegistry {
+        self.sse_registry.clone()
+    }
 
     /// Use an injected clock for cache and SSE timestamps.
     pub fn with_clock(mut self, clock: Arc<dyn CacheStreamClock>) -> Self {
@@ -656,9 +668,30 @@ impl CacheStreamState {
         inner.cache = Arc::new(snapshot);
     }
 
+    /// Apply successful image backfills atomically without replacing a newer cache snapshot.
+    pub fn update_article_images(&self, images: &BTreeMap<i64, String>) {
+        if images.is_empty() {
+            return;
+        }
+        let mut inner = self.inner.lock().expect("cache state lock");
+        for article in &mut Arc::make_mut(&mut inner.cache).articles {
+            if let Some(image) = article
+                .get("id")
+                .and_then(Value::as_i64)
+                .and_then(|id| images.get(&id))
+            {
+                article["image"] = Value::String(image.clone());
+            }
+        }
+    }
+
     /// Read a shared immutable snapshot without copying its cached payload.
     pub fn snapshot(&self) -> Arc<CacheSnapshot> {
         Arc::clone(&self.inner.lock().expect("cache state lock").cache)
+    }
+    /// Return the number of successfully committed full-cache refreshes.
+    pub fn update_count(&self) -> u64 {
+        self.inner.lock().expect("cache state lock").update_count
     }
 
     /// Return the FastAPI-compatible cache status payload.
@@ -742,6 +775,7 @@ impl CacheStreamState {
                     snapshot.last_updated.clone_from(&timestamp);
                     let total_articles = snapshot.articles.len();
                     let sources_processed = snapshot.source_stats.len();
+                    inner.update_count = inner.update_count.saturating_add(1);
                     inner.cache = Arc::new(snapshot);
                     let event = json!({
                         "type": "cache_updated",
@@ -1121,10 +1155,16 @@ impl SseFrame {
     }
 }
 
-fn sse_response<S>(stream: S, keepalive_interval: Option<Duration>) -> AxumResponse
+fn sse_response<S>(
+    stream: S,
+    keepalive_interval: Option<Duration>,
+    registry: SseStreamRegistry,
+    stream_name: &'static str,
+) -> AxumResponse
 where
     S: Stream<Item = Result<Event, Infallible>> + Send + 'static,
 {
+    let stream = registry.track_stream(stream_name, stream);
     match keepalive_interval {
         Some(interval) => Sse::new(stream)
             .keep_alive(KeepAlive::new().interval(interval).text("keepalive"))
@@ -1254,9 +1294,8 @@ fn parse_news_stream_query(
             _ => {}
         }
     }
-    let category = category
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("all"));
+    let category =
+        thesis_search::category_filter::normalize_category(category.as_deref()).map(str::to_owned);
     Ok(NewsStreamParameters {
         use_cache,
         category,
@@ -1557,7 +1596,14 @@ pub(crate) async fn stream_cache_refresh(State(state): State<CacheStreamState>) 
             error_frame(&error.to_string(), state.clock.timestamp()),
         ],
     };
-    sse_response(refresh_event_stream(prefix, receiver, state), None)
+    let registry = state.sse_registry();
+
+    sse_response(
+        refresh_event_stream(prefix, receiver, state),
+        None,
+        registry,
+        "cache_refresh",
+    )
 }
 
 #[utoipa::path(
@@ -1605,9 +1651,11 @@ pub(crate) async fn stream_news(
                 cancellation: None,
                 finished: true,
             };
+            let registry = state.sse_registry();
+
             let stream =
                 news_event_stream(vec![frame], None, guard, 0, stream_id, state, started_at);
-            return sse_response(stream, None);
+            return sse_response(stream, None, registry, "news");
         }
     };
 
@@ -1656,6 +1704,8 @@ pub(crate) async fn stream_news(
             })));
         }
     }
+    let registry = state.sse_registry();
+
     let guard = NewsStreamGuard {
         state: state.clone(),
         cancellation,
@@ -1670,7 +1720,8 @@ pub(crate) async fn stream_news(
         state,
         started_at,
     );
-    let mut response = sse_response(stream, None);
+
+    let mut response = sse_response(stream, None, registry, "news");
     response
         .headers_mut()
         .insert(CONNECTION, HeaderValue::from_static("keep-alive"));
@@ -1696,6 +1747,8 @@ pub(crate) async fn stream_news(
     ))
 )]
 pub(crate) async fn updates_stream(State(state): State<CacheStreamState>) -> AxumResponse {
+    let registry = state.sse_registry();
+
     let mut subscription = state.subscribe_updates();
     let keepalive_interval = state.keepalive_interval;
     let stream = poll_fn(move |context| match subscription.poll_next(context) {
@@ -1703,7 +1756,7 @@ pub(crate) async fn updates_stream(State(state): State<CacheStreamState>) -> Axu
         Poll::Ready(None) => Poll::Ready(None),
         Poll::Pending => Poll::Pending,
     });
-    let mut response = sse_response(stream, Some(keepalive_interval));
+    let mut response = sse_response(stream, Some(keepalive_interval), registry, "updates");
     response
         .headers_mut()
         .insert(CONNECTION, HeaderValue::from_static("keep-alive"));
@@ -1743,6 +1796,7 @@ mod tests {
     use axum::response::Response;
     use axum::Router;
     use serde_json::{json, Value};
+    use std::collections::BTreeMap;
     use std::future::poll_fn;
     use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1975,6 +2029,7 @@ mod tests {
         assert_eq!(state.status().sources_with_errors, 1);
         assert_eq!(state.status().category_breakdown["World"], 2);
         assert!(!state.status().update_in_progress);
+        assert_eq!(state.update_count(), 0);
     }
 
     #[test]
@@ -2013,8 +2068,25 @@ mod tests {
                 "upstream failed".to_owned()
             ))
         );
+        assert_eq!(state.update_count(), 0);
         assert_eq!(state.snapshot(), before);
-        assert!(!state.status().update_in_progress);
+    }
+
+    #[test]
+    fn successful_refresh_increments_update_count_once() {
+        let state = CacheStreamState::new();
+        assert_eq!(state.update_count(), 0);
+        assert_eq!(state.begin_refresh(true), Ok(RefreshAdmission::Started));
+        assert_eq!(
+            state.complete_refresh(Ok(RefreshResult {
+                snapshot: fixture_snapshot(),
+            })),
+            Ok(())
+        );
+        assert_eq!(state.update_count(), 1);
+
+        state.replace_cache(fixture_snapshot());
+        assert_eq!(state.update_count(), 1);
     }
 
     #[test]
@@ -2062,6 +2134,12 @@ mod tests {
                 use_cache: true,
                 category: None,
             }
+        );
+        assert_eq!(
+            parse_news_stream_query(Some("category=%1cALL%1f"))
+                .expect("Python whitespace around sentinel")
+                .category,
+            None
         );
     }
 
@@ -2399,6 +2477,10 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["x-accel-buffering"], "no");
         let mut body = response.into_body();
+        let active = state.sse_registry().snapshot();
+        assert_eq!(active.active_streams, 1);
+        assert_eq!(active.total_streams_created, 1);
+        assert_eq!(active.streams["updates"].active, 1);
 
         let (connection_chunk, connected) = next_event(&mut body).await;
         assert_sse_field(&connection_chunk, "id", "0");
@@ -2424,6 +2506,10 @@ mod tests {
             .expect("updates stream remains open");
         assert!(keepalive.contains("keepalive"));
         drop(body);
+        let closed = state.sse_registry().snapshot();
+        assert_eq!(closed.active_streams, 0);
+        assert_eq!(closed.total_streams_created, 1);
+
         assert_eq!(state.updates_status().active_subscribers, 0);
         assert_eq!(state.updates_status().total_events_sent, 2);
     }
@@ -2480,5 +2566,29 @@ mod tests {
 
         let invalid_query = request(&app, Method::GET, "/news/stream?use_cache=invalid").await;
         assert_eq!(invalid_query.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    #[test]
+    fn image_backfill_preserves_snapshot_readers_and_unrelated_article_fields() {
+        let state = CacheStreamState::new();
+        state.replace_cache(CacheSnapshot::new(
+            vec![
+                json!({"id": 7, "image": null, "title": "Retain title"}),
+                json!({"id": 8, "image": "https://example.org/old.jpg"}),
+            ],
+            Vec::new(),
+            0.0,
+            "2026-10-19T12:00:00Z",
+        ));
+        let prior = state.snapshot();
+        state.update_article_images(&BTreeMap::from([(
+            7,
+            "https://example.org/new.jpg".to_owned(),
+        )]));
+        let current = state.snapshot();
+        assert_eq!(current.articles[0]["image"], "https://example.org/new.jpg");
+        assert_eq!(current.articles[0]["title"], "Retain title");
+        assert_eq!(current.articles[1], prior.articles[1]);
+        assert_eq!(prior.articles[0]["image"], Value::Null);
+        assert_eq!(current.last_updated, prior.last_updated);
     }
 }

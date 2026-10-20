@@ -115,7 +115,7 @@ pub(super) async fn material_context(
         potential_conflicts: analysis.potential_conflicts,
         analysis_summary: Some(analysis.summary),
         reader_warnings: Some(analysis.reader_warnings),
-        confidence: Some(analysis.confidence),
+        confidence: analysis.confidence,
         analyzed_at: Some(Utc::now().to_rfc3339()),
     })
 }
@@ -155,7 +155,7 @@ struct Analysis {
     summary: String,
     reader_warnings: Vec<String>,
     potential_conflicts: Vec<String>,
-    confidence: String,
+    confidence: Option<String>,
 }
 
 async fn analyze(
@@ -224,15 +224,16 @@ async fn analyze(
     let summary = parsed
         .get("analysis_summary")
         .and_then(Value::as_str)
-        .unwrap_or_default()
+        .map(str::trim)
+        .filter(|summary| !summary.is_empty())
+        .unwrap_or("Analysis unavailable.")
         .to_owned();
     let reader_warnings = string_array(parsed.get("reader_warnings"));
     let potential_conflicts = string_array(parsed.get("potential_conflicts"));
     let confidence = parsed
         .get("certainty")
         .and_then(Value::as_str)
-        .unwrap_or("medium")
-        .to_owned();
+        .map(str::to_owned);
     (
         Analysis {
             summary,
@@ -291,7 +292,7 @@ fn fallback_analysis(summary: &str) -> Analysis {
         summary: summary.to_owned(),
         reader_warnings: Vec::new(),
         potential_conflicts: Vec::new(),
-        confidence: "medium".to_owned(),
+        confidence: None,
     }
 }
 
@@ -506,10 +507,10 @@ mod tests {
     }
 
     #[test]
-    fn material_fallbacks_keep_exact_summary_and_empty_warning_lists() {
+    fn material_fallbacks_report_unavailability_without_inventing_confidence() {
         let analysis = fallback_analysis("LLM client not available.");
         assert_eq!(analysis.summary, "LLM client not available.");
-        assert_eq!(analysis.confidence, "medium");
+        assert_eq!(analysis.confidence, None);
         assert!(analysis.reader_warnings.is_empty());
         assert!(analysis.potential_conflicts.is_empty());
         assert_eq!(

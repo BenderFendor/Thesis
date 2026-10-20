@@ -3,11 +3,146 @@
 This catalog records behavior pinned by focused tests and their coverage limits
 for Rust news-cache, debug events, research/search, wiki, analytics, Atlas, and
 evidence APIs.
-Rust exposes 143/178 HTTP operations: 106 parity-proven, 37 registered-
-unverified, and 35 unregistered; public cutover remains 0%.
-B04 startup and database-articles tests are source-added but unrun. The B16
-proof download remains unregistered pending a locked ZIP writer and runtime
-verification.
+Acceptance follows `docs/plans/rust-rewrite/00-master-plan.md`, not exact Python
+parity. Historical route counts and unrun-test notes below are dated evidence,
+not current cutover status; FastAPI remains public.
+
+## Native cutover behavior regressions
+
+- `thesis-api/tests/websocket_protocol.rs`: all seven tests passed against real
+  loopback TCP connections. The peer-close regression requires the original code
+  and reason before EOF and confirms hub cleanup. No external service or UI.
+- `thesis-ingest/src/policy_pages.rs`: three tests passed for topic scope,
+  hidden/navigation exclusion, long pages, sibling headings, visible evidence
+  and Unicode-safe excerpts. Synthetic HTML avoids live-provider nondeterminism.
+- `thesis-server` source regression
+  `generic_about_copy_does_not_establish_a_corrections_policy`: failed before with
+  `matched_terms=[\"updated\"]`, now passes through the production scanner.
+- `thesis-api::proof_replay::tests::frozen_replay_preserves_current_owner_proposal_and_six_measurements`:
+  passed on disposable PostgreSQL with real migrations and catalog seeding.
+  The development CLI also passed20 cases/22 captures through production policy
+  and materialization. Neither execution grants independent reviewer approval.
+- Run with `cargo test --locked --manifest-path backend/Cargo.toml -p <crate> <filter>`.
+  SQLx tests require a database-creation role via `DATABASE_URL`. The CLI's
+  `--development-replay` creates/removes only its internally named database.
+
+## Rust migration continuation regressions
+
+- `backend/crates/thesis-api/tests/websocket_protocol.rs::websocket_disconnects_binary_and_oversized_messages` checks close frames for unsupported binary and oversized payloads. From the repository root, run `cargo test --manifest-path backend/Cargo.toml -p thesis-api --test websocket_protocol websocket_disconnects_binary_and_oversized_messages`. It avoids external services. Ten repeated runs passed after the writer prioritized cancellation over simultaneous outbound-channel closure.
+- `backend/crates/thesis-db/src/lib.rs::empty_schema_migrates_completely_and_is_idempotent` checks empty-schema migration against the last registered migration version and repeat application.
+- `backend/crates/thesis-db/src/search_index.rs::lexical_pages_include_unembedded_articles_without_duplicates` checks required article fixture fields and lexical paging of unembedded rows.
+- `backend/crates/thesis-db/src/search_index.rs::revision_cursor_pages_ties_and_finds_edits_to_existing_articles` checks cursor ties and edits to existing article records.
+- `backend/crates/thesis-db/src/search_index.rs::name_and_domain_candidates_enter_merge_queue_and_can_be_accepted` checks merge-queue candidates using their domain identifiers rather than resolver intrinsic IDs.
+- Run the DB tests against a disposable PostgreSQL database with `DATABASE_URL` set. These tests do not establish FastAPI parity, a fresh real-data cold start, or soak readiness.
+
+### Rust corporate evidence record normalization
+
+- Tests: `backend/crates/thesis-ingest/src/corporate.rs::tests`.
+- Run from the repository root: `cargo test --locked --manifest-path backend/Cargo.toml -p thesis-ingest corporate::tests`.
+- Covers: accepted corporate predicates, required endpoint names, default entity/document/source fields, external-ID fallback, quote retention, qualifier preservation, and exact non-exponent decimal strings.
+- Latest run: 4 tests passed.
+- Avoids: evidence database writes, acceptance evaluation, and corpus replay. The database persistence contract has a separate SQLx test below.
+
+### Corporate evidence spine persistence
+
+- Tests: `backend/crates/thesis-db/src/spine.rs::tests::captured_metadata_and_domain_entity_kinds_survive_spine_writes` and the corporate adapter tests in `backend/crates/thesis-db/src/corporate_ingest.rs`.
+- Run from the repository root with a disposable PostgreSQL URL: `DATABASE_URL=postgres://... cargo test --locked --manifest-path backend/Cargo.toml -p thesis-db spine::tests` and `DATABASE_URL=postgres://... cargo test --locked --manifest-path backend/Cargo.toml -p thesis-db corporate_ingest::tests`.
+- Covers: preserving domain entity kinds separately from constrained record kinds, generic-kind promotion, captured timestamp/status and raw bytes, corporate record normalization into candidate claims, quoted and structured observation data, idempotence, invalid-record skip, and corporate-capture SHA-256 validation.
+- Latest run: 6 `spine::tests` and 2 corporate adapter tests passed against the configured scratch PostgreSQL instance; SQLx created isolated test databases.
+- Avoids: review-gated acceptance/materialization, corpus-wide dossier projection, and the release CLI.
+
+### Full frozen evidence-corpus adapter replay
+
+- Test: `backend/crates/thesis-db/src/proof_corpus_replay.rs::every_frozen_case_replays_and_matches_its_claim_expectations`.
+- Run from the repository root with a disposable PostgreSQL URL: `DATABASE_URL=postgres://... cargo test --locked --manifest-path backend/Cargo.toml -p thesis-db proof_corpus_replay::every_frozen_case_replays_and_matches_its_claim_expectations`.
+- Covers: all 20 frozen cases and 22 captured records across corporate, article, FCC, and sponsorship adapters; capture digest validation; required and forbidden claims/endpoints; manifest aggregate counts for documents, observations, and claims; 22 documents, snapshots, observations, claims, and evidence links; no automatic claim acceptance. Direct adapter tests also cover article byline/masthead/syndication mappings and FCC ownership plus explicit sponsorship disclosures.
+- Latest run: 1 corpus SQLx test passed, and the full `thesis-db` suite passed 88 tests against isolated databases created from the configured scratch PostgreSQL instance.
+- Avoids: independent reviewer signoff, policy acceptance/materialization, CNN dossier projection, and the Python runner's CLI/report contract. Python replay remains authoritative.
+
+### Google News publisher URL decoding
+- Tests in `backend/rss_parser_rust/src/google_news.rs`: `accepts_google_news_article_paths_and_rejects_other_hosts`, `parses_only_valid_publisher_rpc_responses`, and `fetches_signature_and_decodes_publisher_url_over_http`.
+- Run from the repository root: `cargo test --manifest-path backend/Cargo.toml -p rss_parser_rust google_news`.
+- Covers: accepted article URL paths, host rejection, RPC response decoding, signature retrieval, POST request shape, and publisher URL extraction through a local HTTP server.
+- Avoids: live Google requests and full RSS catalog validation.
+
+### Rust RSS source catalog validation
+- `backend/rss_parser_rust/src/rss_catalog_validator.rs` covers required and optional catalog field types, every production catalog entry's object and URL shape, selected-name filtering, nonempty/empty feed handling, HTML response rejection, first-article domain extraction, and source-guard mismatch precedence.
+- Run from the repository root: `cargo test --manifest-path backend/Cargo.toml -p rss_parser_rust rss_catalog_validator`.
+- Avoids: external RSS requests in the production-catalog data test; the selected-entry pipeline test uses a local HTTP server. The live BBC smoke is not repeated by the test.
+
+### Rust-backed reporter feed parsing
+
+- Core tests: `thesis-ingest::feed::parser::tests::reporter_feed_parser_uses_rss_creator_and_counts_items` and `reporter_atom_parser_selects_alternate_link_and_respects_limit`.
+- PyO3-facing regressions: `backend/tests/test_reporter_source_verifier.py::test_extract_articles_reads_atom_entries`, `test_extract_articles_reads_rss_dc_creator_before_author`, and `test_source_validation_counts_entries_through_rust`.
+- Run from the repository root: `cargo test --locked --manifest-path backend/Cargo.toml -p thesis-ingest reporter`.
+- Run the Python integration from `backend/` after rebuilding and extracting the ABI3 wheel so its package precedes any installed extension: `PYTHONPATH=/tmp/rss-parser-wheel/unpacked:$PYTHONPATH .venv/bin/pytest -q tests/test_reporter_source_verifier.py`.
+- Covers: RSS `dc:creator` precedence, Atom alternate-link selection, exact entry counts, requested candidate limits including zero, and source validation through the Rust parser. The Rust suites passed 52 `thesis-ingest` tests and 29 `rss_parser_rust` tests; the Python suite passed 19 tests.
+- Avoids: live feed requests, reporter profile verification, and the full-catalog sweep.
+
+
+### Rust funding evidence adapters
+- `backend/crates/thesis-server/src/funding_job.rs` tests cover Wikidata funder/income predicates and reference tiers, USAspending exact-UEI matching plus decimal tokens beyond binary-float precision, IRS 990-PF exact decimal extraction and recipient rejection, reviewed FARA provenance/licensing/official-PDF constraints, and same-origin HTTPS redirects.
+- Run from the repository root: `cargo test --locked --manifest-path backend/Cargo.toml -p thesis-server funding_job::tests`.
+- The focused suite passed 9 tests. It avoids live provider requests and funding-job database writes; those production paths remain unverified.
+
+### Rust review route tests
+
+- `backend/crates/thesis-api/src/review.rs::tests` covers loopback-only queue access, missing-operator behavior, operator decisions, and evidence attachment.
+- Run from the repository root with a disposable PostgreSQL URL: `DATABASE_URL=<scratch PostgreSQL URL> cargo test --locked --manifest-path backend/Cargo.toml -p thesis-api review::tests`.
+- The suite passed 4 tests. The attachment regression requests a publisher URL that redirects to another host and verifies source classification uses the final URL; an operator decision still cannot bypass evidence policy.
+- Avoids live external fetches and provider access; the attachment fetcher is deterministic.
+
+
+### Rust native research and verification retrieval
+- `thesis-server`'s news-research retrieval and verification providers share `SearchIndex` and use hybrid lexical/native-vector search; neither provider calls Chroma.
+- Tests: `embedding_job::tests` (including `lexical_hybrid_search_survives_unavailable_native_embeddings`), `providers::verification::tests`, and `providers::news_research::retrieval::tests`.
+- Run from the repository root:
+  `cargo test --manifest-path backend/Cargo.toml -p thesis-server embedding_job::tests`,
+  `cargo test --manifest-path backend/Cargo.toml -p thesis-server providers::verification::tests`, and
+  `cargo test --manifest-path backend/Cargo.toml -p thesis-server providers::news_research::retrieval::tests`.
+- The suites passed 4, 7, and 2 tests, respectively. They cover lexical fallback when embeddings are unavailable, verification claim/source rules and safe web-search parsing, and native article/document projection.
+- Avoids: live LLM/research providers, vector DB, and model download. The ignored model test is separate; benchmark results are documented in `docs/Log.md`.
+
+### Rust research provider unavailable responses
+- `backend/crates/thesis-api/src/news_research.rs::tests::missing_or_unconfigured_post_returns_clear_unavailable_json` and `unconfigured_stream_emits_start_then_provider_error`.
+- Run from the repository root: `cargo test --manifest-path backend/Cargo.toml -p thesis-api news_research::tests`.
+- Covers: absent provider and provider reporting unconfigured, stable HTTP 503 JSON detail, and SSE start/error framing with `provider_unavailable` and `retryable=false`.
+- The focused suite passed 11 tests. It avoids live provider credentials, external model requests, and FastAPI public-server behavior.
+
+### Rust wiki index trigger and durable queue
+- Routes `POST /api/wiki/index/{source_name}` and `/api/wiki/index/reporters` are mounted by `thesis-api`; `thesis-server` wires durable admission, supervised provider execution, and job-ledger status.
+- Rust tests: `backend/crates/thesis-api/src/wiki_indexing.rs::tests::reporter_admission_rejects_out_of_bounds_limits_and_unknown_modes`; `backend/crates/thesis-db/src/wiki_jobs.rs::tests::duplicate_admission_claim_and_restart_preserve_pending_work` and `admission_limit_still_returns_an_existing_job`.
+- Run from the repository root: `cargo test --manifest-path backend/Cargo.toml -p thesis-api wiki::indexing::tests` and `cargo test --manifest-path backend/Cargo.toml -p thesis-db wiki_jobs::tests` (the latter requires `DATABASE_URL` for disposable PostgreSQL).
+- Covers: reporter request validation; durable typed requests, duplicate admission, exclusive claim, restart recovery, completed-run lookup, and bounded queue admission.
+- Avoids: live research-provider responses and end-to-end HTTP-to-worker persistence; PostgreSQL-backed tests were not run in this environment because `DATABASE_URL` is unset.
+
+### Rust material-interest disclosure signals
+
+- Tests in `backend/crates/thesis-api/src/disclosure.rs`: `funder_overlap_emits_provenance_and_distinguishes_foreign_principals`, `country_mentions_resolve_iso3_and_unavailable_explains_coverage_limits`, and `country_context_uses_recent_economic_events_between_mentioned_countries`.
+- Run from the repository root: `cargo test --manifest-path backend/Cargo.toml -p thesis-api disclosure::tests`.
+- Covers: stored-funder match spans and source provenance, accepted/candidate tiers, separate FARA principal classification, country alias to GDELT ISO-3 resolution, economic-event/date/country filtering, event provenance, and explicit data-coverage limitations.
+- The two offline disclosure tests passed. The full filtered invocation ran 9 tests: 7 passed; the existing funder route SQLx test and new country-context SQLx test failed before execution because `DATABASE_URL` is unset (no PostgreSQL listener at `/run/postgresql:5432`).
+- Avoids: live funding providers, live GDELT ingestion, aliases for funder names, trade/commodity datasets, and frontend rendering. The country-context integration case still requires disposable PostgreSQL before it can prove query behavior.
+
+### Funding analysis and provenance frontend tests
+
+- Tests: `frontend/features/intelligence-atlas/tests/funding-bias-panel.test.tsx`
+  and `frontend/features/intelligence-atlas/tests/atlas-schema.test.ts`.
+- Run from the repository root:
+  `npm --prefix frontend test -- --runInBand features/intelligence-atlas/tests/funding-bias-panel.test.tsx features/intelligence-atlas/tests/atlas-schema.test.ts`.
+- Covers: methodology and computed-analysis schema parsing, empty analysis state,
+  the correlation-not-causation caveat, accepted MBFC attribution and evidence
+  links, and legacy funding values labeled uncited.
+- Latest run: 2 suites and 13 tests passed.
+- Avoids: live funding providers, database reads, and source/organization page
+  rendering.
+
+## Frontend inline-edit navigation test
+
+- Test file: `frontend/__tests__/search-inline-edit.test.tsx`; case: `edits the selected message inline instead of filling the composer`.
+- Run from the repository root: `npm --prefix frontend test -- --runInBand __tests__/search-inline-edit.test.tsx`.
+- Covers: a hydrated chat message enters inline-edit mode while the main prompt composer remains empty. It injects deterministic search and workspace-navigation services.
+- Avoids: Next.js App Router runtime, network requests, and actual message persistence.
 
 ## B02 Rust news-cache and source-catalog tests
 
@@ -77,6 +212,29 @@ Route: `GET /debug/cache/articles`.
   queries, RSS refresh, and network access. Tests inject `CacheStreamState` and
   use a lazy database handle. The production server's default cache is empty
   and has no configured cache refresh provider.
+
+### Cache refresh-count diagnostics
+
+- Tests: `cache_stream::tests::successful_refresh_increments_update_count_once`,
+  `cache_stream::tests::failed_refresh_retains_old_cache_and_clears_worker_slot`,
+  and the `/debug/system/status` assertion in
+  `debug::tests::missing_debug_integrations_return_unavailable_instead_of_empty_data`.
+- Run from the repository root:
+  `cargo test --locked --manifest-path backend/Cargo.toml -p thesis-api cache_stream::tests`
+  and
+  `cargo test --locked --manifest-path backend/Cargo.toml -p thesis-api missing_debug_integrations_return_unavailable_instead_of_empty_data`.
+- Covers: count starts at zero, increments once for a committed refresh, remains
+  unchanged when a provider fails, and is exposed as available runtime diagnostic
+  data. Trusted snapshot replacement does not count as a provider refresh.
+- Avoids: partial source-cache updates, database persistence, and live RSS work.
+
+### Rust WebSocket slow-client isolation
+
+- Test: `backend/crates/thesis-api/src/websocket.rs::full_client_queue_drops_only_the_slow_client_and_preserves_payloads`.
+- Run from the repository root:
+  `cargo test --locked --manifest-path backend/Cargo.toml -p thesis-api full_client_queue_drops_only_the_slow_client_and_preserves_payloads`.
+- Covers: bounded client queues isolate a full/slow subscriber without losing delivery to healthy subscribers or changing their payloads.
+- Avoids: a live browser WebSocket session and network failure behavior.
 
 ## B04 Rust debug startup route
 
@@ -176,6 +334,19 @@ Route: `GET /debug/cache/articles`.
 - Avoids: starting `thesis-server`, generating production OpenAPI, running
   Cargo, using a database or network service, and exercising `verify.sh` shell
   wiring.
+
+## Shared Rust OpenAPI contract
+
+- Source: `backend/openapi.json`, exported by `thesis-server --openapi`; frontend
+  API types are generated in `frontend/lib/generated/openapi.ts`, and CLI request
+  construction reads the same checked-in spec.
+- Commands from the repository root: `node tools/export-openapi.mjs --check`,
+  `npm --prefix frontend run openapi:types`, `npm run cli:schema:check`,
+  `npm run cli:typecheck`, `frontend/node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json`,
+  and `npm run cli:test`.
+- Latest verification: export check, CLI schema check, both TypeScript checks,
+  and 14 CLI tests passed.
+- Avoids: live route calls, provider requests, database behavior, and FastAPI parity.
 
 ## B13 Rust analytics SQL tests
 
@@ -595,3 +766,86 @@ Route: `GET /debug/cache/articles`.
 - Avoids: live Chroma and PostgreSQL services; the tests use local HTTP fixtures, fake cluster data, and lazy database connections.
 - Execution status: Cargo tests were not run because the lock gate is closed. Formatter and Python probe results are worker-reported, not independently rerun in this documentation pass.
 
+## Rust frozen-corpus and clean-room tools
+
+- `thesis-evidence::clean_room` is exercised by `cargo test --manifest-path backend/Cargo.toml -p thesis-evidence clean_room::tests`. The tests cover multiline normalized aliases, word boundaries, explicit suppression, and excluded test paths.
+- Run the scanner from the repository root with `cargo run --locked --manifest-path backend/Cargo.toml -p thesis-evidence --bin thesis-proof-clean-room -- backend/app backend/crates`. The `Evidence spine` workflow runs it for Python and Rust evidence-spine changes. A clean scan is heuristic only; evidence mutation tests remain the clean-room behavior oracle.
+- `thesis-evidence::corpus::validate_corpus` verifies the pinned 20-case set, immutable capture hashes, no-network setting, review signoff, expectations, adapter records, and record-to-capture references. Its regression test confirms that every corpus case's missing reviewer signoff is reported rather than stopping at the first case; path traversal and capture hash/metadata checks have separate tests.
+- Run metadata validation with `cargo run --locked --manifest-path backend/Cargo.toml -p thesis-evidence --bin thesis-proof-corpus`. The current manifest reports all 20 cases as missing independent reviewer signoff and exits 2.
+- The validator CLI avoids adapter execution, database migrations, claim evaluation/materialization, dossier projection, aggregate replay counts, and end-to-end replay. The separate SQLx adapter replay test covers fixtures and aggregate counts but not reviewed acceptance or dossier projection. `backend/app/scripts/replay_evidence_corpus.py` remains authoritative until the remaining release workflow is ported and replayed in Rust.
+
+## Rust primary-source and article parser tests
+
+- Run from the repository root:
+  `cargo test --locked --manifest-path backend/Cargo.toml -p thesis-ingest` and
+  `cargo test --locked --manifest-path backend/Cargo.toml -p rss_parser_rust`.
+  The final migration verification run passed 75 ingestion tests and 29 PyO3-crate
+  tests. The affected native server suite also passed; 286 Rust tests passed in total.
+- `thesis-ingest::companies_house::tests` covers company, PSC, and officer
+  output fields, PSC URL/etag precedence, interest-range replacement, and
+  malformed list entries.
+- `thesis-ingest::irs_990::tests` covers namespaced XML, entity decoding,
+  duplicate-tag last-value behavior, field precedence, missing EIN, empty and
+  truncated input, extra roots, stray text, invalid attributes/characters, and
+  complete documents with prolog/comments/trailing whitespace.
+- `thesis-ingest::primary_source::tests` covers GLEIF relationship periods,
+  USAspending alias precedence and raw value types, FCC fallback fields, and
+  sellers.json confidentiality counts, duplicate updates, and seller order.
+- `thesis-ingest::article_records::tests` covers JSON-LD author arrays and URL
+  precedence, correction/retraction ordering, Python-compatible whitespace,
+  invalid JSON-LD, and 500-character truncation without splitting UTF-8 characters.
+- The Python boundary tests are
+  `backend/tests/test_primary_source_adapters.py::test_native_primary_source_shapes_are_normalized_without_float_midpoints`,
+  `test_article_and_sellers_parsers_keep_proof_categories_narrow`, and
+  `backend/tests/test_entity_wiki_service.py::test_parse_sellers_json_indexes_seller_ids_and_confidential_records`
+  plus `test_sellers_json_summary_cross_checks_ads_txt_seller_ids`. Rebuild the
+  ABI3 extension before running them; the focused parser/seller run passed 11 tests.
+- These tests avoid authenticated Companies House, GLEIF, IRS, USAspending, and
+  FCC requests. They verify captured-input parsing and test-service behavior;
+  Python still owns source retrieval and candidate database writes.
+
+## Shared Rust SEC company-fact selection
+
+- `thesis-ingest/src/sec_facts.rs::tests` covers annual facts without end dates,
+  annual-versus-quarterly priority, period-end then filing-date order, first-row
+  tie resolution, and tag fallback across null, empty, zero, and missing USD facts.
+- Both native organization research and Python funding research call this core.
+  The existing Python funding suite exercises the PyO3 path after rebuilding the
+  extension. No live SEC request is part of these tests.
+- A throwaway differential smoke matched 2,000 seeded captured-shape examples
+  against the previous Python selection rules. It is verification evidence,
+  not a checked-in property test or a live-provider parity claim.
+
+## RSS article projection contracts
+
+- `thesis-ingest/src/feed/parser_contract_tests.rs` exercises the production
+  article projection and source-group parser with RSS and Atom fixtures.
+- Covers RFC 822 timezone conversion, published/updated precedence, HTML
+  cleanup, image enclosure projection, audio/video exclusion, later-image
+  selection, untyped media compatibility, complete 137-entry feeds, and
+  distinct `Name - Section` source names.
+- Avoids live feeds, HTTP/resource-limit verification, and cache/feed UI
+  behavior. The Rust catalog validator's loopback test covers HTTP ingestion
+  separately.
+
+## Shared category and Google News scope contracts
+
+- `thesis-search::category_filter::tests` covers no-filter sentinels, Python's
+  control-character whitespace, Unicode whitespace, and preservation of real
+  category spelling. The native cache-stream regression also covers encoded
+  U+001C/ALL/U+001F query input.
+- `thesis-ingest::source_url_guard::tests` covers Google News scope across
+  repeated `q` parameters, punctuation and UTF-8 prefixes, plus wrong hosts and
+  keys. `providers::wiki::indexer::source_guard_tests` checks the native guard
+  outcome for scoped/unscoped aggregators, source host mismatches and aliases.
+  Catalog-validator tests cover the shared parser at that consumer.
+- The rebuilt extension passed a 500-case category differential and a 500-case
+  scope differential. A Python wrapper smoke returned a matching scoped-source
+  guard. These are throwaway runtime probes, not live feed or SSRF proofs.
+- The full locked Rust workspace passed 935 tests with 2 ignored across 25 suites.
+  A rebuilt-extension Python reference run passed 200 category/source/funding/
+  reporter tests; the retained ingestion/cache files passed 57 tests.
+- `docs/plans/rust-rewrite/test-triage.md` records the reviewed Python behaviors
+  and gaps. Two obsolete article-contract assertions were retired without changing
+  public payloads. Existing frontend browse/mapping tests passed 8 tests across
+  2 suites, including missing full text and persistence identity.

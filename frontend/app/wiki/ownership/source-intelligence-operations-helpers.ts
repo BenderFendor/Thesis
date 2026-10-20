@@ -83,9 +83,20 @@ const startParserTest = (
   setResult(null);
 };
 
+const refreshIndexedSource = async (
+  sourceName: string,
+  onSourceProfileRefresh: () => Promise<void>,
+  onRefreshAll: () => void,
+): Promise<void> => {
+  await triggerWikiIndex(sourceName);
+  await onSourceProfileRefresh();
+  onRefreshAll();
+};
+
 const indexSource = async ({
   sourceName,
   setIndexing,
+  setIndexingError,
   onSourceProfileRefresh,
   onRefreshAll,
 }: SourceIndexRequest): Promise<void> => {
@@ -93,10 +104,15 @@ const indexSource = async ({
     return;
   }
   setIndexing(true);
+  setIndexingError(null);
   try {
-    await triggerWikiIndex(sourceName);
-    await onSourceProfileRefresh();
-    onRefreshAll();
+    await refreshIndexedSource(sourceName, onSourceProfileRefresh, onRefreshAll);
+  } catch (error) {
+    if (error instanceof Error) {
+      setIndexingError(error.message);
+    } else {
+      setIndexingError(String(error));
+    }
   } finally {
     setIndexing(false);
   }

@@ -4,17 +4,26 @@ use std::error::Error;
 use indexmap::IndexMap;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
+
 use thesis_db::{sha256_hex, CalculationTraceWrite, Database, FundingBiasCatalogOutlet};
 use thesis_search::entity_id::stable_source_id;
 use thesis_search::funding_bias::{build_contingency_table, cramers_v};
 
+mod derive;
+mod merge;
+
+use derive::derive_categories;
+use merge::{merge_sparse, Merge};
+
 /// The RSS catalog, embedded at compile time: edits to
-/// `app/data/rss_sources.json` take effect only after a rebuild.
-const CATALOG_JSON: &str = include_str!("../../../app/data/rss_sources.json");
-const METHOD_VERSION: &str = "funding_bias_analysis/2.0";
+/// `data/rss_sources.json` take effect only after a rebuild.
+const CATALOG_JSON: &str = include_str!("../../../data/rss_sources.json");
+const METHOD_VERSION: &str = "funding_bias_analysis/3.0";
 const MEASUREMENT_NAME: &str = "funding_bias_association";
-const PREREGISTRATION_ID: &str = "prereg_funding_bias_methodology_v2";
-const PREREGISTRATION_TITLE: &str = "Catalog funding-type vs. MBFC bias-rating association (Rust)";
+const PREREGISTRATION_ID: &str = "prereg_funding_bias_methodology_v3";
+const PREREGISTRATION_TITLE: &str =
+    "Derived ownership category and dominant revenue stream vs. MBFC bias-rating association (Rust)";
 
 #[derive(Clone, Debug)]
 struct CatalogOutlet {
@@ -84,16 +93,22 @@ fn has_valid_feed(config: &Value) -> bool {
 
 fn methodology_specification() -> Value {
     serde_json::json!({
-        "population": "Every outlet in the local RSS catalog (app.data.rss_sources) that has both a known funding_type and a known bias_rating. Each value independently prefers an accepted evidence-spine claim (predicate funding_type / bias_rating) over the legacy SourceMetadata/rss_sources.py fallback value shown elsewhere in the Atlas. Outlets missing either value are excluded, never imputed.",
-        "measure": "A funding_type x bias_rating contingency table over the population, plus Cramer's V computed from its Pearson chi-square statistic: V = sqrt(chi2 / (n * (min(rows, cols) - 1))); chi2 = sum((observed - expected)^2 / expected) over every cell, expected[i][j] = row_total[i] * col_total[j] / n. Implemented in Rust by the thesis-search crate with f64 standard library operations; no scipy dependency.",
-        "predicates_consulted": ["funding_type", "bias_rating"],
+        "population": "Every outlet in the local RSS catalog (app.data.rss_sources) with a known bias_rating (an accepted evidence-spine claim, else the SourceMetadata value, else the catalog value) and a value on the funding axis of the analysis. Outlets missing either value are excluded and counted, never imputed.",
+        "analyses": {
+            "primary": "Derived ownership category x bias_rating. The category is computed from the ultimate owner reached through accepted and cited ownership links (directly_owns, owns_equity_in), by the same rule the Atlas dossier uses: government, private_equity, media_conglomerate, wealthy_private_owner, other_corporate. An outlet whose chain is missing or whose ultimate owner's kind is unknown is excluded, not guessed.",
+            "secondary": "Dominant revenue stream x bias_rating. The stream is the largest accepted revenue_share claim (IRS Form 990 lines) of the outlet's latest period."
+        },
+        "measure": "A contingency table per analysis plus Cramer's V from its Pearson chi-square statistic: V = sqrt(chi2 / (n * (min(rows, cols) - 1))); chi2 = sum((observed - expected)^2 / expected) over every cell, expected[i][j] = row_total[i] * col_total[j] / n. Implemented in Rust by the thesis-search crate with f64 standard library operations; no scipy dependency.",
+        "sparse_categories": "Before the statistic, the two smallest categories on the axis with the smaller smallest category are merged, repeatedly, until every expected cell count is at least 5. Every merge is reported in the result. If no axis has three categories left to merge, the result is marked not adequate and shown with that caveat.",
+        "input_tiers": "Each outlet's category carries the weakest tier of the links that decided it (verified: all accepted; cited: a cited link was needed). The tier counts are reported next to the result.",
+        "predicates_consulted": ["bias_rating", "directly_owns", "owns_equity_in", "revenue_share"],
         "algorithm_version": METHOD_VERSION,
         "limitations": [
             "MBFC bias ratings are a single rated source's own editorial judgment, not a ground-truth label for 'true' bias -- this measures agreement with MBFC's categorization, not reality.",
             "The population is this project's curated RSS catalog, not a representative or random sample of all media outlets.",
-            "Funding-type categories (public/commercial/non-profit/state-funded/independent) were largely hand-classified in the legacy catalog, not sourced from one consistent registry.",
-            "An association statistic, even a large Cramer's V, shows correlation, not that funding causes a given bias rating -- confounds like country, language, and outlet size are not controlled for.",
-            "Chi-square and Cramer's V are unreliable when any expected cell count is below roughly 5; small categories should be read with that caveat, not merged after the fact to inflate the statistic.",
+            "Only outlets with a derivable ownership category enter the primary analysis, and ownership evidence is gathered unevenly (large and well-documented owners first), so the sample is selected by data availability.",
+            "Revenue streams come from Form 990 filings and exist only for US nonprofit outlets; the secondary analysis describes that group, not the catalog.",
+            "An association statistic, even a large Cramer's V, shows correlation, not that funding or ownership causes a given bias rating -- confounds like country, language, and outlet size are not controlled for.",
             "Cramer's V is a biased estimator at small n (it tends to overstate association); no small-sample bias correction (e.g. Bergsma 2013) is applied here."
         ],
         "interpretation_bands": {
@@ -192,6 +207,140 @@ fn round_six(value: Option<f64>) -> Option<f64> {
     value.map(|value| (value * 1_000_000.0).round_ties_even() / 1_000_000.0)
 }
 
+/// One outlet's value on a funding axis, with the tier of the evidence behind it.
+struct Observation {
+    outlet: String,
+    value: String,
+    tier: &'static str,
+    bias: String,
+}
+
+/// One analysis: a contingency table over merged categories, its statistic, and how it was reached.
+struct Analysis {
+    axis: &'static str,
+    outlets: Vec<String>,
+    rows: Vec<String>,
+    cols: Vec<String>,
+    table: Vec<Vec<u64>>,
+    statistic: thesis_search::funding_bias::CramersVResult,
+    merges: Vec<Merge>,
+    adequate: bool,
+    tiers: BTreeMap<&'static str, usize>,
+    fingerprint: Vec<(String, String, &'static str, String)>,
+}
+
+fn analyze(axis: &'static str, observations: &[Observation]) -> Result<Analysis, Box<dyn Error>> {
+    let pairs = observations
+        .iter()
+        .map(|observation| (observation.value.clone(), observation.bias.clone()))
+        .collect::<Vec<_>>();
+    let merged = merge_sparse(&pairs, axis, "bias_rating");
+    let (rows, cols, table) = build_contingency_table(&merged.pairs);
+    let statistic = cramers_v(&table)?;
+    let mut tiers = BTreeMap::new();
+    for observation in observations {
+        *tiers.entry(observation.tier).or_insert(0) += 1;
+    }
+    let mut fingerprint = observations
+        .iter()
+        .map(|observation| {
+            (
+                observation.outlet.clone(),
+                observation.value.clone(),
+                observation.tier,
+                observation.bias.clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    fingerprint.sort();
+    Ok(Analysis {
+        axis,
+        outlets: observations
+            .iter()
+            .map(|observation| observation.outlet.clone())
+            .collect(),
+        rows,
+        cols,
+        table,
+        statistic,
+        merges: merged.merges,
+        adequate: merged.adequate,
+        tiers,
+        fingerprint,
+    })
+}
+
+impl Analysis {
+    /// The statistic's own note, or the caveat that expected counts stayed below 5 after merging.
+    fn note(&self) -> Option<String> {
+        self.statistic.note.map(str::to_owned).or_else(|| {
+            (!self.adequate).then(|| {
+                "Expected cell counts stay below 5 even after merging categories; read the table as a description of these outlets, not as a reliable association.".to_owned()
+            })
+        })
+    }
+
+    fn result(&self) -> Value {
+        let chi_square = round_six(self.statistic.chi_square);
+        let cramers_v = round_six(self.statistic.cramers_v);
+        serde_json::json!({
+            "axis": self.axis,
+            "n": self.statistic.n,
+            "table": self.table,
+            "rows": self.rows,
+            "cols": self.cols,
+            "chi_square": chi_square,
+            "degrees_of_freedom": self.statistic.degrees_of_freedom,
+            "cramers_v": cramers_v,
+            "interpretation": interpretation(cramers_v),
+            "note": self.note(),
+            "adequate": self.adequate,
+            "merges": self.merges,
+            "input_tiers": self.tiers,
+        })
+    }
+}
+
+/// Primary observations: outlets whose ownership category could be derived.
+fn ownership_observations(
+    population: &[thesis_db::FundingBiasSample],
+    entities: &BTreeMap<String, String>,
+    derived: &std::collections::HashMap<String, derive::Derived>,
+) -> Vec<Observation> {
+    population
+        .iter()
+        .filter_map(|sample| {
+            let found = derived.get(entities.get(&sample.name)?)?;
+            Some(Observation {
+                outlet: sample.name.clone(),
+                value: found.category.to_owned(),
+                tier: found.tier,
+                bias: sample.bias_rating.clone(),
+            })
+        })
+        .collect()
+}
+
+/// Secondary observations: outlets with an accepted revenue mix.
+fn revenue_observations(
+    population: &[thesis_db::FundingBiasSample],
+    entities: &BTreeMap<String, String>,
+    streams: &std::collections::HashMap<String, thesis_db::DominantStream>,
+) -> Vec<Observation> {
+    population
+        .iter()
+        .filter_map(|sample| {
+            let stream = streams.get(entities.get(&sample.name)?)?;
+            Some(Observation {
+                outlet: sample.name.clone(),
+                value: stream.stream.clone(),
+                tier: "verified",
+                bias: sample.bias_rating.clone(),
+            })
+        })
+        .collect()
+}
+
 pub async fn run(database: &Database) -> Result<FundingBiasRunSummary, Box<dyn Error>> {
     let specification = methodology_specification();
     let specification_hash = sha256_hex(canonical_json(&specification).as_bytes());
@@ -214,44 +363,36 @@ pub async fn run(database: &Database) -> Result<FundingBiasRunSummary, Box<dyn E
         })
         .collect::<Vec<_>>();
     let population = database.funding_bias_population(&catalog).await?;
-    let pairs = population
+    let outlet_ids = population
         .iter()
-        .map(|sample| (sample.funding_type.clone(), sample.bias_rating.clone()))
+        .map(|sample| stable_source_id(&sample.name))
         .collect::<Vec<_>>();
-    let (rows, cols, table) = build_contingency_table(&pairs);
-    let statistic = cramers_v(&table)?;
-    let chi_square = round_six(statistic.chi_square);
-    let cramers_v = round_six(statistic.cramers_v);
-    let association_label = interpretation(cramers_v);
-
-    let mut fingerprint = population
+    let by_outlet_id = database.outlet_entity_ids(&outlet_ids).await?;
+    let entities = population
         .iter()
-        .map(|sample| {
-            (
-                sample.name.clone(),
-                sample.funding_type.clone(),
-                sample.bias_rating.clone(),
-            )
+        .filter_map(|sample| {
+            let entity = by_outlet_id.get(&stable_source_id(&sample.name))?;
+            Some((sample.name.clone(), entity.clone()))
         })
-        .collect::<Vec<_>>();
-    fingerprint.sort();
-    let fingerprint = Value::Array(
-        fingerprint
-            .into_iter()
-            .map(|(name, funding_type, bias_rating)| {
-                Value::Array(vec![
-                    Value::String(name),
-                    Value::String(funding_type),
-                    Value::String(bias_rating),
-                ])
-            })
-            .collect(),
-    );
+        .collect::<BTreeMap<_, _>>();
+    let entity_ids = entities.values().cloned().collect::<Vec<_>>();
+    let derived = derive_categories(&entity_ids, &database.ownership_inputs().await?);
+    let streams = database.dominant_revenue_streams(&entity_ids).await?;
+
+    let primary = analyze(
+        "ownership_category",
+        &ownership_observations(&population, &entities, &derived),
+    )?;
+    let secondary = analyze(
+        "dominant_revenue_stream",
+        &revenue_observations(&population, &entities, &streams),
+    )?;
+
     let identity = Value::Array(vec![
         Value::String(MEASUREMENT_NAME.to_owned()),
         Value::String(PREREGISTRATION_ID.to_owned()),
         Value::String(METHOD_VERSION.to_owned()),
-        fingerprint,
+        serde_json::json!([primary.fingerprint, secondary.fingerprint]),
     ]);
     let trace_digest = sha256_hex(canonical_json(&identity).as_bytes());
     let trace_id = format!("calc_{}", &trace_digest[..32]);
@@ -261,20 +402,15 @@ pub async fn run(database: &Database) -> Result<FundingBiasRunSummary, Box<dyn E
         .collect::<Vec<_>>();
     claim_ids.sort();
     claim_ids.dedup();
-    let result = serde_json::json!({
-        "n": statistic.n,
-        "table": table,
-        "chi_square": chi_square,
-        "degrees_of_freedom": statistic.degrees_of_freedom,
-        "cramers_v": cramers_v,
-        "interpretation": association_label,
-        "note": statistic.note,
-    });
+    let mut result = primary.result();
+    result["secondary"] = secondary.result();
+    result["excluded_without_ownership_category"] =
+        Value::from(population.len() - primary.outlets.len());
     let subgraph = serde_json::json!({
         "preregistration_id": PREREGISTRATION_ID,
-        "population_outlets": population.iter().map(|sample| sample.name.clone()).collect::<Vec<_>>(),
-        "rows": rows,
-        "cols": cols,
+        "population_outlets": primary.outlets,
+        "rows": primary.rows,
+        "cols": primary.cols,
     });
     let mut traces = database
         .persist_calculation_traces(vec![CalculationTraceWrite {
@@ -289,18 +425,18 @@ pub async fn run(database: &Database) -> Result<FundingBiasRunSummary, Box<dyn E
     let trace = traces
         .pop()
         .ok_or("calculation trace insert did not return a trace")?;
-
+    let cramers_v = round_six(primary.statistic.cramers_v);
     Ok(FundingBiasRunSummary {
         preregistration_id: PREREGISTRATION_ID.to_owned(),
         trace_id: trace.id,
-        population_size: population.len(),
-        n: statistic.n,
-        rows: statistic.rows,
-        cols: statistic.cols,
-        chi_square,
-        degrees_of_freedom: statistic.degrees_of_freedom,
+        population_size: primary.outlets.len(),
+        n: primary.statistic.n,
+        rows: primary.statistic.rows,
+        cols: primary.statistic.cols,
+        chi_square: round_six(primary.statistic.chi_square),
+        degrees_of_freedom: primary.statistic.degrees_of_freedom,
         cramers_v,
-        interpretation: association_label,
+        interpretation: interpretation(cramers_v),
     })
 }
 
@@ -309,6 +445,28 @@ mod tests {
     use super::{canonical_json, catalog_sources, interpretation, round_six};
     use serde_json::json;
     use thesis_search::entity_id::stable_source_id;
+
+    #[test]
+    fn an_inadequate_table_carries_the_small_count_caveat_in_its_note() {
+        let observation = |outlet: &str, value: &str, bias: &str| super::Observation {
+            outlet: outlet.to_owned(),
+            value: value.to_owned(),
+            tier: "verified",
+            bias: bias.to_owned(),
+        };
+        let analysis = super::analyze(
+            "ownership_category",
+            &[
+                observation("a", "government", "Center"),
+                observation("b", "other_corporate", "Left"),
+            ],
+        )
+        .expect("analysis");
+        assert!(!analysis.adequate);
+        assert!(analysis.result()["note"]
+            .as_str()
+            .is_some_and(|note| note.contains("below 5")));
+    }
 
     #[test]
     fn catalog_deduplicates_editions_by_the_first_source_name() {

@@ -106,6 +106,26 @@ async fn websocket_accepts_ignores_text_broadcasts_in_order_and_cleans_up() {
 
     server.shutdown().await;
 }
+
+#[tokio::test]
+async fn websocket_flushes_the_peer_close_response_before_tcp_disconnect() {
+    let hub = WebSocketHub::new();
+    let (address, server) = start_server(hub.clone()).await;
+    let ready = json!({"type": "ready"});
+    let mut client = connect_registered(address, &hub, &ready).await;
+    let payload = b"\x03\xe8smoke-complete";
+    send_client_frame(&mut client, 0x8, payload).await;
+    let (opcode, response) = timeout(Duration::from_secs(2), read_server_frame(&mut client))
+        .await
+        .expect("close handshake deadline")
+        .expect("server sends a Close before TCP EOF");
+    assert_eq!(opcode, 0x8);
+    assert_eq!(response, payload, "preserve peer close code and reason");
+    wait_for_disconnect(&mut client).await;
+    wait_for_unsubscribe(&hub, &ready).await;
+    server.shutdown().await;
+}
+
 #[tokio::test]
 async fn websocket_disconnects_binary_and_oversized_messages() {
     let hub = WebSocketHub::new();

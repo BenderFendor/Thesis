@@ -31,11 +31,11 @@ async fn load_discovery_articles_since(
     limit: i64,
 ) -> Result<Vec<DiscoveryArticleRecord>, sqlx::Error> {
     sqlx::query_as::<_, DiscoveryArticleRecord>(
-        "SELECT id, title, source, source_id, summary, image_url, \
+        "SELECT id::bigint AS id, title, source, source_id, summary, image_url, \
                 published_at::timestamptz AS published_at, category, url, content, author, \
                 COALESCE(authors, ARRAY[]::text[]) AS authors, credibility \
          FROM articles \
-         WHERE published_at >= $1 AND content IS NOT NULL \
+         WHERE published_at >= $1 \
          ORDER BY published_at DESC, id DESC LIMIT $2",
     )
     .bind(since)
@@ -52,7 +52,7 @@ async fn load_discovery_articles_by_ids(
         return Ok(Vec::new());
     }
     sqlx::query_as::<_, ArticleRecordById>(
-        "SELECT id, title, source, source_id, summary, image_url, \
+        "SELECT id::bigint AS id, title, source, source_id, summary, image_url, \
                 published_at::timestamptz AS published_at, category, url, content, author, \
                 COALESCE(authors, ARRAY[]::text[]) AS authors, credibility \
          FROM articles WHERE id = ANY($1) ORDER BY id ASC",
@@ -80,7 +80,7 @@ async fn list_article_gdelt_events_by_article_ids(
         return Ok(Vec::new());
     }
     sqlx::query_as::<_, ArticleGdeltEventRecord>(
-        "SELECT id, article_id, event_root_code, tone, goldstein_scale \
+        "SELECT id::bigint AS id, article_id::bigint AS article_id, event_root_code, tone, goldstein_scale \
          FROM gdelt_events WHERE article_id = ANY($1) \
          ORDER BY published_at DESC, id DESC",
     )
@@ -528,6 +528,39 @@ async fn persist_story_lineage_in_transaction(
 
 #[cfg(test)]
 mod tests {
+    #[sqlx::test(migrations = "./migrations")]
+    async fn recent_articles_include_those_without_stored_full_text(pool: sqlx::PgPool) {
+        // Feeds give a summary; full text is fetched on demand, so `content` is normally NULL and
+        // title-based clustering must still see the article.
+        let database = crate::Database::from_pool(pool);
+        let published = chrono::Utc::now().naive_utc();
+        database
+            .upsert_articles(&[crate::ArticleUpsert {
+                url: "https://e.org/no-content".to_owned(),
+                title: "A headline".to_owned(),
+                source: "S".to_owned(),
+                country: None,
+                summary: None,
+                image_url: None,
+                published_at: published,
+                category: None,
+                author: None,
+                authors: Vec::new(),
+                author_urls: Vec::new(),
+                tags: Vec::new(),
+                mentioned_countries: Vec::new(),
+            }])
+            .await
+            .expect("article");
+        let since = chrono::Utc::now() - chrono::Duration::hours(1);
+        let rows = database
+            .load_discovery_articles_since(since, 10)
+            .await
+            .expect("rows");
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].content.is_none());
+    }
+
     use super::*;
     use serde_json::json;
 

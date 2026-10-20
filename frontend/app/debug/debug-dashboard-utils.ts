@@ -100,10 +100,13 @@ const selectedNumberValueChange = (setter: (value: number) => void) => (value: s
 };
 
 const sourceStatsRowKey = (source: SourceStats): string =>
-  `${source.name}-${source.category}-${source.country}-${source.url}`;
+  `${source.name}-${source.category}-${source.country}`;
 
 const sourceStatusTone = (status: SourceStats["status"]): string => {
   switch (status) {
+    case "pending": {
+      return "text-muted-foreground";
+    }
     case "success": {
       return "text-emerald-600 dark:text-emerald-400";
     }

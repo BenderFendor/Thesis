@@ -21,7 +21,7 @@ const SourcesTable = ({ sources }: Readonly<{ sources: readonly ReadonlySourceSt
     <SourceTableHeader />
     <TableBody>
       {sources.map((source) => (
-        <SourceRow key={`${source.name}-${source.url}`} source={source} />
+        <SourceRow key={source.name} source={source} />
       ))}
     </TableBody>
   </Table>
@@ -95,6 +95,7 @@ const SourceIdentity = ({ source }: Readonly<{ source: ReadonlySourceStats }>) =
 const SourceStatus = ({ status }: Readonly<{ status: SourceStats["status"] }>) => {
   const statusDetails = {
     error: { className: "text-red-400", label: "Issue" },
+    pending: { className: "text-muted-foreground", label: "Awaiting refresh" },
     success: { className: "text-emerald-400", label: "Healthy" },
     warning: { className: "text-amber-400", label: "Needs review" },
   }[status] ?? { className: "text-red-400", label: "Issue" };

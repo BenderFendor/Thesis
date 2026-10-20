@@ -1,18 +1,28 @@
 import { describe, expect, it } from "@jest/globals";
+import type { GlobalNavigationServices } from "@/components/global-navigation";
 import { screen, waitFor } from "@testing-library/react";
 import NewsResearchPage from "@/app/search/page";
 import type { NewsResearchPageServices } from "@/app/search/page";
 import { renderWithQueryClient } from "@/test-utils/render-with-query-client";
 import userEvent from "@testing-library/user-event";
 
-const navigationServices: NewsResearchPageServices = {
-    getRouter: () => ({ replace: (_href: string): void => undefined }),
-    getSearchParams: () => new URLSearchParams(),
-  },
+const appNavigationServices: GlobalNavigationServices = {
+  usePathname: () => "/search",
+  useRouter: () => ({
+    push: (_href: string): void => undefined,
+    replace: (_href: string): void => undefined,
+  }),
+},
   renderInlineEditPage = async (): Promise<HTMLElement> => {
-    renderWithQueryClient(<NewsResearchPage services={navigationServices} />);
+    renderWithQueryClient(
+      <NewsResearchPage navigationServices={appNavigationServices} services={researchServices} />,
+    );
     await screen.findByRole("button", { name: "Edit" });
     return screen.getByPlaceholderText("Ask a question and press Enter...");
+  },
+  researchServices: NewsResearchPageServices = {
+    getRouter: () => ({ replace: (_href: string): void => undefined }),
+    getSearchParams: () => new URLSearchParams(),
   },
   seedInlineEditChat = (): void => {
     globalThis.localStorage.clear();

@@ -120,13 +120,12 @@ if [[ -d "$storage_parent" ]]; then
 	fi
 fi
 
-for command_name in node npm cargo uv pg_isready ss; do
+for command_name in node npm cargo pg_isready ss; do
 	check_command "$command_name"
 done
 
-check_file "$ROOT_DIR/backend/.venv/bin/python" "backend Python environment"
 check_file "$ROOT_DIR/frontend/node_modules/.bin/next" "frontend dependencies"
-check_file "$ROOT_DIR/backend/rss_parser_rust/Cargo.toml" "Rust parser manifest"
+check_file "$ROOT_DIR/backend/crates/thesis-server/Cargo.toml" "Rust server manifest"
 
 if ! command -v pg_isready >/dev/null 2>&1; then
 	printf '[warn] cannot inspect PostgreSQL readiness because pg_isready is unavailable.\n'
@@ -138,8 +137,6 @@ fi
 
 check_port 3100 "frontend"
 check_port 8100 "backend"
-check_port 8101 "Chroma"
-check_port 8102 "embedding service"
 
 if (( failures > 0 )); then
 	printf 'Flagship demo preflight failed with %s blocking issue(s).\n' "$failures" >&2

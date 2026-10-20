@@ -101,6 +101,7 @@ const checksForScope = (scope, config) => config.profiles[scope].map((id) => {
 /** @param {{config: VerificationPolicy, repositoryRoot: string, scope: "path"|"task"|"changed"|"repo", measure: () => Promise<Record<string, unknown>>}} options @returns {Promise<VerifyResult>} */
 const verify = async ({ config, repositoryRoot, scope, measure }) => {
   const trackedBefore = await trackedStatus(repositoryRoot);
+  const checksPending = runChecks(checksForScope(scope, config), repositoryRoot, checkConcurrency());
   let measurement;
   try {
     const record = await measure(),
@@ -110,7 +111,7 @@ const verify = async ({ config, repositoryRoot, scope, measure }) => {
   } catch (error) {
     measurement = { message: error instanceof Error ? error.message : String(error), status: "analyzer_error" };
   }
-  const checks = await runChecks(checksForScope(scope, config), repositoryRoot, checkConcurrency());
+  const checks = await checksPending;
   const trackedAfter = await trackedStatus(repositoryRoot),
    checksPassed = checks.every((check) => check.status === "passed"),
    worktreeClean = trackedBefore === trackedAfter;

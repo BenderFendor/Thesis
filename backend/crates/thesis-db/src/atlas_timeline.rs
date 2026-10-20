@@ -124,17 +124,17 @@ impl Database {
                       relationship.recorded_at, relationship.retracted_at,
                       relationship.acceptance_policy_version, relationship.status,
                       relationship.lifecycle_state, relationship.materialized_at,
-                      COALESCE(ARRAY_AGG(DISTINCT link.claim_id ORDER BY link.claim_id)
-                          FILTER (WHERE link.claim_id IS NOT NULL), ARRAY[]::varchar[]) AS claim_ids,
-                      COUNT(DISTINCT evidence.observation_id)::bigint AS evidence_count
+                      COALESCE((SELECT ARRAY_AGG(DISTINCT link.claim_id ORDER BY link.claim_id)
+                                FROM relationship_claim_links AS link
+                                WHERE link.relationship_id = relationship.id),
+                               ARRAY[]::varchar[]) AS claim_ids,
+                      (SELECT COUNT(DISTINCT evidence.observation_id)::bigint
+                       FROM relationship_claim_links AS link
+                       JOIN claim_evidence_links AS evidence ON evidence.claim_id = link.claim_id
+                       WHERE link.relationship_id = relationship.id) AS evidence_count
                FROM selected_edges AS relationship
                JOIN evidence_entities AS subject ON subject.id = relationship.subject_entity_id
                JOIN evidence_entities AS owner ON owner.id = relationship.object_entity_id
-               LEFT JOIN relationship_claim_links AS link ON link.relationship_id = relationship.id
-               LEFT JOIN claim_evidence_links AS evidence ON evidence.claim_id = link.claim_id
-               GROUP BY relationship.outlet_entity_id, relationship.outlet_name,
-                        relationship.outlet_catalog_key, relationship.depth,
-                        relationship.id, subject.id, owner.id
                ORDER BY relationship.outlet_name, relationship.depth, relationship.id"#,
         )
         .bind(outlet_names)
@@ -142,5 +142,41 @@ impl Database {
         .bind(now)
         .fetch_all(&self.pool)
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sqlx::PgPool;
+
+    use crate::Database;
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn ownership_chain_loads_for_an_outlet_with_an_owner(pool: PgPool) {
+        sqlx::raw_sql(
+            "INSERT INTO evidence_entities (id, record_kind, entity_kind, canonical_name, status, privacy_scope, created_at, updated_at) VALUES \
+               ('ent_outlet', 'publication', 'publication', 'Example Outlet', 'accepted', 'public', NOW(), NOW()), \
+               ('ent_owner', 'legal_entity', 'legal_entity', 'Example Owner Inc', 'accepted', 'public', NOW(), NOW()); \
+             INSERT INTO entity_external_ids (entity_id, scheme, value, merge_authority, created_at) VALUES \
+               ('ent_outlet', 'rss_catalog_key', 'outlet:abc123', 'candidate_only', NOW()); \
+             INSERT INTO accepted_relationships (id, subject_entity_id, predicate, object_entity_id, qualifiers, recorded_at, materialized_at, acceptance_policy_version, status, lifecycle_state, relationship_hash) VALUES \
+               ('rel_1', 'ent_outlet', 'directly_owns', 'ent_owner', '{}', NOW() - INTERVAL '1 day', NOW(), 'v1', 'accepted', 'current', 'hash_1');",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed ownership graph");
+        let database = Database { pool };
+
+        let edges = database
+            .load_atlas_reporter_ownership_data(&["Example Outlet".to_owned()])
+            .await
+            .expect("ownership query runs against a populated graph");
+
+        assert_eq!(edges.len(), 1);
+        assert_eq!(edges[0].subject_name, "Example Outlet");
+        assert_eq!(edges[0].object_name, "Example Owner Inc");
+        assert_eq!(edges[0].chain_depth, 0);
+        assert_eq!(edges[0].evidence_count, 0);
+        assert!(edges[0].claim_ids.is_empty());
     }
 }

@@ -13,6 +13,9 @@ frontend/.vercel
 frontend/out
 backend/dist
 backend/build
+backend/target
+runtime-data
+.runlocal
 
 # Caches
 .ruff_cache
@@ -40,9 +43,8 @@ yarn-debug.log*
 yarn-error.log*
 
 # Environment
-.env
-.env.local
-.env.*.local
+**/.env
+**/.env.*
 
 # Testing
 coverage

@@ -1,5 +1,6 @@
 use std::future::{Future, IntoFuture};
 use std::io;
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::Router;
@@ -21,11 +22,14 @@ pub(crate) async fn serve_until_shutdown(
     drain_timeout: Duration,
 ) -> io::Result<ServeExit> {
     let (shutdown, shutdown_rx) = oneshot::channel();
-    let server = axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            let _ = shutdown_rx.await;
-        })
-        .into_future();
+    let server = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        let _ = shutdown_rx.await;
+    })
+    .into_future();
     tokio::pin!(server);
 
     tokio::select! {

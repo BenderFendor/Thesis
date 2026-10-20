@@ -1,7 +1,16 @@
+#[path = "organization_identity.rs"]
+mod identity;
+#[path = "organization_wikipedia.rs"]
+mod wikipedia;
+
+use identity::{official_site_matches, resolve_wikidata};
+use wikipedia::search_wikipedia;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use thesis_api::entity_research::OrganizationResearchResponse;
+use thesis_ingest::sec_facts::{first_sec_fact, latest_sec_fact};
 
 use crate::providers::SafeHttpFetcher;
 
@@ -22,475 +31,13 @@ pub(super) struct OrganizationFacts {
     pub(super) wikidata_url: Option<String>,
 }
 
-#[derive(Clone, Copy)]
-struct KnownOrganization {
-    key: &'static str,
-    name: &'static str,
-    org_type: Option<&'static str>,
-    funding_type: Option<&'static str>,
-    parent: Option<&'static str>,
-    ownership_percentage: Option<&'static str>,
-    funding_sources: &'static [&'static str],
-    cik: Option<&'static str>,
-    description: &'static str,
-    media_bias_rating: Option<&'static str>,
-    factual_reporting: Option<&'static str>,
-}
-
-const KNOWN_ORGANIZATIONS: &[KnownOrganization] = &[
-    KnownOrganization {
-        key: "bbc",
-        name: "BBC",
-        org_type: Some("public broadcaster"),
-        funding_type: Some("public"),
-        parent: None,
-        ownership_percentage: None,
-        funding_sources: &["license fee", "government grant"],
-        cik: None,
-        description: "British Broadcasting Corporation, UK public broadcaster",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "cnn",
-        name: "CNN",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Warner Bros. Discovery"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Cable News Network, American news channel",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "fox news",
-        name: "Fox News",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Fox Corporation"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American conservative news channel",
-        media_bias_rating: Some("right"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "new york times",
-        name: "The New York Times",
-        org_type: Some("publisher"),
-        funding_type: Some("commercial"),
-        parent: Some("The New York Times Company"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: Some("0000071691"),
-        description: "American newspaper of record",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "washington post",
-        name: "The Washington Post",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Nash Holdings (Jeff Bezos)"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American newspaper based in Washington D.C.",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "npr",
-        name: "NPR",
-        org_type: Some("nonprofit"),
-        funding_type: Some("non-profit"),
-        parent: None,
-        ownership_percentage: None,
-        funding_sources: &["corporate sponsorships", "member station dues", "grants"],
-        cik: None,
-        description: "National Public Radio, American non-profit media organization",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("very-high"),
-    },
-    KnownOrganization {
-        key: "reuters",
-        name: "Reuters",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Thomson Reuters"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "International news organization",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("very-high"),
-    },
-    KnownOrganization {
-        key: "associated press",
-        name: "Associated Press",
-        org_type: None,
-        funding_type: Some("non-profit"),
-        parent: None,
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American non-profit news agency",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("very-high"),
-    },
-    KnownOrganization {
-        key: "al jazeera",
-        name: "Al Jazeera",
-        org_type: None,
-        funding_type: Some("state-funded"),
-        parent: Some("Al Jazeera Media Network (Qatar)"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Qatari state-funded news network",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "rt",
-        name: "RT (Russia Today)",
-        org_type: None,
-        funding_type: Some("state-funded"),
-        parent: Some("Russian Government"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Russian state-controlled international news network",
-        media_bias_rating: Some("right"),
-        factual_reporting: Some("very-low"),
-    },
-    KnownOrganization {
-        key: "abc news",
-        name: "ABC News",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("The Walt Disney Company"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American broadcast news division of ABC",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "american spectator",
-        name: "American Spectator",
-        org_type: None,
-        funding_type: Some("non-profit"),
-        parent: Some("American Spectator Foundation"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Conservative American magazine (501(c)(3))",
-        media_bias_rating: Some("right"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "axios",
-        name: "Axios",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Cox Enterprises"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American news website focused on business, politics, tech",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "big think",
-        name: "Big Think",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Freethink Media"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Knowledge platform covering science, philosophy, innovation",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "bloomberg",
-        name: "Bloomberg",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Bloomberg L.P."),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American financial, software, and media company",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "cbc",
-        name: "CBC",
-        org_type: None,
-        funding_type: Some("public"),
-        parent: Some("Canadian Broadcasting Corporation"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Canadian public broadcaster",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "hacker news",
-        name: "Hacker News",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Y Combinator"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Social news site focused on computer science and entrepreneurship",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "ign",
-        name: "IGN",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Ziff Davis"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American video game and entertainment media company",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "le monde",
-        name: "Le Monde",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Groupe Le Monde"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "French daily newspaper of record",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "mother jones",
-        name: "Mother Jones",
-        org_type: None,
-        funding_type: Some("non-profit"),
-        parent: Some("Foundation for National Progress"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American non-profit investigative journalism magazine",
-        media_bias_rating: Some("left"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "national geographic",
-        name: "National Geographic",
-        org_type: Some("media brand"),
-        funding_type: Some("commercial"),
-        parent: Some("National Geographic Partners (Disney 73%)"),
-        ownership_percentage: Some("73%"),
-        funding_sources: &[],
-        cik: None,
-        description: "American magazine and media brand",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("very-high"),
-    },
-    KnownOrganization {
-        key: "national post",
-        name: "National Post",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Postmedia Network"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "Canadian English-language newspaper",
-        media_bias_rating: Some("center-right"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "national review",
-        name: "National Review",
-        org_type: None,
-        funding_type: Some("non-profit"),
-        parent: Some("National Review Institute"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American conservative magazine (501(c)(3) since 2015)",
-        media_bias_rating: Some("right"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "realclearpolitics",
-        name: "RealClearPolitics",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Real Clear Holdings LLC"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American political news aggregator",
-        media_bias_rating: Some("center-right"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "reason",
-        name: "Reason",
-        org_type: None,
-        funding_type: Some("non-profit"),
-        parent: Some("Reason Foundation"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American libertarian magazine (501(c)(3))",
-        media_bias_rating: Some("libertarian"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "the atlantic",
-        name: "The Atlantic",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Emerson Collective"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American magazine covering politics, culture, international affairs",
-        media_bias_rating: Some("center-left"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "the dispatch",
-        name: "The Dispatch",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Dispatch Media Inc."),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American center-right digital media company",
-        media_bias_rating: Some("center-right"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "the economist",
-        name: "The Economist",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("The Economist Group"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "British weekly international affairs newspaper",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "the guardian",
-        name: "The Guardian",
-        org_type: None,
-        funding_type: Some("trust-owned"),
-        parent: Some("Scott Trust Limited"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "British daily newspaper owned by the Scott Trust",
-        media_bias_rating: Some("left"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "the nation",
-        name: "The Nation",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("The Nation Company, L.P."),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American progressive weekly magazine",
-        media_bias_rating: Some("left"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "variety",
-        name: "Variety",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Penske Media Corporation"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American entertainment trade magazine",
-        media_bias_rating: Some("center"),
-        factual_reporting: Some("high"),
-    },
-    KnownOrganization {
-        key: "washington times",
-        name: "Washington Times",
-        org_type: None,
-        funding_type: Some("commercial"),
-        parent: Some("Operations Holdings (Unification Church)"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American daily newspaper",
-        media_bias_rating: Some("right"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "democracy now!",
-        name: "Democracy Now!",
-        org_type: None,
-        funding_type: Some("non-profit"),
-        parent: Some("Democracy Now! Productions"),
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American non-profit daily news program",
-        media_bias_rating: Some("left"),
-        factual_reporting: Some("mixed"),
-    },
-    KnownOrganization {
-        key: "warner bros. discovery",
-        name: "Warner Bros. Discovery",
-        org_type: Some("public company"),
-        funding_type: Some("commercial"),
-        parent: None,
-        ownership_percentage: None,
-        funding_sources: &[],
-        cik: None,
-        description: "American multinational media conglomerate",
-        media_bias_rating: None,
-        factual_reporting: None,
-    },
-];
-
 pub(super) async fn research_organization(
     fetcher: &SafeHttpFetcher,
     name: String,
     website: Option<String>,
 ) -> OrganizationFacts {
     let normalized_name = normalize_organization_name(&name);
-    let known = known_organization(&name);
-    let (wikipedia, nonprofit, wikidata) = tokio::join!(
-        search_wikipedia(fetcher, &name),
+    let (nonprofit, wikidata) = tokio::join!(
         search_propublica(fetcher, &name),
         resolve_wikidata(fetcher, &name),
     );
@@ -499,13 +46,30 @@ pub(super) async fn research_organization(
     } else {
         search_sec(fetcher, &normalized_name).await
     };
-    let wikidata_url = wikidata
-        .as_deref()
-        .map(|qid| format!("https://www.wikidata.org/wiki/{qid}"));
     let wikidata = match wikidata {
-        Some(candidate) => fetch_wikidata(fetcher, &candidate).await,
+        Some(candidate) => fetch_wikidata(fetcher, &candidate)
+            .await
+            .filter(|data| {
+                official_site_matches(website.as_deref(), data.official_website.as_deref())
+            })
+            .map(|data| (candidate, data)),
         None => None,
     };
+    let (wikidata_url, wikidata) = match wikidata {
+        Some((qid, data)) => (
+            Some(format!("https://www.wikidata.org/wiki/{qid}")),
+            Some(data),
+        ),
+        None => (None, None),
+    };
+    let wikipedia = search_wikipedia(
+        fetcher,
+        &name,
+        wikidata
+            .as_ref()
+            .and_then(|data| data.wikipedia_title.as_deref()),
+    )
+    .await;
 
     let mut result = OrganizationResearchResponse {
         id: None,
@@ -537,87 +101,21 @@ pub(super) async fn research_organization(
         research_confidence: Some("low".to_owned()),
         cached: false,
     };
-    let mut description = None;
-
-    if let Some(known) = known {
-        let _ = known.name;
-        result.org_type = known.org_type.map(str::to_owned);
-        result.funding_type = known.funding_type.map(str::to_owned);
-        result.parent_org = known.parent.map(str::to_owned);
-        result.ownership_percentage = known.ownership_percentage.map(str::to_owned);
-        result.funding_sources = known
-            .funding_sources
-            .iter()
-            .map(|value| (*value).to_owned())
-            .collect();
-        result.cik = known.cik.map(str::to_owned);
-        result.media_bias_rating = known.media_bias_rating.map(str::to_owned);
-        result.factual_reporting = known.factual_reporting.map(str::to_owned);
-        description = Some(known.description.to_owned());
-        record_source(&mut result, "known_data", "high");
-    }
-
-    if let Some(wikipedia) = wikipedia {
-        if result.parent_org.is_none() {
-            result.parent_org = wikipedia.parent;
-        }
-        if result.funding_type.is_none() {
-            result.funding_type = wikipedia.funding_type;
-        }
-        if description.is_none() {
-            description = wikipedia.description;
-        }
+    let description = wikipedia.and_then(|wikipedia| {
+        result.parent_org = wikipedia.parent;
+        result.funding_type = wikipedia.funding_type;
         result.wikipedia_url = wikipedia.url;
         record_source(&mut result, "wikipedia", "medium");
-    }
-
+        wikipedia.description
+    });
     if let Some(wikidata) = wikidata {
-        result.owned_by = wikidata.owned_by;
-        result.parent_orgs = wikidata.parent_orgs;
-        result.part_of = wikidata.part_of;
-        result.headquarters = wikidata.headquarters;
-        result.subsidiaries = wikidata.subsidiaries;
-        result.inception = wikidata.inception;
-        result.official_website = wikidata.official_website;
-        if result.org_type.is_none() {
-            result.org_type = wikidata.org_type;
-        }
-        if result.parent_org.is_none() {
-            result.parent_org = result.parent_orgs.first().cloned();
-        }
-        if result.ownership_percentage.is_none() {
-            result.ownership_percentage = wikidata.ownership_percentage;
-        }
-        result.website = result.website.or_else(|| result.official_website.clone());
-        record_source(&mut result, "wikidata", "medium");
+        merge_wikidata(&mut result, wikidata);
     }
-
     if let Some(nonprofit) = nonprofit {
-        if result.funding_type.as_deref() != Some("commercial")
-            && !matches!(result.org_type.as_deref(), Some("human" | "person"))
-        {
-            result.ein = nonprofit.ein;
-            result.annual_revenue = nonprofit.annual_revenue;
-            if result.funding_type.is_none() {
-                result.funding_type = Some("non-profit".to_owned());
-            }
-            record_source(&mut result, "propublica", "high");
-        }
+        merge_nonprofit(&mut result, nonprofit);
     }
-
     if let Some(sec) = sec {
-        result.cik = Some(sec.cik);
-        result.ein = result.ein.or(sec.ein);
-        if !sec.tickers.is_empty() {
-            result
-                .funding_type
-                .get_or_insert_with(|| "commercial".to_owned());
-            result
-                .org_type
-                .get_or_insert_with(|| "public company".to_owned());
-        }
-        result.annual_revenue = result.annual_revenue.or(sec.revenue).or(sec.total_assets);
-        record_source(&mut result, "sec_edgar", "medium");
+        merge_sec(&mut result, sec);
     }
 
     OrganizationFacts {
@@ -627,80 +125,60 @@ pub(super) async fn research_organization(
     }
 }
 
-#[derive(Default)]
-struct WikipediaData {
-    description: Option<String>,
-    url: Option<String>,
-    parent: Option<String>,
-    funding_type: Option<String>,
+fn merge_wikidata(result: &mut OrganizationResearchResponse, wikidata: WikidataData) {
+    result.owned_by = wikidata.owned_by;
+    result.parent_orgs = wikidata.parent_orgs;
+    result.part_of = wikidata.part_of;
+    result.headquarters = wikidata.headquarters;
+    result.subsidiaries = wikidata.subsidiaries;
+    result.inception = wikidata.inception;
+    result.official_website = wikidata.official_website;
+    result.org_type = result.org_type.take().or(wikidata.org_type);
+    if result.parent_org.is_none() {
+        result.parent_org = result.parent_orgs.first().cloned();
+    }
+    result.ownership_percentage = result
+        .ownership_percentage
+        .take()
+        .or(wikidata.ownership_percentage);
+    result.website = result
+        .website
+        .take()
+        .or_else(|| result.official_website.clone());
+    record_source(result, "wikidata", "medium");
 }
 
-async fn search_wikipedia(fetcher: &SafeHttpFetcher, name: &str) -> Option<WikipediaData> {
-    let search_url = api_url(
-        WIKIPEDIA_API,
-        &[
-            ("action", "query"),
-            ("list", "search"),
-            ("srsearch", &format!("{name} news organization")),
-            ("format", "json"),
-            ("srlimit", "3"),
-        ],
-    );
-    let search = get_json(fetcher, &search_url).await?;
-    let results = search.get("query")?.get("search")?.as_array()?;
-    if results.is_empty() {
-        return None;
+fn merge_nonprofit(result: &mut OrganizationResearchResponse, nonprofit: NonprofitData) {
+    if result.funding_type.as_deref() == Some("commercial")
+        || matches!(result.org_type.as_deref(), Some("human" | "person"))
+    {
+        return;
     }
-    let normalized_name = normalize_organization_name(name);
-    let title = results
-        .iter()
-        .find(|result| {
-            result
-                .get("title")
-                .and_then(Value::as_str)
-                .is_some_and(|title| normalize_organization_name(title) == normalized_name)
-        })
-        .or_else(|| results.first())?
-        .get("title")?
-        .as_str()?;
-    let extract_url = api_url(
-        WIKIPEDIA_API,
-        &[
-            ("action", "query"),
-            ("titles", title),
-            ("prop", "extracts|info"),
-            ("exintro", "true"),
-            ("explaintext", "true"),
-            ("format", "json"),
-            ("inprop", "url"),
-        ],
-    );
-    let extract = get_json(fetcher, &extract_url).await?;
-    let pages = extract.get("query")?.get("pages")?.as_object()?;
-    let page = pages.iter().find(|(id, _)| id.as_str() != "-1")?.1;
-    let text = page
-        .get("extract")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let lower_text = text.to_lowercase();
-    let funding_type = if lower_text.contains("non-profit") || lower_text.contains("nonprofit") {
-        Some("non-profit")
-    } else if lower_text.contains("public broadcasting") {
-        Some("public")
-    } else if lower_text.contains("state-owned") || lower_text.contains("government-funded") {
-        Some("state-funded")
-    } else {
-        None
-    };
-    Some(WikipediaData {
-        description: (!text.is_empty()).then(|| text.chars().take(500).collect()),
-        url: page
-            .get("fullurl")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        parent: extract_parent(text),
-        funding_type: funding_type.map(str::to_owned),
-    })
+    result.ein = nonprofit.ein;
+    result.annual_revenue = nonprofit.annual_revenue;
+    result
+        .funding_type
+        .get_or_insert_with(|| "non-profit".to_owned());
+    record_source(result, "propublica", "high");
+}
+
+fn merge_sec(result: &mut OrganizationResearchResponse, sec: SecData) {
+    result.cik = Some(sec.cik);
+    result.ein = result.ein.take().or(sec.ein);
+    if !sec.tickers.is_empty() {
+        result
+            .funding_type
+            .get_or_insert_with(|| "commercial".to_owned());
+        result
+            .org_type
+            .get_or_insert_with(|| "public company".to_owned());
+    }
+    result.annual_revenue = result
+        .annual_revenue
+        .take()
+        .or(sec.revenue)
+        .or(sec.total_assets);
+    record_source(result, "sec_edgar", "medium");
 }
 
 #[derive(Default)]
@@ -714,12 +192,7 @@ async fn search_propublica(fetcher: &SafeHttpFetcher, name: &str) -> Option<Nonp
     let search_url = api_url(&endpoint, &[("q", name)]);
     let search = get_json(fetcher, &search_url).await?;
     let organizations = search.get("organizations")?.as_array()?;
-    let candidate = organizations.iter().find(|item| {
-        item.get("name")
-            .and_then(Value::as_str)
-            .is_some_and(|candidate| nonprofit_name_matches(name, candidate))
-    })?;
-    let ein = candidate.get("ein").and_then(value_string)?;
+    let ein = unique_nonprofit_ein(organizations, name)?;
     if ein.is_empty() {
         return None;
     }
@@ -757,30 +230,20 @@ fn value_string(value: &Value) -> Option<String> {
 
 fn nonprofit_name_matches(raw_query: &str, candidate: &str) -> bool {
     let query = normalize_organization_name(raw_query);
-    let candidate = normalize_organization_name(candidate);
-    if query.is_empty() || candidate.is_empty() {
-        return false;
-    }
-    if query == candidate {
-        return true;
-    }
-    let query_tokens: BTreeSet<_> = query.split_whitespace().collect();
-    let candidate_tokens: BTreeSet<_> = candidate.split_whitespace().collect();
-    if query_tokens.len() == 1 {
-        // Only an all-caps query of 2-4 letters is an acronym (`raw_query.isupper()` in Python).
-        let letters = raw_query
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .collect::<String>();
-        let is_acronym = (2..=4).contains(&letters.len()) && letters == letters.to_uppercase();
-        return is_acronym
-            && candidate.split_whitespace().next() == query.split_whitespace().next();
-    }
-    let overlap = query_tokens.intersection(&candidate_tokens).count();
-    let union = query_tokens.union(&candidate_tokens).count();
-    query.contains(&candidate)
-        || candidate.contains(&query)
-        || (union > 0 && overlap as f64 / union as f64 >= 0.5)
+    !query.is_empty() && query == normalize_organization_name(candidate)
+}
+
+fn unique_nonprofit_ein(organizations: &[Value], name: &str) -> Option<String> {
+    let mut candidates = organizations
+        .iter()
+        .filter(|item| {
+            item.get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|candidate| nonprofit_name_matches(name, candidate))
+        })
+        .filter_map(|item| item.get("ein").and_then(value_string));
+    let first = candidates.next()?;
+    candidates.all(|ein| ein == first).then_some(first)
 }
 
 #[derive(Default)]
@@ -862,55 +325,7 @@ struct WikidataData {
     ownership_percentage: Option<String>,
     inception: Option<String>,
     official_website: Option<String>,
-}
-
-async fn resolve_wikidata(fetcher: &SafeHttpFetcher, name: &str) -> Option<String> {
-    let url = api_url(
-        WIKIDATA_API,
-        &[
-            ("action", "wbsearchentities"),
-            ("search", name),
-            ("language", "en"),
-            ("format", "json"),
-            ("limit", "3"),
-            ("type", "item"),
-        ],
-    );
-    let search = get_json(fetcher, &url).await?;
-    let results = search.get("search")?.as_array()?;
-    let normalized_name = normalize_organization_name(name);
-    for result in results {
-        let Some(id) = result.get("id").and_then(Value::as_str) else {
-            continue;
-        };
-        let label = result
-            .get("label")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        if token_overlap(&normalized_name, &normalize_organization_name(label)) >= 0.5 {
-            return Some(id.to_owned());
-        }
-    }
-    resolve_wikidata_sparql(fetcher, name).await
-}
-
-async fn resolve_wikidata_sparql(fetcher: &SafeHttpFetcher, name: &str) -> Option<String> {
-    let escaped_name = name.replace('\\', "\\\\").replace('"', "\\\"");
-    let query = format!(
-        "SELECT ?item WHERE {{ SERVICE wikibase:mwapi {{ bd:serviceParam wikibase:api \"EntitySearch\"; wikibase:endpoint \"www.wikidata.org\"; mwapi:search \"{escaped_name}\"; mwapi:language \"en\"; ?item wikibase:apiOutputItem mwapi:item. }} ?item wdt:P31 ?type. VALUES ?type {{ wd:Q11032 wd:Q192283 wd:Q5296 wd:Q35127 wd:Q5633421 wd:Q16735862 wd:Q43229 }} }} LIMIT 5"
-    );
-    let url = api_url(
-        "https://query.wikidata.org/sparql",
-        &[("format", "json"), ("query", &query)],
-    );
-    let response = get_json(fetcher, &url).await?;
-    response
-        .get("results")?
-        .get("bindings")?
-        .as_array()?
-        .iter()
-        .filter_map(|binding| binding.get("item")?.get("value")?.as_str())
-        .find_map(|item_url| item_url.rsplit('/').next().map(str::to_owned))
+    wikipedia_title: Option<String>,
 }
 
 async fn fetch_wikidata(fetcher: &SafeHttpFetcher, qid: &str) -> Option<WikidataData> {
@@ -952,6 +367,12 @@ async fn fetch_wikidata(fetcher: &SafeHttpFetcher, qid: &str) -> Option<Wikidata
         ownership_percentage: None,
         inception,
         official_website,
+        wikipedia_title: entity
+            .get("sitelinks")
+            .and_then(|links| links.get("enwiki"))
+            .and_then(|link| link.get("title"))
+            .and_then(Value::as_str)
+            .map(str::to_owned),
     })
 }
 
@@ -1049,13 +470,17 @@ fn extract_parent(text: &str) -> Option<String> {
     [
         "owned by ",
         "subsidiary of ",
-        "parent company ",
         "parent company is ",
+        "parent company ",
         "acquired by ",
     ]
     .into_iter()
     .find_map(|pattern| {
-        let start = text.to_lowercase().find(pattern)? + pattern.len();
+        let start = text
+            .as_bytes()
+            .windows(pattern.len())
+            .position(|window| window.eq_ignore_ascii_case(pattern.as_bytes()))?
+            + pattern.len();
         let tail = text.get(start..)?;
         let length = tail
             .char_indices()
@@ -1077,52 +502,6 @@ fn record_source(result: &mut OrganizationResearchResponse, source: &str, confid
     }
 }
 
-fn known_organization(name: &str) -> Option<&'static KnownOrganization> {
-    let normalized = normalize_organization_name(name);
-    KNOWN_ORGANIZATIONS
-        .iter()
-        .find(|known| normalize_organization_name(known.key) == normalized)
-}
-
-fn first_sec_fact(facts: &Value, tags: &[&str]) -> Option<String> {
-    tags.iter().find_map(|tag| latest_sec_fact(facts, tag))
-}
-
-fn latest_sec_fact(facts: &Value, tag: &str) -> Option<String> {
-    let entries = facts.get(tag)?.get("units")?.get("USD")?.as_array()?;
-    let annual: Vec<&Value> = entries
-        .iter()
-        .filter(|entry| entry.get("form").and_then(Value::as_str) == Some("10-K"))
-        .collect();
-    let candidates = if annual.is_empty() {
-        entries.iter().collect::<Vec<_>>()
-    } else {
-        annual
-    };
-    candidates
-        .into_iter()
-        .filter(|entry| entry.get("end").and_then(Value::as_str).is_some())
-        .max_by_key(|entry| {
-            (
-                entry.get("end").and_then(Value::as_str).unwrap_or_default(),
-                entry
-                    .get("filed")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-            )
-        })
-        .or_else(|| entries.first())
-        .and_then(|entry| entry.get("val"))
-        .map(value_to_string)
-}
-
-fn value_to_string(value: &Value) -> String {
-    value
-        .as_str()
-        .map(str::to_owned)
-        .unwrap_or_else(|| value.to_string())
-}
-
 fn token_overlap(left: &str, right: &str) -> f64 {
     let left: BTreeSet<String> = left
         .split_whitespace()
@@ -1142,14 +521,44 @@ fn token_overlap(left: &str, right: &str) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{known_organization, nonprofit_name_matches};
+    use super::nonprofit_name_matches;
 
     #[test]
-    fn known_organizations_and_nonprofit_matching_are_deterministic() {
-        let reuters = known_organization("Reuters, Inc.").expect("known Reuters profile");
-        assert_eq!(reuters.parent, Some("Thomson Reuters"));
-        assert_eq!(reuters.factual_reporting, Some("very-high"));
-        // Matches `_propublica_name_matches`: an acronym must lead the candidate name.
+    fn nonprofit_registry_match_requires_one_distinct_exact_identity() {
+        let first = serde_json::json!({"name":"Example News Inc.", "ein":"123456789"});
+        let duplicate = serde_json::json!({"name":"Example News", "ein":"123456789"});
+        let other = serde_json::json!({"name":"Example News", "ein":"987654321"});
+        assert_eq!(
+            super::unique_nonprofit_ein(&[first.clone(), duplicate], "Example News"),
+            Some("123456789".to_owned())
+        );
+        assert!(super::unique_nonprofit_ein(&[first, other], "Example News").is_none());
+    }
+
+    #[test]
+    fn nonprofit_acronyms_do_not_establish_registry_identity() {
+        assert!(!nonprofit_name_matches("ABC", "ABC Foundation"));
+        assert!(!nonprofit_name_matches(
+            "ABC",
+            "ABC Hospital Foundation Inc."
+        ));
+        assert!(!nonprofit_name_matches(
+            "Community News",
+            "Community News Hospital Trust"
+        ));
+    }
+
+    #[test]
+    fn parent_extraction_preserves_original_unicode_offsets() {
+        assert_eq!(
+            super::extract_parent("İstanbul News is owned by News Trust. Other details."),
+            Some("News Trust".to_owned())
+        );
+    }
+
+    #[test]
+    fn nonprofit_matching_requires_a_bounded_name_match() {
+        // Registry names require an exact normalized legal name, not acronym expansion.
         assert!(!nonprofit_name_matches("NPR", "National Public Radio"));
         assert!(nonprofit_name_matches("NPR", "NPR Inc"));
         // Suffixes such as "Inc" are stripped first, so equal names match regardless of case.

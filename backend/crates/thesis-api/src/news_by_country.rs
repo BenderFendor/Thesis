@@ -21,7 +21,7 @@ use utoipa::{IntoParams, PartialSchema, ToSchema};
 use crate::models::{HttpValidationError, ValidationError, ValidationLocation};
 use crate::AppState;
 
-const COUNTRY_GEO_JSON: &str = include_str!("../../../app/data/countries.json");
+const COUNTRY_GEO_JSON: &str = include_str!("../../../data/countries.json");
 
 /// OpenAPI marker matching FastAPI's anonymous `dict[str, Any]` responses.
 #[derive(Debug)]

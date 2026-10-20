@@ -621,7 +621,7 @@ fn response_from_records(
     path = "/api/wiki/atlas/analysis/media-measurements",
     operation_id = "get_media_measurements_api_wiki_atlas_analysis_media_measurements_get",
     params(
-        ("source_name" = Option<String>, Query, max_length = 200),
+        ("source_name" = Option<String>, Query, max_length = 200, nullable = true),
     ),
     responses(
         (status = 200, description = "Successful Response", body = AtlasMeasurementsResponse),

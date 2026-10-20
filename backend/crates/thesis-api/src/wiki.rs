@@ -20,10 +20,10 @@ use crate::AppState;
 pub(crate) mod indexing;
 pub use indexing::{
     ReporterEnrichment, ReporterEnrichmentError, ReporterEnrichmentProvider,
-    ReporterEnrichmentRequest, WikiIndexError, WikiIndexFuture, WikiIndexer, WikiIndexingState,
+    ReporterEnrichmentRequest, WikiIndexAdmissionStatus, WikiIndexError, WikiIndexFuture,
+    WikiIndexQueuedResponse, WikiIndexTicket, WikiIndexer, WikiIndexingState,
     WikiReporterIndexMode, WikiReporterIndexPhase, WikiReporterIndexRequest,
-    WikiReporterIndexResponse, WikiReporterIndexResult, WikiSourceIndexConfig,
-    WikiSourceIndexRequest, WikiSourceIndexResponse,
+    WikiReporterIndexResult, WikiSourceIndexConfig, WikiSourceIndexRequest,
 };
 
 /// Provider boundaries composed by the host for wiki write and dossier read operations.
@@ -34,7 +34,7 @@ pub struct WikiState {
 }
 
 impl WikiState {
-    /// Construct wiki state with the real synchronous indexing provider available to the host.
+    /// Construct wiki state with the durable indexing admission provider available to the host.
     pub fn new(indexer: Option<Arc<dyn WikiIndexer>>) -> Self {
         Self {
             indexing: WikiIndexingState::new(indexer),
@@ -63,14 +63,23 @@ impl WikiState {
 #[schema(as = SourceCardResponse, description = "Compact source card for the wiki index grid.")]
 pub(crate) struct SourceCardResponse {
     name: String,
+    #[schema(required = false)]
     country: Option<String>,
+    #[schema(required = false)]
     funding_type: Option<String>,
+    #[schema(required = false)]
     bias_rating: Option<String>,
+    #[schema(required = false)]
     category: Option<String>,
+    #[schema(required = false)]
     parent_company: Option<String>,
+    #[schema(required = false)]
     credibility_score: Option<f64>,
+    #[schema(required = false)]
     analysis_scores: Option<BTreeMap<String, i32>>,
+    #[schema(required = false)]
     index_status: Option<String>,
+    #[schema(required = false)]
     last_indexed_at: Option<String>,
 }
 
@@ -79,11 +88,17 @@ pub(crate) struct SourceCardResponse {
 pub(crate) struct AnalysisAxisResponse {
     axis_name: String,
     score: i32,
+    #[schema(required = false)]
     confidence: Option<String>,
+    #[schema(required = false)]
     prose_explanation: Option<String>,
+    #[schema(required = false)]
     citations: Option<Vec<BTreeMap<String, String>>>,
+    #[schema(required = false)]
     empirical_basis: Option<String>,
+    #[schema(required = false)]
     scored_by: Option<String>,
+    #[schema(required = false)]
     last_scored_at: Option<String>,
 }
 
@@ -123,41 +138,62 @@ pub(crate) struct SourceLedgerResponse {
 #[schema(as = SourceWikiResponse, description = "Full wiki page data for a single source.")]
 pub(crate) struct SourceWikiResponse {
     name: String,
+    #[schema(required = false)]
     website: Option<String>,
+    #[schema(required = false)]
     country: Option<String>,
+    #[schema(required = false)]
     funding_type: Option<String>,
+    #[schema(required = false)]
     bias_rating: Option<String>,
+    #[schema(required = false)]
     category: Option<String>,
+    #[schema(required = false)]
     parent_company: Option<String>,
+    #[schema(required = false)]
     credibility_score: Option<f64>,
+    #[schema(required = false)]
     is_state_media: Option<bool>,
+    #[schema(required = false)]
     source_type: Option<String>,
+    #[schema(required = false)]
     overview: Option<String>,
+    #[schema(required = false)]
     match_status: Option<String>,
+    #[schema(required = false)]
     wikipedia_url: Option<String>,
+    #[schema(required = false)]
     wikidata_qid: Option<String>,
+    #[schema(required = false)]
     wikidata_url: Option<String>,
     #[schema(required = false, default = json!([]), value_type = Vec<WikiFreeFormObjectSchema>)]
     dossier_sections: Vec<Value>,
     #[schema(required = false, default = json!([]))]
     citations: Vec<BTreeMap<String, String>>,
+    #[schema(required = false)]
     search_links: Option<BTreeMap<String, String>>,
+    #[schema(required = false)]
     match_explanation: Option<String>,
     #[schema(required = false, default = json!([]))]
     official_pages: Vec<BTreeMap<String, String>>,
+    #[schema(required = false)]
     #[schema(schema_with = nullable_free_form_object_schema)]
     policy_transparency: Option<Value>,
+    #[schema(required = false)]
     #[schema(schema_with = nullable_free_form_object_schema)]
     ads_txt: Option<Value>,
+    #[schema(required = false)]
     #[schema(schema_with = nullable_free_form_object_schema)]
     sellers_json: Option<Value>,
     #[schema(required = false, default = json!([]), value_type = Vec<WikiFreeFormObjectSchema>)]
     claims: Vec<Value>,
+    #[schema(required = false)]
     source_ledger: Option<SourceLedgerResponse>,
     #[schema(required = false, default = json!([]))]
     analysis_axes: Vec<AnalysisAxisResponse>,
     #[schema(required = false, default = json!([]), value_type = Vec<WikiFreeFormObjectSchema>)]
     reporters: Vec<Value>,
+    #[schema(required = false)]
     #[schema(schema_with = nullable_free_form_object_schema)]
     organization: Option<Value>,
     #[schema(required = false, default = json!([]), value_type = Vec<WikiFreeFormObjectSchema>)]
@@ -168,7 +204,9 @@ pub(crate) struct SourceWikiResponse {
     geographic_focus: Vec<String>,
     #[schema(required = false, default = json!([]))]
     topic_focus: Vec<String>,
+    #[schema(required = false)]
     index_status: Option<String>,
+    #[schema(required = false)]
     last_indexed_at: Option<String>,
 }
 
@@ -177,16 +215,27 @@ pub(crate) struct SourceWikiResponse {
 pub(crate) struct ReporterCardResponse {
     id: i64,
     name: String,
+    #[schema(required = false)]
     normalized_name: Option<String>,
+    #[schema(required = false)]
     bio: Option<String>,
+    #[schema(required = false)]
     topics: Option<Vec<String>>,
+    #[schema(required = false)]
     political_leaning: Option<String>,
+    #[schema(required = false)]
     leaning_confidence: Option<String>,
+    #[schema(required = false, default = 0)]
     article_count: i64,
+    #[schema(required = false)]
     current_outlet: Option<String>,
+    #[schema(required = false)]
     wikipedia_url: Option<String>,
+    #[schema(required = false)]
     canonical_name: Option<String>,
+    #[schema(required = false)]
     match_status: Option<String>,
+    #[schema(required = false)]
     research_confidence: Option<String>,
 }
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -194,56 +243,92 @@ pub(crate) struct ReporterCardResponse {
 pub(crate) struct ReporterDossierResponse {
     id: i64,
     name: String,
+    #[schema(required = false)]
     normalized_name: Option<String>,
+    #[schema(required = false)]
     bio: Option<String>,
+    #[schema(required = false)]
     career_history: Option<Value>,
+    #[schema(required = false)]
     topics: Option<Vec<String>>,
+    #[schema(required = false)]
     education: Option<Value>,
+    #[schema(required = false)]
     political_leaning: Option<String>,
+    #[schema(required = false)]
     leaning_confidence: Option<String>,
+    #[schema(required = false)]
     leaning_sources: Option<Value>,
+    #[schema(required = false)]
     twitter_handle: Option<String>,
+    #[schema(required = false)]
     linkedin_url: Option<String>,
+    #[schema(required = false)]
     wikipedia_url: Option<String>,
+    #[schema(required = false)]
     wikidata_qid: Option<String>,
+    #[schema(required = false)]
     wikidata_url: Option<String>,
+    #[schema(required = false)]
     canonical_name: Option<String>,
+    #[schema(required = false)]
     match_status: Option<String>,
+    #[schema(required = false)]
     overview: Option<String>,
     #[schema(required = false, default = json!([]), value_type = Vec<WikiFreeFormObjectSchema>)]
     dossier_sections: Vec<Value>,
     #[schema(required = false, default = json!([]))]
     citations: Vec<BTreeMap<String, String>>,
+    #[schema(required = false)]
     search_links: Option<Value>,
+    #[schema(required = false)]
     match_explanation: Option<String>,
+    #[schema(required = false)]
     source_patterns: Option<Value>,
+    #[schema(required = false)]
     topics_avoided: Option<Value>,
+    #[schema(required = false)]
     advertiser_alignment: Option<Value>,
+    #[schema(required = false)]
     revolving_door: Option<Value>,
+    #[schema(required = false)]
     controversies: Option<Value>,
+    #[schema(required = false)]
     institutional_affiliations: Option<Value>,
+    #[schema(required = false)]
     coverage_comparison: Option<Value>,
+    #[schema(required = false)]
     career_timeline: Option<Value>,
+    #[schema(required = false)]
     #[schema(default = 0)]
     article_count: i64,
+    #[schema(required = false)]
     last_article_at: Option<String>,
     #[schema(required = false, default = json!([]), value_type = Vec<WikiFreeFormObjectSchema>)]
     recent_articles: Vec<Value>,
+    #[schema(required = false)]
     activity_summary: Option<Value>,
+    #[schema(required = false)]
     employer_context: Option<Value>,
+    #[schema(required = false)]
     research_sources: Option<Value>,
+    #[schema(required = false)]
     research_confidence: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(as = WikiIndexStatusResponse, description = "Wiki Index Status Response.")]
 pub(crate) struct WikiIndexStatusResponse {
+    #[schema(required = false)]
     #[schema(default = 0)]
     total_entries: i64,
+    #[schema(required = false)]
     #[schema(default = json!({}), value_type = BTreeMap<String, i64>)]
     by_status: BTreeMap<String, i64>,
+    #[schema(required = false)]
     #[schema(default = json!({}), value_type = BTreeMap<String, i64>)]
     by_type: BTreeMap<String, i64>,
+    jobs: Vec<indexing::WikiIndexJobStatus>,
 }
 
 #[derive(Debug, IntoParams)]
@@ -773,13 +858,9 @@ fn cached_source_profile(source_name: &str) -> Option<Map<String, Value>> {
     }
     let payload: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
     let payload = payload.as_object()?;
-    let schema_version = match payload.get("cache_schema_version") {
-        Some(Value::Number(value)) => value.as_i64().unwrap_or_default(),
-        Some(Value::String(value)) => value.parse::<i64>().unwrap_or_default(),
-        Some(Value::Bool(value)) => i64::from(*value),
-        _ => 0,
-    };
-    (schema_version >= 4).then(|| payload.clone())
+    let schema_version = payload.get("cache_schema_version")?.as_u64()?;
+    (schema_version >= crate::entity_research::SOURCE_PROFILE_CACHE_SCHEMA_VERSION)
+        .then(|| payload.clone())
 }
 
 fn profile_value<'a>(profile: Option<&'a Map<String, Value>>, key: &str) -> Option<&'a Value> {
@@ -1708,11 +1789,7 @@ pub(crate) async fn list_wiki_reporters(State(state): State<AppState>, uri: Uri)
     params(("reporter_id" = i64, Path, description = "Reporter ID")),
     responses(
         (status = 200, description = "Successful Response", body = ReporterDossierResponse),
-        (status = 404, description = "Reporter not found"),
-        (status = 422, description = "Validation Error", body = HttpValidationError),
-        (status = 500, description = "Reporter enrichment failed"),
-        (status = 503, description = "Reporter enrichment provider unavailable")
-    ),
+        (status = 422, description = "Validation Error", body = HttpValidationError)),
     tag = "wiki",
     summary = "Get Reporter Dossier",
     description = "Get full reporter dossier for the wiki page."
@@ -1740,13 +1817,17 @@ pub(crate) async fn get_reporter_dossier(
                     )
                         .into_response()
                 }
-                Err(indexing::ReporterEnrichmentError::Failed(_)) => {
-                    return StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                Err(indexing::ReporterEnrichmentError::Failed(error)) => {
+                    tracing::error!(%error, reporter_id, "reporter enrichment failed");
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
                 }
             };
             match reporter_dossier_response(data, enrichment) {
                 Ok(response) => Json(response).into_response(),
-                Err(()) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                Err(()) => {
+                    tracing::error!(reporter_id, "reporter dossier has malformed stored JSON");
+                    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                }
             }
         }
         Ok(None) => (
@@ -1754,7 +1835,10 @@ pub(crate) async fn get_reporter_dossier(
             Json(json!({"detail": "Reporter not found"})),
         )
             .into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(error) => {
+            tracing::error!(%error, reporter_id, "reporter dossier load failed");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
     }
 }
 
@@ -1888,12 +1972,34 @@ pub(crate) async fn list_wiki_organizations(State(state): State<AppState>, uri: 
     get,
     path = "/api/wiki/index/status",
     operation_id = "get_wiki_index_status_api_wiki_index_status_get",
-    responses((status = 200, description = "Successful Response", body = WikiIndexStatusResponse)),
+    params(indexing::WikiIndexStatusParameters),
+    responses(
+        (status = 200, description = "Index summary and requested or recent jobs", body = WikiIndexStatusResponse),
+        (status = 400, description = "Invalid job ID"),
+        (status = 404, description = "Wiki indexing job not found")
+    ),
     tag = "wiki",
     summary = "Get Wiki Index Status",
     description = "Get wiki indexing status summary."
 )]
-pub(crate) async fn get_wiki_index_status(State(state): State<AppState>) -> Response {
+pub(crate) async fn get_wiki_index_status(
+    State(state): State<AppState>,
+    query: Result<
+        Query<indexing::WikiIndexStatusParameters>,
+        axum::extract::rejection::QueryRejection,
+    >,
+) -> Response {
+    let Query(parameters) = match query {
+        Ok(parameters) => parameters,
+        Err(_) => {
+            return crate::error::ApiError::invalid_input("job_id must be a positive integer")
+                .into_response()
+        }
+    };
+    let jobs = match indexing::index_job_status(&state.database, parameters).await {
+        Ok(jobs) => jobs,
+        Err(error) => return error.into_response(),
+    };
     let entries = match state.database.wiki_index_entries(None).await {
         Ok(entries) => entries,
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -1913,6 +2019,7 @@ pub(crate) async fn get_wiki_index_status(State(state): State<AppState>) -> Resp
         total_entries,
         by_status,
         by_type,
+        jobs,
     })
     .into_response()
 }
@@ -1926,6 +2033,39 @@ mod tests {
     };
     use serde_json::Value;
     use std::collections::{BTreeMap, HashMap};
+
+    #[tokio::test]
+    async fn invalid_index_job_ids_are_json_errors_before_database_access() {
+        use axum::body::{to_bytes, Body};
+        use axum::http::{Request, StatusCode};
+        use tower::ServiceExt;
+
+        let database =
+            thesis_db::Database::connect_lazy("postgres://nobody@127.0.0.1:1/no_database")
+                .expect("lazy connection");
+        let app = crate::router(database);
+        for query in ["job_id=abc", "job_id=0"] {
+            let response = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                app.clone().oneshot(
+                    Request::get(format!("/api/wiki/index/status?{query}"))
+                        .body(Body::empty())
+                        .expect("request"),
+                ),
+            )
+            .await
+            .expect("validation does not wait for a database connection")
+            .expect("response");
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+            let body = to_bytes(response.into_body(), 1024)
+                .await
+                .expect("error body");
+            let error: Value = serde_json::from_slice(&body).expect("JSON error");
+            assert!(error["detail"]
+                .as_str()
+                .is_some_and(|detail| detail.contains("job_id")));
+        }
+    }
 
     #[test]
     fn pagination_validation_matches_fastapi_bounds_and_types() {

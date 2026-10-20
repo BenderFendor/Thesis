@@ -11,73 +11,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read Root
-         * @description Read Root.
-         */
+        /** Return the public API welcome payload. */
         get: operations["read_root__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Health Check
-         * @description Health Check.
-         */
-        get: operations["health_check_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Categories
-         * @description Return configured source categories.
-         *
-         *     The frontend calls this as a top-level endpoint.
-         */
-        get: operations["get_categories_categories_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/article/extract": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Extract Article Text
-         * @description Extract Article Text.
-         */
-        get: operations["extract_article_text_article_extract_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -95,10 +30,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Analyze Article
-         * @description Analyze Article.
-         */
         post: operations["analyze_article_api_article_analyze_post"];
         delete?: never;
         options?: never;
@@ -115,978 +46,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Analyze Article Language
-         * @description Analyze article language without requiring LLM services.
-         */
         post: operations["analyze_article_language_api_article_language_diagnostics_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/page": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get News Paginated
-         * @description Return a cursor-paginated article page with optional source/search filters.
-         */
-        get: operations["get_news_paginated_news_page_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/page/cached": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cached News Paginated
-         * @description Return a filtered page from the in-memory news cache.
-         */
-        get: operations["get_cached_news_paginated_news_page_cached_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/index/cached": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cached Browse Index
-         * @description Return a filtered lightweight index from the in-memory cache.
-         */
-        get: operations["get_cached_browse_index_news_index_cached_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/index": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Browse Index
-         * @description Return lightweight article cards from the persisted browse corpus.
-         */
-        get: operations["get_browse_index_news_index_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Recent News
-         * @description Return a cursor-paginated page of recent articles.
-         */
-        get: operations["get_recent_news_news_recent_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/ranked": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Post Ranked Articles
-         * @description Rank submitted articles with the Rust engine and return the sorted page.
-         */
-        post: operations["post_ranked_articles_news_ranked_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/source/{source_name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get News By Source
-         * @description Return cached articles for one configured source.
-         */
-        get: operations["get_news_by_source_news_source__source_name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/category/{category_name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get News By Category
-         * @description Return cached articles for one category.
-         */
-        get: operations["get_news_by_category_news_category__category_name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Sources
-         * @description Return configured sources with persisted credibility metadata.
-         */
-        get: operations["get_sources_news_sources_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Categories
-         * @description Return the distinct categories in the configured source catalog.
-         */
-        get: operations["get_categories_news_categories_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/sources/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Source Stats
-         * @description Return cache statistics for configured sources.
-         */
-        get: operations["get_source_stats_news_sources_stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/countries/geo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Countries Geo Data Route
-         * @description Get Countries Geo Data Route.
-         */
-        get: operations["get_countries_geo_data_route_news_countries_geo_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/by-country": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Article Counts By Country
-         * @description Return recent country-mention and source-origin article counts.
-         */
-        get: operations["get_article_counts_by_country_news_by_country_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/country/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get News For Country
-         * @description Get News For Country.
-         */
-        get: operations["get_news_for_country_news_country__code__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/countries/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Available Countries
-         * @description List Available Countries.
-         */
-        get: operations["list_available_countries_news_countries_list_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/cache/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Manual Cache Refresh
-         * @description Start cache refresh and return immediately (non-blocking).
-         */
-        post: operations["manual_cache_refresh_cache_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/cache/refresh/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stream Cache Refresh
-         * @description Stream cache refresh progress as articles are ingested.
-         */
-        post: operations["stream_cache_refresh_cache_refresh_stream_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/cache/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cache Status
-         * @description Get Cache Status.
-         */
-        get: operations["get_cache_status_cache_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/news/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stream News
-         * @description Stream cached news immediately, then source-by-source fresh updates.
-         */
-        get: operations["stream_news_news_stream_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/sources/{source_name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Source Debug Data
-         * @description Get Source Debug Data.
-         */
-        get: operations["get_source_debug_data_debug_sources__source_name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/streams": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Stream Status
-         * @description Get Stream Status.
-         */
-        get: operations["get_stream_status_debug_streams_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/metrics/pipeline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Pipeline Metrics
-         * @description Get current RSS pipeline metrics.
-         */
-        get: operations["get_pipeline_metrics_debug_metrics_pipeline_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/startup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Startup Metrics
-         * @description Expose recorded startup timings and notes.
-         */
-        get: operations["get_startup_metrics_debug_startup_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/chromadb/articles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Chromadb Articles
-         * @description List Chromadb Articles.
-         */
-        get: operations["list_chromadb_articles_debug_chromadb_articles_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/database/articles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Database Articles
-         * @description List Database Articles.
-         */
-        get: operations["list_database_articles_debug_database_articles_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/cache/articles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Cached Articles
-         * @description List Cached Articles.
-         */
-        get: operations["list_cached_articles_debug_cache_articles_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/cache/delta": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cache Db Delta
-         * @description Compare a cache sample with persisted article URLs.
-         */
-        get: operations["get_cache_db_delta_debug_cache_delta_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/storage/drift": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Storage Drift
-         * @description Compare database embedding mappings with the vector store.
-         */
-        get: operations["get_storage_drift_debug_storage_drift_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/system/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get System Status
-         * @description Comprehensive system status for debug page.
-         *
-         *     Returns startup metrics, component health, and runtime info.
-         */
-        get: operations["get_system_status_debug_system_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/loglevel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Log Level
-         * @description Get current runtime log level.
-         */
-        get: operations["get_log_level_debug_loglevel_get"];
-        put?: never;
-        /**
-         * Set Log Level
-         * @description Set runtime log level for all loggers.
-         *
-         *     Valid levels: DEBUG, INFO, WARNING, ERROR, CRITICAL
-         */
-        post: operations["set_log_level_debug_loglevel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/parser/test/rss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test Rss Parser
-         * @description Test RSS parser on an arbitrary URL.
-         *
-         *     Returns parsed feed metadata and sample entries for debugging.
-         */
-        post: operations["test_rss_parser_debug_parser_test_rss_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/parser/test/article": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test Article Parser
-         * @description Test article page parser for og:image extraction.
-         *
-         *     Fetches the page and attempts to extract og:image, twitter:image, etc.
-         */
-        post: operations["test_article_parser_debug_parser_test_article_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Active Jobs
-         * @description List all active ingestion jobs.
-         */
-        get: operations["list_active_jobs_debug_jobs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/updates/subscribers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Updates Subscribers
-         * @description Get updates stream subscriber info.
-         */
-        get: operations["get_updates_subscribers_debug_updates_subscribers_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/frontend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Frontend Debug Reports
-         * @description Return recent frontend debug payloads.
-         */
-        get: operations["get_frontend_debug_reports_debug_logs_frontend_get"];
-        put?: never;
-        /**
-         * Ingest Frontend Debug Report
-         * @description Store a frontend debug payload for agentic debugging.
-         */
-        post: operations["ingest_frontend_debug_report_debug_logs_frontend_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Debug Report
-         * @description Get comprehensive debug report for agentic debugging tools.
-         *
-         *     This endpoint returns everything needed to diagnose issues:
-         *     - Performance summary with component stats
-         *     - Active streams and their state
-         *     - Recent events (last 50)
-         *     - Slow operations detected
-         *     - Hang suspects
-         *     - AI-generated recommendations
-         *
-         *     Use this as the primary entry point for debugging sessions.
-         */
-        get: operations["get_debug_report_debug_logs_report_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Debug Events
-         * @description Get recent debug events.
-         *
-         *     Event types include:
-         *     - request_start, request_end, request_error
-         *     - stream_start, stream_event, stream_end, stream_error
-         *     - db_query_start, db_query_end, db_query_error
-         *     - cache_hit, cache_miss, cache_update
-         *     - rss_fetch_start, rss_fetch_end, rss_fetch_error
-         *     - performance_warning, bottleneck_detected, hang_suspected
-         */
-        get: operations["get_debug_events_debug_logs_events_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/streams": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Active Debug Streams
-         * @description Get detailed info about active streams being traced.
-         *
-         *     Includes timing, event gaps, potential hang detection.
-         */
-        get: operations["get_active_debug_streams_debug_logs_streams_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/slow": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Slow Operations
-         * @description Get list of slow operations detected.
-         *
-         *     These are operations that exceeded their performance thresholds.
-         */
-        get: operations["get_slow_operations_debug_logs_slow_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/performance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Performance Summary
-         * @description Get performance summary with timing statistics by component.
-         */
-        get: operations["get_performance_summary_debug_logs_performance_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Debug Log Files
-         * @description List available debug log files.
-         *
-         *     Debug logs are stored as JSON Lines (.jsonl) files.
-         */
-        get: operations["list_debug_log_files_debug_logs_files_get"];
-        put?: never;
-        post?: never;
-        /**
-         * Clear Old Log Files
-         * @description Delete old debug log files, keeping the most recent ones.
-         */
-        delete: operations["clear_old_log_files_debug_logs_files_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/file/{filename}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Debug Log File
-         * @description Read paginated events from one debug JSONL file.
-         */
-        get: operations["read_debug_log_file_debug_logs_file__filename__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/llm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Llm Calls
-         * @description Read Llm Calls.
-         */
-        get: operations["read_llm_calls_debug_logs_llm_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/logs/errors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Error Logs
-         * @description Read Error Logs.
-         */
-        get: operations["read_error_logs_debug_logs_errors_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/backfill/images": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Backfill Article Images
-         * @description Backfill OG images for existing articles missing images.
-         *
-         *     Fetches og:image from article URLs and updates the database.
-         *     Uses per-domain concurrency limiting to be polite to servers.
-         */
-        post: operations["backfill_article_images_debug_backfill_images_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug/backfill/mentioned-countries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Backfill Article Mentions
-         * @description Backfill Article Mentions.
-         */
-        post: operations["backfill_article_mentions_debug_backfill_mentioned_countries_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1100,16 +60,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Bookmarks
-         * @description List Bookmarks.
-         */
         get: operations["list_bookmarks_api_bookmarks_get"];
         put?: never;
-        /**
-         * Create Bookmark
-         * @description Create Bookmark.
-         */
         post: operations["create_bookmark_api_bookmarks_post"];
         delete?: never;
         options?: never;
@@ -1124,22 +76,58 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Bookmark
-         * @description Get Bookmark.
-         */
         get: operations["get_bookmark_api_bookmarks__article_id__get"];
-        /**
-         * Update Bookmark
-         * @description Update Bookmark.
-         */
         put: operations["update_bookmark_api_bookmarks__article_id__put"];
         post?: never;
-        /**
-         * Delete Bookmark
-         * @description Delete Bookmark.
-         */
         delete: operations["delete_bookmark_api_bookmarks__article_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bylines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_bylines_api_bylines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bylines/{alias_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_byline_api_bylines__alias_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inline/define": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["define_inline_api_inline_define_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1152,16 +140,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Liked Articles
-         * @description List Liked Articles.
-         */
         get: operations["list_liked_articles_api_liked_get"];
         put?: never;
-        /**
-         * Create Liked Article
-         * @description Create Liked Article.
-         */
         post: operations["create_liked_article_api_liked_post"];
         delete?: never;
         options?: never;
@@ -1176,24 +156,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Liked Article
-         * @description Get Liked Article.
-         */
         get: operations["get_liked_article_api_liked__article_id__get"];
         put?: never;
         post?: never;
-        /**
-         * Delete Liked Article
-         * @description Delete Liked Article.
-         */
         delete: operations["delete_liked_article_api_liked__article_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/queue/add": {
+    "/api/news/research": {
         parameters: {
             query?: never;
             header?: never;
@@ -1203,306 +175,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add To Queue
-         * @description Add an article to the reading queue.
+         * News Research Endpoint
+         * @description News Research Endpoint.
          */
-        post: operations["add_to_queue_api_queue_add_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/{queue_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove From Queue
-         * @description Remove an item from the reading queue.
-         */
-        delete: operations["remove_from_queue_api_queue__queue_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Queue Item
-         * @description Update a queue item (status, type, position).
-         */
-        patch: operations["update_queue_item_api_queue__queue_id__patch"];
-        trace?: never;
-    };
-    "/api/queue/url/{article_url}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove From Queue By Url
-         * @description Remove an item from queue by article URL.
-         */
-        delete: operations["remove_from_queue_by_url_api_queue_url__article_url__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Queue
-         * @description Get all items in the reading queue.
-         */
-        get: operations["get_queue_api_queue_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/maintenance/move-expired": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move Expired Items
-         * @description Move expired daily items to permanent queue.
-         */
-        post: operations["move_expired_items_api_queue_maintenance_move_expired_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Queue Overview
-         * @description Get queue statistics and overview.
-         */
-        get: operations["get_queue_overview_api_queue_overview_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/shelves": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Shelves
-         * @description Get research shelves.
-         */
-        get: operations["get_shelves_api_queue_shelves_get"];
-        put?: never;
-        /**
-         * Create Shelf
-         * @description Create a research shelf.
-         */
-        post: operations["create_shelf_api_queue_shelves_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/shelves/{shelf_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Shelf
-         * @description Update a research shelf.
-         */
-        patch: operations["update_shelf_api_queue_shelves__shelf_id__patch"];
-        trace?: never;
-    };
-    "/api/queue/highlights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get All Highlights
-         * @description Get all highlights for the user.
-         */
-        get: operations["get_all_highlights_api_queue_highlights_get"];
-        put?: never;
-        /**
-         * Create Highlight
-         * @description Create a new highlight.
-         */
-        post: operations["create_highlight_api_queue_highlights_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/highlights/article/{article_url}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Article Highlights
-         * @description Get all highlights for a specific article.
-         */
-        get: operations["get_article_highlights_api_queue_highlights_article__article_url__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/highlights/{highlight_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Highlight
-         * @description Delete a highlight.
-         */
-        delete: operations["delete_highlight_api_queue_highlights__highlight_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Highlight
-         * @description Update a highlight.
-         */
-        patch: operations["update_highlight_api_queue_highlights__highlight_id__patch"];
-        trace?: never;
-    };
-    "/api/queue/maintenance/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Archive Completed Items
-         * @description Archive completed items older than 30 days.
-         */
-        post: operations["archive_completed_items_api_queue_maintenance_archive_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/{queue_id}/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Queue Item Content
-         * @description Get full article content for a queue item.
-         */
-        get: operations["get_queue_item_content_api_queue__queue_id__content_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/digest/daily": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Daily Digest
-         * @description Get a daily digest of top queue items.
-         */
-        get: operations["get_daily_digest_api_queue_digest_daily_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/digest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate Ai Digest
-         * @description Generate an AI-powered reading digest from queued articles.
-         */
-        post: operations["generate_ai_digest_api_queue_digest_post"];
+        post: operations["news_research_endpoint_api_news_research_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1549,65 +225,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/news/research": {
+    "/api/queue": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /**
-         * News Research Endpoint
-         * @description News Research Endpoint.
-         */
-        post: operations["news_research_endpoint_api_news_research_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/research/entity/reporter/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Profile Reporter
-         * @description Profile a reporter/journalist.
-         *
-         *     First checks the database for cached data, then researches if needed.
-         */
-        post: operations["profile_reporter_research_entity_reporter_profile_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/research/entity/reporter/{reporter_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Reporter
-         * @description Get a reporter by ID.
-         *
-         *     A soft-retired (merged, see audit rec 3) id serves its winner's profile
-         *     instead of 404ing, so old bookmarks/links keep working. Follows at most
-         *     a few hops in case of a chained merge, then falls back to whatever row
-         *     it last reached rather than looping forever on bad data.
-         */
-        get: operations["get_reporter_research_entity_reporter__reporter_id__get"];
+        get: operations["get_queue_api_queue_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1616,7 +241,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/research/entity/organization/research": {
+    "/api/queue/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_to_queue_api_queue_add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/digest": {
         parameters: {
             query?: never;
             header?: never;
@@ -1626,17 +267,65 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Research Organization
-         * @description Research a news organization's funding and ownership.
+         * Generate Ai Digest
+         * @description Generate an AI-powered reading digest from queued articles.
          */
-        post: operations["research_organization_research_entity_organization_research_post"];
+        post: operations["generate_ai_digest_api_queue_digest_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/research/entity/source/profile": {
+    "/api/queue/digest/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_daily_digest_api_queue_digest_daily_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_all_highlights_api_queue_highlights_get"];
+        put?: never;
+        post: operations["create_highlight_api_queue_highlights_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/highlights/article/{article_url}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_article_highlights_api_queue_highlights_article__article_url__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/highlights/{highlight_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1645,21 +334,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Research Source Profile
-         * @description Build a source profile with funding, ownership, bias, and related metadata.
-         *
-         *     Uses file-based caching unless force_refresh is requested.
-         *     If cache_only=true, returns cached data or 404 without triggering research.
-         */
-        post: operations["research_source_profile_research_entity_source_profile_post"];
-        delete?: never;
+        post?: never;
+        delete: operations["delete_highlight_api_queue_highlights__highlight_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["update_highlight_api_queue_highlights__highlight_id__patch"];
         trace?: never;
     };
-    "/research/entity/source/batch": {
+    "/api/queue/maintenance/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -1668,101 +350,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Research Source Batch
-         * @description Research multiple sources in a single request.
-         *
-         *     Uses file-based caching unless force_refresh is requested.
-         *     Returns results for all sources, using cache when available.
-         */
-        post: operations["research_source_batch_research_entity_source_batch_post"];
+        post: operations["archive_completed_items_api_queue_maintenance_archive_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/research/entity/organization/{org_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Organization
-         * @description Get an organization by ID.
-         */
-        get: operations["get_organization_research_entity_organization__org_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/research/entity/organization/{org_name}/ownership-chain": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Ownership Chain
-         * @description Get the ownership chain for an organization.
-         */
-        get: operations["get_ownership_chain_research_entity_organization__org_name__ownership_chain_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/research/entity/reporters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Reporters
-         * @description List all cached reporters.
-         */
-        get: operations["list_reporters_research_entity_reporters_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/research/entity/organizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Organizations
-         * @description List all cached organizations.
-         */
-        get: operations["list_organizations_research_entity_organizations_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/research/entity/material-context": {
+    "/api/queue/maintenance/move-expired": {
         parameters: {
             query?: never;
             header?: never;
@@ -1771,32 +366,181 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Analyze Material Context
-         * @description Analyze material interests that may affect news coverage.
-         *
-         *     Examines trade relationships, ownership interests, and potential
-         *     conflicts of interest for a given news source and story.
-         */
-        post: operations["analyze_material_context_research_entity_material_context_post"];
+        post: operations["move_expired_items_api_queue_maintenance_move_expired_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/research/entity/country/{country_code}/economic-profile": {
+    "/api/queue/overview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Country Economic Profile
-         * @description Get economic profile for a country.
-         */
-        get: operations["get_country_economic_profile_research_entity_country__country_code__economic_profile_get"];
+        get: operations["get_queue_overview_api_queue_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/shelves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_shelves_api_queue_shelves_get"];
+        put?: never;
+        post: operations["create_shelf_api_queue_shelves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/shelves/{shelf_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_shelf_api_queue_shelves__shelf_id__patch"];
+        trace?: never;
+    };
+    "/api/queue/url/{article_url}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_from_queue_by_url_api_queue_url__article_url__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{queue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_from_queue_api_queue__queue_id__delete"];
+        options?: never;
+        head?: never;
+        patch: operations["update_queue_item_api_queue__queue_id__patch"];
+        trace?: never;
+    };
+    "/api/queue/{queue_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_queue_item_content_api_queue__queue_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_review_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/items/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decide_review_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/items/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attach_review_evidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/snapshots/{snapshot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_review_snapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_review_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1812,727 +556,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Semantic Search
-         * @description Semantic Search.
-         */
         get: operations["semantic_search_api_search_semantic_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Metrics
-         * @description Prometheus-compatible metrics endpoint.
-         */
-        get: operations["metrics_profiling_metrics_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Profiling Summary
-         * @description Get full profiling summary.
-         */
-        get: operations["profiling_summary_profiling_summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/bottlenecks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Bottlenecks
-         * @description Get bottleneck analysis.
-         */
-        get: operations["bottlenecks_profiling_bottlenecks_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/queries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Query Stats
-         * @description Get database query statistics.
-         */
-        get: operations["query_stats_profiling_queries_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/startup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Startup Stats
-         * @description Get startup metrics.
-         */
-        get: operations["startup_stats_profiling_startup_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/slow-endpoints": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Slow Endpoints
-         * @description Get slowest endpoints.
-         */
-        get: operations["slow_endpoints_profiling_slow_endpoints_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reset Profiling
-         * @description Reset all profiling data.
-         */
-        post: operations["reset_profiling_profiling_reset_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiling/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Profiling Health
-         * @description Get profiling system health status.
-         */
-        get: operations["profiling_health_profiling_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Sources
-         * @description Get all available RSS sources.
-         */
-        get: operations["get_sources_sources_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sources/add-rss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Rss Source
-         * @description Compatibility endpoint: validate and promote an RSS source.
-         */
-        post: operations["add_rss_source_sources_add_rss_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sources/rss/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Validate Rss Source
-         * @description Validate an RSS feed without mutating the source catalog.
-         */
-        post: operations["validate_rss_source_sources_rss_validate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sources/rss/promote": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Promote Rss Source
-         * @description Promote a reviewed RSS feed into the source catalog.
-         */
-        post: operations["promote_rss_source_sources_rss_promote_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sources/{domain}/credibility": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Source Credibility
-         * @description Return the 6-dimension credibility profile for a source domain.
-         *
-         *     Endpoint: GET /api/source/{domain}/credibility
-         *     Cache: 24 hours in-memory
-         */
-        get: operations["get_source_credibility_sources__domain__credibility_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/inline/define": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Define Inline
-         * @description Return a short one-paragraph definition for a highlighted term.
-         *
-         *     Expects JSON: {"term": "Janet Yellen", "context": "US economics"}
-         */
-        post: operations["define_inline_api_inline_define_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Refresh Job
-         * @description Start a background refresh job.
-         *
-         *     Returns a job ID that can be used to stream progress via GET /jobs/{job_id}/stream.
-         *     This separates job initiation from progress streaming for better SSE handling.
-         */
-        post: operations["start_refresh_job_jobs_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/{job_id}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stream Job Progress
-         * @description Stream progress events for a specific job via SSE.
-         *
-         *     Events follow SSE spec with proper id, retry, and data fields.
-         *     Client can resume with Last-Event-ID header.
-         */
-        get: operations["stream_job_progress_jobs__job_id__stream_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/{job_id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Job Status
-         * @description Get current status of a job without streaming.
-         */
-        get: operations["get_job_status_jobs__job_id__status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/updates/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Updates Stream
-         * @description SSE stream for lightweight cache invalidation events.
-         *
-         *     Events:
-         *     - invalidate: New content available, client should refetch
-         *     - refresh_started: A refresh job has started
-         *     - refresh_complete: A refresh job has completed
-         *
-         *     This does NOT stream article data. Use /api/news/page for actual content.
-         */
-        get: operations["updates_stream_updates_stream_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/updates/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Updates Status
-         * @description Get current updates stream status.
-         */
-        get: operations["get_updates_status_updates_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/image/proxy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Proxy Image
-         * @description Proxy external images to avoid mixed content blocking.
-         *
-         *     Features:
-         *     - Fetches HTTP images and serves over current protocol
-         *     - Validates content-type is image/*
-         *     - Caches to disk with hash-based filenames
-         *     - Sets proper caching headers (24h cache, 1h stale-while-revalidate)
-         *     - Returns appropriate error codes for failures
-         */
-        get: operations["proxy_image_image_proxy_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/image/cache/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cache Stats
-         * @description Get image cache statistics.
-         */
-        get: operations["get_cache_stats_image_cache_stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/image/cache/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Clear Cache
-         * @description Clear all cached images.
-         */
-        delete: operations["clear_cache_image_cache_clear_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/image/og": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Og Image
-         * @description Fetch the OpenGraph image for a given article URL.
-         *
-         *     This endpoint fetches the og:image meta tag from the article URL
-         *     and returns the image URL if found.
-         */
-        get: operations["get_og_image_image_og_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Trending
-         * @description Get trending topic clusters based on velocity and diversity.
-         */
-        get: operations["get_trending_trending_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trending/breaking": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Breaking
-         * @description Get breaking news clusters showing unusual activity spikes.
-         */
-        get: operations["get_breaking_trending_breaking_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trending/clusters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get All Clusters
-         * @description Get all active topic clusters from the latest pre-computed snapshot.
-         *
-         *     Served exclusively from the Postgres snapshot written by the background
-         *     cluster computation worker — no ChromaDB call at request time.
-         *
-         *     Returns status="initializing" with an empty cluster list when no snapshot
-         *     exists yet (e.g. shortly after first startup).
-         */
-        get: operations["get_all_clusters_trending_clusters_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trending/clusters/{cluster_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cluster Detail
-         * @description Get detailed information about a specific topic cluster.
-         */
-        get: operations["get_cluster_detail_trending_clusters__cluster_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trending/clusters/{cluster_id}/contradictions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cluster Contradictions
-         * @description Get contradiction-first evidence for a topic cluster.
-         */
-        get: operations["get_cluster_contradictions_trending_clusters__cluster_id__contradictions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trending/clusters/{cluster_id}/lineage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Cluster Lineage
-         * @description Promote a topic cluster into story lineage and return graph evidence.
-         */
-        get: operations["get_cluster_lineage_trending_clusters__cluster_id__lineage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trending/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Trending Stats
-         * @description Get overall trending system statistics for debugging and monitoring.
-         */
-        get: operations["get_trending_stats_trending_stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/similarity/related/{article_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Related Articles
-         * @description Find articles similar to a given article ID.
-         */
-        get: operations["get_related_articles_api_similarity_related__article_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/similarity/search-suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Search Suggestions
-         * @description Get search suggestions based on cluster labels nearest to the query.
-         */
-        get: operations["get_search_suggestions_api_similarity_search_suggestions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/similarity/source-coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Source Coverage
-         * @description Compare embedding space coverage between sources.
-         */
-        get: operations["get_source_coverage_api_similarity_source_coverage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/similarity/novelty-score": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Compute Novelty Score
-         * @description Compute how novel an article is compared to reading history.
-         */
-        post: operations["compute_novelty_score_api_similarity_novelty_score_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2546,10 +572,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Article Topics
-         * @description Get topic cluster assignments for an article.
-         */
         get: operations["get_article_topics_api_similarity_article_topics__article_id__get"];
         put?: never;
         post?: never;
@@ -2568,10 +590,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Get Bulk Article Topics
-         * @description Get topic cluster assignments for multiple articles.
-         */
         post: operations["get_bulk_article_topics_api_similarity_bulk_article_topics_post"];
         delete?: never;
         options?: never;
@@ -2579,18 +597,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/verification/status": {
+    "/api/similarity/novelty-score": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Verification Status
-         * @description Check verification agent status and configuration.
-         */
-        get: operations["get_verification_status_api_verification_status_get"];
+        get?: never;
+        put?: never;
+        post: operations["compute_novelty_score_api_similarity_novelty_score_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/related/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_related_articles_api_similarity_related__article_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2599,80 +629,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/verification/verify": {
+    "/api/similarity/search-suggestions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["get_search_suggestions_api_similarity_search_suggestions_get"];
         put?: never;
-        /**
-         * Verify Claims
-         * @description Verify claims from research output.
-         *
-         *     Request body:
-         *     - query: The original research query
-         *     - main_answer: The research agent's response text
-         *     - main_findings: Optional list of structured findings
-         *
-         *     Returns verification result with:
-         *     - overall_confidence: 0.0-1.0 score
-         *     - verified_claims: List of claims with confidence levels
-         *     - sources: Dictionary of source information
-         *     - markdown_report: Formatted report with footnotes
-         */
-        post: operations["verify_claims_api_verification_verify_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/verification/verify/stream": {
+    "/api/similarity/source-coverage": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["get_source_coverage_api_similarity_source_coverage_get"];
         put?: never;
-        /**
-         * Verify Claims Stream
-         * @description Stream verification progress as Server-Sent Events.
-         *
-         *     Events:
-         *     - type: "started" - Verification begun
-         *     - type: "claim" - Individual claim verified
-         *     - type: "progress" - Progress update (0.0-1.0)
-         *     - type: "complete" - Final result
-         *     - type: "error" - Error occurred
-         */
-        post: operations["verify_claims_stream_api_verification_verify_stream_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/verification/verify/json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Verify Claims Json
-         * @description Verify claims and return structured JSON response.
-         *
-         *     Returns a summary-focused format for frontend widgets.
-         */
-        post: operations["verify_claims_json_api_verification_verify_json_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2721,7 +703,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/gdelt/sync": {
+    "/api/verification/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Verification Status
+         * @description Check source cross-reference configuration.
+         */
+        get: operations["get_verification_status_api_verification_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/verification/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -2731,108 +733,24 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Trigger Gdelt Sync
-         * @description Trigger a manual sync of GDELT events to clusters.
+         * Verify Claims
+         * @description Cross-reference claims from research output against related sources without assigning a truth verdict.
          *
-         *     Args:
-         *         minutes: How far back to fetch events
-         *         limit: Maximum number of events to process
-         *         session: Database session
+         *     Request body:
+         *     - query: The original research query
+         *     - main_answer: The research agent's response text
+         *     - main_findings: Optional list of structured findings
          *
-         *     Returns:
-         *         Sync results with matched/total counts
+         *     Returns related sources for each claim and a markdown report.
          */
-        post: operations["trigger_gdelt_sync_gdelt_sync_post"];
+        post: operations["verify_claims_api_verification_verify_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/gdelt/article/{article_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Article Gdelt Events
-         * @description Get GDELT events matched to a specific article.
-         *
-         *     Args:
-         *         article_id: Article ID to query
-         *         limit: Maximum events to return
-         *         session: Database session
-         *
-         *     Returns:
-         *         Cluster info with matched GDELT events
-         */
-        get: operations["get_article_gdelt_events_gdelt_article__article_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/gdelt/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Gdelt Stats
-         * @description Get GDELT coverage statistics.
-         *
-         *     Args:
-         *         hours: Time window in hours
-         *         session: Database session
-         *
-         *     Returns:
-         *         Statistics about GDELT coverage
-         */
-        get: operations["get_gdelt_stats_gdelt_stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/gdelt/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Recent Gdelt Events
-         * @description Get recently fetched GDELT events.
-         *
-         *     Args:
-         *         limit: Maximum events to return
-         *         include_unmatched: Whether to include events without cluster matches
-         *         session: Database session
-         *
-         *     Returns:
-         *         List of GDELT events
-         */
-        get: operations["get_recent_gdelt_events_gdelt_recent_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compare/articles": {
+    "/api/verification/verify/json": {
         parameters: {
             query?: never;
             header?: never;
@@ -2842,121 +760,19 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Compare Two Articles
-         * @description Compare two articles and return detailed analysis.
+         * Verify Claims Json
+         * @description Verify claims and return structured JSON response.
          *
-         *     Performs:
-         *     - Entity extraction and comparison
-         *     - Keyword frequency analysis
-         *     - Text similarity calculation
-         *     - Visual diff generation
-         *
-         *     Args:
-         *         request: ComparisonRequest with content and titles of both articles
-         *
-         *     Returns:
-         *         ComparisonResponse with comprehensive analysis
+         *     Returns a summary-focused format for frontend widgets.
          */
-        post: operations["compare_two_articles_compare_articles_post"];
+        post: operations["verify_claims_json_api_verification_verify_json_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/blindspots/source/{source_name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Source Blind Spots
-         * @description Get blind spots analysis for a specific source.
-         *
-         *     Identifies topics that this source is NOT covering while other sources are.
-         *
-         *     Args:
-         *         source_name: Name of the news source
-         *         days: Analysis period in days (1-90)
-         *         session: Database session
-         *
-         *     Returns:
-         *         Blind spots analysis with coverage gaps
-         */
-        get: operations["get_source_blind_spots_blindspots_source__source_name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/blindspots/topics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Topic Blind Spots
-         * @description Get topics where major sources have blind spots.
-         *
-         *     Identifies stories that many sources are covering, but some major sources
-         *     are not reporting on.
-         *
-         *     Args:
-         *         min_sources: Minimum number of sources covering topic to analyze
-         *         session: Database session
-         *
-         *     Returns:
-         *         List of topics with blind spots and severity ratings
-         */
-        get: operations["get_topic_blind_spots_blindspots_topics_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/blindspots/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Coverage Report
-         * @description Get comprehensive coverage report for all sources.
-         *
-         *     Provides:
-         *     - Source rankings by coverage ratio
-         *     - Systemic blind spots (topics many sources miss)
-         *     - Underperforming sources (coverage ratio < 50%)
-         *
-         *     Args:
-         *         days: Analysis period in days (7-90)
-         *         session: Database session
-         *
-         *     Returns:
-         *         Comprehensive coverage report
-         */
-        get: operations["get_coverage_report_blindspots_report_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/blindspots/update-stats": {
+    "/api/verification/verify/stream": {
         parameters: {
             query?: never;
             header?: never;
@@ -2966,23 +782,19 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Update Coverage Stats
-         * @description Trigger update of daily coverage statistics.
+         * Verify Claims Stream
+         * @description Stream verification progress as Server-Sent Events, with claim progress fields.
          *
-         *     Updates SourceCoverageStats table with today's data.
-         *     Should be called periodically (e.g., daily) by a scheduler.
-         *
-         *     Returns:
-         *         Update results with count of sources updated
+         *     Events include started, claim (with progress), complete, and error.
          */
-        post: operations["update_coverage_stats_blindspots_update_stats_post"];
+        post: operations["verify_claims_stream_api_verification_verify_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/blindspots/dashboard": {
+    "/api/wiki/atlas/analysis/funding-bias": {
         parameters: {
             query?: never;
             header?: never;
@@ -2990,15 +802,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Blind Spots Dashboard
-         * @description Get dashboard data for blind spots visualization.
+         * Get Funding Bias Analysis
+         * @description Return the latest pre-registered funding-vs-bias correlation trace.
          *
-         *     Combines multiple analyses into a single dashboard view.
-         *
-         *     Returns:
-         *         Dashboard data with charts and summaries
+         *     Read-only -- `available=False` (an otherwise-empty response, not a 404/500) when `app.scripts.run_funding_bias_analysis` has never run against this database.
          */
-        get: operations["get_blind_spots_dashboard_blindspots_dashboard_get"];
+        get: operations["get_funding_bias_analysis_api_wiki_atlas_analysis_funding_bias_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3007,7 +816,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/blindspots/viewer": {
+    "/api/wiki/atlas/analysis/media-measurements": {
         parameters: {
             query?: never;
             header?: never;
@@ -3015,10 +824,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Blindspot Viewer
-         * @description Get a multi-lens blindspot viewer payload.
+         * Get Media Measurements
+         * @description Calculate and persist six reproducible, versioned Atlas media measurements. An empty source_name is echoed but does not scope articles.
          */
-        get: operations["get_blindspot_viewer_blindspots_viewer_get"];
+        get: operations["get_media_measurements_api_wiki_atlas_analysis_media_measurements_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3027,7 +836,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/sources": {
+    "/api/wiki/atlas/entities/{entity_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3035,10 +844,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Wiki Sources
-         * @description List all sources for the wiki index page with optional filtering.
+         * Get Atlas Entity Record
+         * @description Return the full inspector record for one Atlas entity.
          */
-        get: operations["list_wiki_sources_api_wiki_sources_get"];
+        get: operations["get_atlas_entity_record_api_wiki_atlas_entities__entity_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3047,7 +856,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/sources/{source_name}": {
+    "/api/wiki/atlas/entities/{entity_id}/connections": {
         parameters: {
             query?: never;
             header?: never;
@@ -3055,10 +864,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Source Wiki
-         * @description Get full wiki page data for a single source.
+         * Get Atlas Entity Connections
+         * @description Return the neighboring entities and edges connected to one Atlas entity.
          */
-        get: operations["get_source_wiki_api_wiki_sources__source_name__get"];
+        get: operations["get_atlas_entity_connections_api_wiki_atlas_entities__entity_id__connections_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3067,7 +876,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/sources/{source_name}/reporters": {
+    "/api/wiki/atlas/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Atlas Graph
+         * @description Download the bounded Atlas graph as JSON or one of the CSV exports.
+         */
+        post: operations["export_atlas_api_wiki_atlas_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/atlas/graph": {
         parameters: {
             query?: never;
             header?: never;
@@ -3075,10 +904,331 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Source Reporters
-         * @description Get reporters associated with a source.
+         * Get Atlas Graph
+         * @description Build the bounded Atlas graph from the legacy outlet/reporter projection and the evidence spine.
          */
-        get: operations["get_source_reporters_api_wiki_sources__source_name__reporters_get"];
+        get: operations["get_atlas_graph_api_wiki_atlas_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/atlas/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Atlas Index
+         * @description Return a filtered, sorted, faceted Atlas entity index page.
+         */
+        get: operations["get_atlas_index_api_wiki_atlas_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/atlas/ingestion-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Atlas Ingestion Status
+         * @description Return adapter freshness, partial runs, credentials, and retryable failures.
+         */
+        get: operations["get_atlas_ingestion_status_api_wiki_atlas_ingestion_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/atlas/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Atlas Entities
+         * @description Search Atlas entities by label and metadata, grouped by entity type.
+         */
+        get: operations["search_atlas_entities_api_wiki_atlas_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/atlas/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Atlas Statistics
+         * @description Return aggregate Atlas graph statistics without node or edge payloads.
+         */
+        get: operations["get_atlas_stats_api_wiki_atlas_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/disclosure-signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_disclosure_signals_api_wiki_disclosure_signals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/disclosure-signals/funders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_disclosure_signals_funders_api_wiki_disclosure_signals_funders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/evidence/claims/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["evaluate_evidence_claim_api_wiki_evidence_claims_evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/evidence/claims/{claim_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_evidence_claim_api_wiki_evidence_claims__claim_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/evidence/claims/{claim_id}/materialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Materialize Evidence Claim
+         * @description Materialize a qualifying claim into an accepted relationship.
+         *
+         *     Requires an operator secret (``X-Scoop-Materialize-Token``) and a non-empty
+         *     reviewer identity (``X-Scoop-Reviewer``) — this endpoint mutates accepted
+         *     research facts, so it cannot be left open to unauthenticated callers.
+         */
+        post: operations["materialize_evidence_claim_api_wiki_evidence_claims__claim_id__materialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/evidence/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_ownership_interest_api_wiki_evidence_interest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/evidence/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_evidence_policies_api_wiki_evidence_policies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/evidence/relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_evidence_relationships_api_wiki_evidence_relationships_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/evidence/relationships/{relationship_id}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Relationship Proof
+         * @description Download the zipped proof bundle for an accepted relationship.
+         *
+         *     Proofs for relationships involving a non-public (privacy-scoped) entity
+         *     require the same operator token as materialization — public-outlet
+         *     ownership proofs stay freely downloadable, but proofs touching restricted
+         *     entities must not be exposed to anonymous callers.
+         */
+        get: operations["download_relationship_proof_api_wiki_evidence_relationships__relationship_id__proof_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/index/reporters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Reporter Index
+         * @description Queue reporter indexing and return its job ledger ID. mode=all runs SPARQL and unresolved author indexing.
+         */
+        post: operations["trigger_reporter_index_api_wiki_index_reporters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/index/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Wiki Index Status
+         * @description Get wiki indexing status summary.
+         */
+        get: operations["get_wiki_index_status_api_wiki_index_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/index/{source_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Source Index
+         * @description Trigger indexing for a specific source (admin endpoint).
+         */
+        post: operations["trigger_source_index_api_wiki_index__source_name__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Wiki Organizations
+         * @description List all organizations for the wiki.
+         */
+        get: operations["list_wiki_organizations_api_wiki_organizations_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3147,7 +1297,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/organizations": {
+    "/api/wiki/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -3155,10 +1305,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Wiki Organizations
-         * @description List all organizations for the wiki.
+         * List Wiki Sources
+         * @description List all sources for the wiki index page with optional filtering.
          */
-        get: operations["list_wiki_organizations_api_wiki_organizations_get"];
+        get: operations["list_wiki_sources_api_wiki_sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3167,7 +1317,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/index/status": {
+    "/api/wiki/sources/{source_name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3175,10 +1325,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Wiki Index Status
-         * @description Get wiki indexing status summary.
+         * Get Source Wiki
+         * @description Get full wiki page data for a single source.
          */
-        get: operations["get_wiki_index_status_api_wiki_index_status_get"];
+        get: operations["get_source_wiki_api_wiki_sources__source_name__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3187,7 +1337,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/index/{source_name}": {
+    "/api/wiki/sources/{source_name}/disclosure-signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_source_disclosure_signals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/sources/{source_name}/reporters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Reporters
+         * @description Get reporters associated with a source.
+         */
+        get: operations["get_source_reporters_api_wiki_sources__source_name__reporters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/article/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["extract_article_text_article_extract_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blindspots/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Blind Spots Dashboard
+         * @description Combine the live seven-day coverage report and topic analysis.
+         */
+        get: operations["get_blind_spots_dashboard_blindspots_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blindspots/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Coverage Report
+         * @description Generate source coverage rankings and systemic blindspots.
+         */
+        get: operations["get_coverage_report_blindspots_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blindspots/source/{source_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Blind Spots
+         * @description Analyze one source's live topic coverage and temporal gaps.
+         */
+        get: operations["get_source_blind_spots_blindspots_source__source_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blindspots/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Topic Blind Spots
+         * @description Find live topic clusters that meet the source-coverage threshold.
+         */
+        get: operations["get_topic_blind_spots_blindspots_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blindspots/update-stats": {
         parameters: {
             query?: never;
             header?: never;
@@ -3197,17 +1479,37 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Trigger Source Index
-         * @description Trigger indexing for a specific source (admin endpoint).
+         * Update Coverage Stats
+         * @description Persist today's source coverage statistics.
          */
-        post: operations["trigger_source_index_api_wiki_index__source_name__post"];
+        post: operations["update_coverage_stats_blindspots_update_stats_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/index/reporters": {
+    "/blindspots/viewer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Blindspot Viewer
+         * @description Get a multi-lens blindspot viewer payload.
+         */
+        get: operations["get_blindspot_viewer_blindspots_viewer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cache/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -3216,177 +1518,534 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post: operations["manual_cache_refresh_cache_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cache/refresh/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stream_cache_refresh_cache_refresh_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cache/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cache_status_cache_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return a stable, sorted view of the configured RSS source categories. */
+        get: operations["get_categories_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compare/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["compare_two_articles_compare_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/backfill/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["backfill_article_images_debug_backfill_images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/backfill/mentioned-countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["backfill_article_mentions_debug_backfill_mentioned_countries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/cache/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Trigger Reporter Index
-         * @description Trigger reporter indexing (admin endpoint).
+         * List Cached Articles
+         * @description List Cached Articles.
+         */
+        get: operations["list_cached_articles_debug_cache_articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/cache/delta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cache_db_delta_debug_cache_delta_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/chromadb/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_chromadb_articles_debug_chromadb_articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/database/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_database_articles_debug_database_articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_active_jobs_debug_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/loglevel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_log_level_debug_loglevel_get"];
+        put?: never;
+        post: operations["set_log_level_debug_loglevel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_error_logs_debug_logs_errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_debug_events_debug_logs_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/file/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_debug_log_file_debug_logs_file__filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_debug_log_files_debug_logs_files_get"];
+        put?: never;
+        post?: never;
+        delete: operations["clear_old_log_files_debug_logs_files_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/frontend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_frontend_debug_reports_debug_logs_frontend_get"];
+        put?: never;
+        post: operations["ingest_frontend_debug_report_debug_logs_frontend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_llm_calls_debug_logs_llm_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_performance_summary_debug_logs_performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_debug_report_debug_logs_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/slow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_slow_operations_debug_logs_slow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/logs/streams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_active_debug_streams_debug_logs_streams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/metrics/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_pipeline_metrics_debug_metrics_pipeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/parser/test/article": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test_article_parser_debug_parser_test_article_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/parser/test/rss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test_rss_parser_debug_parser_test_rss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/sources/{source_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_source_debug_data_debug_sources__source_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/startup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_startup_metrics_debug_startup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/storage/drift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_storage_drift_debug_storage_drift_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/streams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_stream_status_debug_streams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/system/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_system_status_debug_system_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/debug/updates/subscribers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_updates_subscribers_debug_updates_subscribers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gdelt/article/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Article Gdelt Events
+         * @description Get GDELT events matched to a specific article.
          *
-         *     mode=all: Run both SPARQL seed and unresolved author indexing.
-         *     mode=unresolved: Only index unresolved article authors.
-         *     mode=sparql: Only run Wikidata SPARQL seed.
-         */
-        post: operations["trigger_reporter_index_api_wiki_index_reporters_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/graph": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Atlas Graph
-         * @description Return the filtered Atlas graph (nodes, edges, stats) for the given view.
-         */
-        get: operations["get_atlas_graph_api_wiki_atlas_graph_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Atlas Stats
-         * @description Return aggregate Atlas graph statistics without node/edge payloads.
-         */
-        get: operations["get_atlas_stats_api_wiki_atlas_stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/ingestion-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Atlas Ingestion Status
-         * @description Return adapter freshness, partial runs, credentials, and retryable failures.
-         */
-        get: operations["get_atlas_ingestion_status_api_wiki_atlas_ingestion_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Search Atlas Entities
-         * @description Search Atlas entities by label, grouped by entity type.
-         */
-        get: operations["search_atlas_entities_api_wiki_atlas_search_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/entities/{entity_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Atlas Entity Record
-         * @description Return the full inspector record for one Atlas entity.
-         */
-        get: operations["get_atlas_entity_record_api_wiki_atlas_entities__entity_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/entities/{entity_id}/connections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Atlas Entity Connections
-         * @description Return the neighboring entities and edges connected to this entity.
-         */
-        get: operations["get_atlas_entity_connections_api_wiki_atlas_entities__entity_id__connections_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/index": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Atlas Index
-         * @description Return a paginated, faceted listing of Atlas entities.
-         */
-        get: operations["get_atlas_index_api_wiki_atlas_index_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/atlas/analysis/funding-bias": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Funding Bias Analysis
-         * @description Return the latest pre-registered funding-vs-bias correlation trace.
+         *     Args:
+         *         article_id: Article ID to query
+         *         limit: Maximum events to return
+         *         session: Database session
          *
-         *     Read-only -- `available=False` (not a 404/500) when
-         *     `app.scripts.run_funding_bias_analysis` has never run against this
-         *     database.
+         *     Returns:
+         *         Cluster info with matched GDELT events
          */
-        get: operations["get_funding_bias_analysis_api_wiki_atlas_analysis_funding_bias_get"];
+        get: operations["get_article_gdelt_events_gdelt_article__article_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3395,7 +2054,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/atlas/analysis/media-measurements": {
+    "/gdelt/recent": {
         parameters: {
             query?: never;
             header?: never;
@@ -3403,10 +2062,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Media Measurements
-         * @description Calculate and return reproducible article and ownership measurements.
+         * Get Recent Gdelt Events
+         * @description Get recently fetched GDELT events.
+         *
+         *     Args:
+         *         limit: Maximum events to return
+         *         include_unmatched: Whether to include events without cluster matches
+         *         session: Database session
+         *
+         *     Returns:
+         *         List of GDELT events
          */
-        get: operations["get_media_measurements_api_wiki_atlas_analysis_media_measurements_get"];
+        get: operations["get_recent_gdelt_events_gdelt_recent_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3415,7 +2082,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/atlas/export": {
+    "/gdelt/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Gdelt Stats
+         * @description Get GDELT coverage statistics.
+         *
+         *     Args:
+         *         hours: Time window in hours
+         *         session: Database session
+         *
+         *     Returns:
+         *         Statistics about GDELT coverage
+         */
+        get: operations["get_gdelt_stats_gdelt_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gdelt/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -3425,28 +2119,25 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Export Atlas
-         * @description Export the requested Atlas slice as JSON or CSV.
+         * Trigger Gdelt Sync
+         * @description Fetch, match, and persist recent GDELT events.
          */
-        post: operations["export_atlas_api_wiki_atlas_export_post"];
+        post: operations["trigger_gdelt_sync_gdelt_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/evidence/policies": {
+    "/health": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Evidence Policies
-         * @description Return the active acceptance policy for every predicate.
-         */
-        get: operations["get_evidence_policies_api_wiki_evidence_policies_get"];
+        /** Return a liveness response with a UTC ISO-8601 timestamp. */
+        get: operations["health_check_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3455,27 +2146,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/evidence/claims/{claim_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Evidence Claim
-         * @description Return a single evidence claim with its linked observations.
-         */
-        get: operations["get_evidence_claim_api_wiki_evidence_claims__claim_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wiki/evidence/claims/evaluate": {
+    "/image/cache/clear": {
         parameters: {
             query?: never;
             header?: never;
@@ -3484,18 +2155,62 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Evaluate Evidence Claim
-         * @description Evaluate whether a claim currently qualifies for acceptance, without mutating it.
-         */
-        post: operations["evaluate_evidence_claim_api_wiki_evidence_claims_evaluate_post"];
+        post?: never;
+        delete: operations["clear_cache_image_cache_clear_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/image/cache/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cache_stats_image_cache_stats_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/evidence/claims/{claim_id}/materialize": {
+    "/image/og": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_og_image_image_og_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/image/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["proxy_image_image_proxy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -3504,33 +2219,21 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Materialize Evidence Claim
-         * @description Materialize a qualifying claim into an accepted relationship.
-         *
-         *     Requires an operator secret (``X-Scoop-Materialize-Token``) and a non-empty
-         *     reviewer identity (``X-Scoop-Reviewer``) — this endpoint mutates accepted
-         *     research facts, so it cannot be left open to unauthenticated callers.
-         */
-        post: operations["materialize_evidence_claim_api_wiki_evidence_claims__claim_id__materialize_post"];
+        post: operations["start_refresh_job_jobs_refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/evidence/interest": {
+    "/jobs/{job_id}/status": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Ownership Interest
-         * @description Serve an owner's aggregate interest in a target across the accepted ownership graph.
-         */
-        get: operations["get_ownership_interest_api_wiki_evidence_interest_get"];
+        get: operations["get_job_status_jobs__job_id__status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3539,18 +2242,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/evidence/relationships": {
+    "/jobs/{job_id}/stream": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Evidence Relationships
-         * @description Query accepted relationships as of the given valid/known time.
-         */
-        get: operations["get_evidence_relationships_api_wiki_evidence_relationships_get"];
+        get: operations["stream_job_progress_jobs__job_id__stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3559,23 +2258,782 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiki/evidence/relationships/{relationship_id}/proof": {
+    "/news/by-country": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Download Relationship Proof
-         * @description Download the zipped proof bundle for an accepted relationship.
-         *
-         *     Proofs for relationships involving a non-public (privacy-scoped) entity
-         *     require the same operator token as materialization — public-outlet
-         *     ownership proofs stay freely downloadable, but proofs touching restricted
-         *     entities must not be exposed to anonymous callers.
-         */
-        get: operations["download_relationship_proof_api_wiki_evidence_relationships__relationship_id__proof_get"];
+        get: operations["get_article_counts_by_country_news_by_country_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_categories_news_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/category/{category_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_news_by_category_news_category__category_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/countries/geo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_countries_geo_data_route_news_countries_geo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/countries/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_available_countries_news_countries_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/country/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_news_for_country_news_country__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_browse_index_news_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/index/cached": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cached_browse_index_news_index_cached_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_news_paginated_news_page_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/page/cached": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cached_news_paginated_news_page_cached_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/ranked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_ranked_articles_news_ranked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_recent_news_news_recent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/source/{source_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_news_by_source_news_source__source_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_sources_news_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/sources/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_source_stats_news_sources_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/news/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stream_news_news_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/bottlenecks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bottlenecks_profiling_bottlenecks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profiling_health_profiling_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["metrics_profiling_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["query_stats_profiling_queries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reset_profiling_profiling_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/slow-endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["slow_endpoints_profiling_slow_endpoints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/startup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startup_stats_profiling_startup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiling/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profiling_summary_profiling_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/country/{country_code}/economic-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_country_economic_profile_research_entity_country__country_code__economic_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/material-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["analyze_material_context_research_entity_material_context_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/organization/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["research_organization_research_entity_organization_research_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/organization/{org_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_organization_research_entity_organization__org_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/organization/{org_name}/ownership-chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_ownership_chain_research_entity_organization__org_name__ownership_chain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_organizations_research_entity_organizations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/reporter/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["profile_reporter_research_entity_reporter_profile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/reporter/{reporter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_reporter_research_entity_reporter__reporter_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/reporters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_reporters_research_entity_reporters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/source/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["research_source_batch_research_entity_source_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/research/entity/source/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["research_source_profile_research_entity_source_profile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_sources_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/add-rss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_rss_source_sources_add_rss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/rss/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["promote_rss_source_sources_rss_promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/rss/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validate_rss_source_sources_rss_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/{domain}/credibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_source_credibility_sources__domain__credibility_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_trending_trending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trending/breaking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_breaking_trending_breaking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trending/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_all_clusters_trending_clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trending/clusters/{cluster_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cluster_detail_trending_clusters__cluster_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trending/clusters/{cluster_id}/contradictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cluster_contradictions_trending_clusters__cluster_id__contradictions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trending/clusters/{cluster_id}/lineage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cluster_lineage_trending_clusters__cluster_id__lineage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trending/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_trending_stats_trending_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_updates_status_updates_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["updates_stream_updates_stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3588,2612 +3046,1838 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * AcceptanceEvaluationRequest
-         * @description A request to evaluate whether a claim currently qualifies for acceptance.
-         */
         AcceptanceEvaluationRequest: {
-            /** Claim Id */
             claim_id: string;
-            /**
-             * Complete Control Path
-             * @default false
-             */
+            /** @default false */
             complete_control_path: boolean;
         };
-        /**
-         * AcceptanceEvaluationResponse
-         * @description The result of evaluating a claim against its predicate's acceptance policy.
-         */
         AcceptanceEvaluationResponse: {
-            /** Claim Id */
-            claim_id: string;
-            /** Accepted */
             accepted: boolean;
-            /** Policy Version */
-            policy_version: string;
-            /** Reasons */
-            reasons?: string[];
+            claim_id: string;
             /**
-             * Independent Root Count
+             * Format: int64
              * @default 0
              */
             independent_root_count: number;
+            policy_version: string;
             /**
-             * Qualifying Observation Count
+             * Format: int64
              * @default 0
              */
             qualifying_observation_count: number;
+            reasons?: string[];
         };
-        /**
-         * AcceptedRelationshipRecord
-         * @description An accepted relationship, its supporting claims, and root count.
-         */
         AcceptedRelationshipRecord: {
-            /** Id */
-            id: string;
-            /** Subject Entity Id */
-            subject_entity_id: string;
-            /** Predicate */
-            predicate: string;
-            /** Object Entity Id */
-            object_entity_id: string;
-            /** Qualifiers */
-            qualifiers?: {
-                [key: string]: unknown;
-            };
-            /** Valid From */
-            valid_from?: string | null;
-            /** Valid To */
-            valid_to?: string | null;
-            /**
-             * Recorded At
-             * Format: date-time
-             */
-            recorded_at: string;
-            /** Retracted At */
-            retracted_at?: string | null;
-            /**
-             * Materialized At
-             * Format: date-time
-             */
-            materialized_at: string;
-            /** Materialized By */
-            materialized_by?: string | null;
-            /** Acceptance Policy Version */
             acceptance_policy_version: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "accepted" | "historical" | "disputed" | "retracted";
-            /** Claim Ids */
             claim_ids?: string[];
             /**
-             * Evidence Root Count
+             * Format: int64
              * @default 0
              */
             evidence_root_count: number;
+            id: string;
+            /** Format: date-time */
+            materialized_at: string;
+            materialized_by?: string | null;
+            object_entity_id: string;
+            predicate: string;
+            qualifiers?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            recorded_at: string;
+            /** Format: date-time */
+            retracted_at?: string | null;
+            status: components["schemas"]["RelationshipStatus"];
+            subject_entity_id: string;
+            /** Format: date-time */
+            valid_from?: string | null;
+            /** Format: date-time */
+            valid_to?: string | null;
         };
-        /**
-         * AddRssRequest
-         * @description Add Rss Request.
-         */
+        /** @description FastAPI's `AddRssRequest` body. */
         AddRssRequest: {
-            /** Url */
             url: string;
         };
-        /**
-         * AddToQueueRequest
-         * @description Add To Queue Request.
-         */
+        /** @description The request body accepted by `POST /api/queue/add`. */
         AddToQueueRequest: {
-            /** Article Id */
+            /** Format: int32 */
             article_id: number;
-            /** Article Title */
-            article_title: string;
-            /** Article Url */
-            article_url: string;
-            /** Article Source */
-            article_source: string;
-            /** Article Image */
             article_image?: string | null;
-            /**
-             * Queue Type
-             * @default daily
-             */
+            article_source: string;
+            article_title: string;
+            article_url: string;
+            /** @default daily */
             queue_type: string;
-            /** Why Saved */
-            why_saved?: string | null;
-            /** Unresolved Question */
-            unresolved_question?: string | null;
-            /** Shelf Id */
+            /** Format: int32 */
             shelf_id?: number | null;
+            unresolved_question?: string | null;
+            why_saved?: string | null;
         };
-        /**
-         * AgreedFact
-         * @description Agreed Fact.
-         */
+        /** @description A fact reported consistently across the cluster. */
         AgreedFact: {
-            /** Claim */
             claim: string;
-            /** Evidence */
             evidence?: components["schemas"]["ContradictionEvidence"][];
         };
-        /**
-         * AllCluster
-         * @description Cluster for topic-based view (without trending metrics).
-         */
+        /** @description One cluster in the precomputed all-clusters snapshot. */
         AllCluster: {
-            /** Cluster Id */
-            cluster_id: number;
-            /** Label */
-            label: string | null;
-            /** Keywords */
-            keywords: string[];
-            /** Article Count */
+            /** Format: int64 */
             article_count: number;
-            /** Window Count */
-            window_count: number;
-            /** Source Diversity */
-            source_diversity: number;
-            representative_article?: components["schemas"]["ClusterArticle"] | null;
-            /** Articles */
             articles?: components["schemas"]["ClusterArticle"][];
-            gdelt_context?: components["schemas"]["GDELTContext"] | null;
+            /** Format: int64 */
+            cluster_id: number;
+            gdelt_context?: null | components["schemas"]["GdeltContext"];
+            keywords: string[];
+            label: string | null;
+            /** @description Complete story membership; `articles` is only a bounded display preview. */
+            member_article_ids: number[];
+            representative_article?: null | components["schemas"]["ClusterArticle"];
+            /** Format: int64 */
+            source_diversity: number;
+            /** Format: int64 */
+            window_count: number;
         };
-        /**
-         * AllClustersResponse
-         * @description All Clusters Response.
-         */
+        /** @description Response for `GET /trending/clusters`. */
         AllClustersResponse: {
-            /** Window */
-            window: string;
-            /** Clusters */
             clusters: components["schemas"]["AllCluster"][];
-            /** Total */
-            total: number;
-            /** Computed At */
             computed_at?: string | null;
-            /** Status */
             status?: string | null;
+            /** Format: int64 */
+            total: number;
+            window: string;
         };
-        /**
-         * AnalysisAxisResponse
-         * @description Analysis Axis Response.
-         */
+        /** @description Analysis Axis Response. */
         AnalysisAxisResponse: {
-            /** Axis Name */
             axis_name: string;
-            /** Score */
-            score: number;
-            /** Confidence */
-            confidence?: string | null;
-            /** Prose Explanation */
-            prose_explanation?: string | null;
-            /** Citations */
             citations?: {
                 [key: string]: string;
             }[] | null;
-            /** Empirical Basis */
+            confidence?: string | null;
             empirical_basis?: string | null;
-            /** Scored By */
-            scored_by?: string | null;
-            /** Last Scored At */
             last_scored_at?: string | null;
+            prose_explanation?: string | null;
+            /** Format: int32 */
+            score: number;
+            scored_by?: string | null;
+        };
+        /** @description One sentence example in a language diagnostic metric. */
+        ArticleAnalysisDiagnosticExample: {
+            /** @description Diagnostic category, when applicable. */
+            category?: string | null;
+            /** @description Matched pattern, when applicable. */
+            pattern?: string | null;
+            /** @description Matching sentence. */
+            sentence: string;
+            /** @description Matched term, when applicable. */
+            term?: string | null;
+        };
+        /** @description One language diagnostic metric. */
+        ArticleAnalysisDiagnosticMetric: {
+            /**
+             * Format: int64
+             * @description Number of matching examples.
+             */
+            count: number;
+            /** @description Bounded example list. */
+            examples: components["schemas"]["ArticleAnalysisDiagnosticExample"][];
+            /**
+             * Format: double
+             * @description Match rate over sentences.
+             */
+            rate: number;
+            /** @description Severity for this metric. */
+            status: components["schemas"]["ArticleAnalysisDiagnosticStatus"];
+        };
+        /** @description Aggregate language diagnostic score and summary. */
+        ArticleAnalysisDiagnosticOverall: {
+            /**
+             * Format: double
+             * @description Weighted score.
+             */
+            score: number;
+            /** @description Aggregate severity. */
+            status: components["schemas"]["ArticleAnalysisDiagnosticStatus"];
+            /** @description User-facing summary. */
+            summary: string;
         };
         /**
-         * ArticleAnalysisRequest
-         * @description Article Analysis Request.
+         * @description Severity emitted by language diagnostics.
+         * @enum {string}
          */
-        ArticleAnalysisRequest: {
-            /** Url */
-            url: string;
-            /** Source Name */
-            source_name?: string | null;
-        };
-        /**
-         * ArticleAnalysisResponse
-         * @description Article Analysis Response.
-         */
-        ArticleAnalysisResponse: {
-            /** Success */
-            success: boolean;
-            /** Article Url */
+        ArticleAnalysisDiagnosticStatus: "low" | "medium" | "high";
+        /** @description FastAPI-compatible language diagnostics nested in the analysis response. */
+        ArticleAnalysisLanguageDiagnosticsResponse: {
+            actor_omission?: null | components["schemas"]["ArticleAnalysisDiagnosticMetric"];
+            /** @description URL associated with diagnostics. */
             article_url: string;
-            /** Full Text */
-            full_text?: string | null;
-            /** Title */
+            /** @description Diagnostics error, when unsuccessful. */
+            error?: string | null;
+            euphemisms?: null | components["schemas"]["ArticleAnalysisDiagnosticMetric"];
+            overall?: null | components["schemas"]["ArticleAnalysisDiagnosticOverall"];
+            passive_voice?: null | components["schemas"]["ArticleAnalysisDiagnosticMetric"];
+            sanitized_language?: null | components["schemas"]["ArticleAnalysisDiagnosticMetric"];
+            /**
+             * Format: int64
+             * @description Number of sentences.
+             * @default 0
+             */
+            sentence_count: number;
+            /** @description Whether diagnostics succeeded. */
+            success: boolean;
+            /** @description Article title, when present. */
             title?: string | null;
-            /** Authors */
+            /**
+             * Format: int64
+             * @description Number of words.
+             * @default 0
+             */
+            word_count: number;
+        };
+        /** @description FastAPI-compatible request body for article analysis. */
+        ArticleAnalysisRequest: {
+            /** @description Optional display/source name passed to the provider. */
+            source_name?: string | null;
+            /** @description Article URL to fetch and analyze. */
+            url: string;
+        };
+        /** @description FastAPI-compatible article-analysis response. */
+        ArticleAnalysisResponse: {
+            /** @description URL supplied by the caller. */
+            article_url: string;
             authors?: string[] | null;
-            /** Publish Date */
-            publish_date?: string | null;
-            /** Source Analysis */
-            source_analysis?: {
-                [key: string]: unknown;
-            } | null;
-            /** Reporter Analysis */
-            reporter_analysis?: {
-                [key: string]: unknown;
-            } | null;
-            /** Bias Analysis */
             bias_analysis?: {
                 [key: string]: unknown;
             } | null;
-            /** Fact Check Suggestions */
-            fact_check_suggestions?: string[] | null;
-            /** Fact Check Results */
+            /** @description Public error, when analysis failed. */
+            error?: string | null;
             fact_check_results?: {
                 [key: string]: unknown;
             }[] | null;
-            /** Grounding Metadata */
+            fact_check_suggestions?: string[] | null;
+            /** @description Extracted full text, when available. */
+            full_text?: string | null;
             grounding_metadata?: {
                 [key: string]: unknown;
             } | null;
-            language_diagnostics?: components["schemas"]["LanguageDiagnosticsResponse"] | null;
-            /** Summary */
+            language_diagnostics?: null | components["schemas"]["ArticleAnalysisLanguageDiagnosticsResponse"];
+            /** @description Extracted publication date, when available. */
+            publish_date?: string | null;
+            reporter_analysis?: {
+                [key: string]: unknown;
+            } | null;
+            source_analysis?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Whether the complete analysis succeeded. */
+            success: boolean;
+            /** @description Provider summary. */
             summary?: string | null;
-            /** Error */
-            error?: string | null;
+            /** @description Extracted title, when available. */
+            title?: string | null;
         };
-        /**
-         * AtlasConnectionRecord
-         * @description One neighboring entity and the edge connecting it to the queried entity.
-         */
+        /** @description One topic assignment for an article. */
+        ArticleTopic: {
+            /** Format: int64 */
+            cluster_id: number;
+            keywords: string[];
+            label?: string | null;
+            /** Format: double */
+            similarity?: number | null;
+        };
+        /** @enum {string} */
+        AtlasConfidenceTier: "verified" | "strong" | "likely" | "unresolved" | "conflicting" | "stale";
         AtlasConnectionRecord: {
             edge: components["schemas"]["AtlasEdge"];
             entity: components["schemas"]["AtlasNode"];
         };
-        /**
-         * AtlasCoverageMetric
-         * @description A numerator/denominator pair reported as a rounded percentage.
-         */
         AtlasCoverageMetric: {
             /**
-             * Numerator
-             * @default 0
-             */
-            numerator: number;
-            /**
-             * Denominator
+             * Format: int64
              * @default 0
              */
             denominator: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            numerator: number;
         };
-        /**
-         * AtlasDossierSection
-         * @description A typed, non-empty dossier section.
-         */
         AtlasDossierSection: {
-            /**
-             * Key
-             * @enum {string}
-             */
-            key: "summary" | "identity_public_records" | "ownership_control" | "newsroom_people" | "funding_government_awards" | "advertising_sponsorship" | "publishing_distribution" | "evidence_conflicts_freshness_gaps";
-            /** Title */
-            title: string;
-            /** Statements */
+            key: components["schemas"]["DossierKey"];
             statements?: components["schemas"]["AtlasDossierStatement"][];
+            title: string;
         };
-        /**
-         * AtlasDossierStatement
-         * @description One plain-language dossier answer with its exact evidence state.
-         */
         AtlasDossierStatement: {
-            /** Label */
-            label: string;
-            /** Answer */
             answer: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "known" | "unknown" | "not_researched" | "source_unavailable" | "chain_incomplete";
-            /** Predicate */
-            predicate?: string | null;
-            /** Lifecycle State */
-            lifecycle_state?: ("current" | "historical" | "proposed" | "pending" | "disputed" | "rejected" | "superseded") | null;
-            /** Evidence */
             evidence?: components["schemas"]["AtlasEvidenceRef"][];
-            /** Qualifiers */
+            label: string;
+            lifecycle_state?: null | components["schemas"]["AtlasLifecycleState"];
+            predicate?: string | null;
             qualifiers?: {
                 [key: string]: unknown;
             };
+            /** @enum {string} */
+            state: "known" | "unknown" | "not_researched" | "source_unavailable" | "chain_incomplete";
         };
-        /**
-         * AtlasEdge
-         * @description A relationship between two Atlas nodes, candidate or accepted.
-         */
         AtlasEdge: {
-            /** Id */
-            id: string;
-            /** Source Id */
-            source_id: string;
-            /** Target Id */
-            target_id: string;
+            acceptance_policy_version?: string | null;
+            /** @default false */
+            accepted_fact: boolean;
+            beneficial_interest?: {
+                [key: string]: string;
+            } | null;
+            claim_ids?: string[];
+            /** Format: double */
+            confidence?: number | null;
+            confidence_tier?: null | components["schemas"]["AtlasConfidenceTier"];
             /**
-             * Relation Type
-             * @enum {string}
-             */
-            relation_type: "ownership" | "owned_by" | "parent_org" | "part_of" | "publishes" | "employed_by" | "current_outlet" | "coauthor" | "shared_outlet" | "founded_by" | "sibling_via_owner";
-            /**
-             * Predicate
-             * @default
-             */
-            predicate: string;
-            /**
-             * Display Group
-             * @default other
-             */
-            display_group: string;
-            /**
-             * Relation Type Deprecated
-             * @default true
-             */
-            relation_type_deprecated: boolean;
-            /**
-             * Direction
              * @default directed
              * @enum {string}
              */
             direction: "directed" | "undirected";
-            /**
-             * Weight
-             * @default 1
-             */
-            weight: number;
-            /** Ownership Percentage */
-            ownership_percentage?: number | null;
-            /** Voting Interest */
-            voting_interest?: {
-                [key: string]: string;
-            } | null;
-            /** Economic Interest */
+            /** @default other */
+            display_group: string;
             economic_interest?: {
                 [key: string]: string;
             } | null;
-            /** Beneficial Interest */
-            beneficial_interest?: {
-                [key: string]: string;
-            } | null;
-            /** Confidence */
-            confidence?: number | null;
-            /** Confidence Tier */
-            confidence_tier?: ("verified" | "strong" | "likely" | "unresolved" | "conflicting" | "stale") | null;
             /**
-             * Evidence Count
+             * Format: int64
              * @default 0
              */
             evidence_count: number;
-            /** Evidence Preview */
             evidence_preview?: components["schemas"]["AtlasEvidenceRef"][];
-            /** Valid From */
-            valid_from?: string | null;
-            /** Valid To */
-            valid_to?: string | null;
-            /** Last Verified At */
-            last_verified_at?: string | null;
             /**
-             * Is Inferred
-             * @default false
+             * Format: int64
+             * @default 0
              */
-            is_inferred: boolean;
-            /** Raw Relation Type */
-            raw_relation_type?: string | null;
+            evidence_root_count: number;
             /**
-             * Fact Status
              * @default candidate
              * @enum {string}
              */
             fact_status: "candidate" | "accepted" | "disputed" | "rejected" | "superseded";
+            id: string;
+            /** @default false */
+            is_inferred: boolean;
+            /** Format: date-time */
+            last_verified_at?: string | null;
             /**
-             * Lifecycle State
              * @default current
              * @enum {string}
              */
             lifecycle_state: "current" | "historical" | "proposed" | "pending" | "disputed" | "rejected" | "superseded";
-            /**
-             * Accepted Fact
-             * @default false
-             */
-            accepted_fact: boolean;
-            /** Qualifiers */
+            /** Format: double */
+            ownership_percentage?: number | null;
+            /** @default  */
+            predicate: string;
             qualifiers?: {
                 [key: string]: unknown;
             };
-            /** Claim Ids */
-            claim_ids?: string[];
-            /** Recorded At */
+            raw_relation_type?: string | null;
+            /** Format: date-time */
             recorded_at?: string | null;
-            /** Retracted At */
+            relation_type: components["schemas"]["AtlasRelationType"];
+            /** @default true */
+            relation_type_deprecated: boolean;
+            /** Format: date-time */
             retracted_at?: string | null;
-            /** Acceptance Policy Version */
-            acceptance_policy_version?: string | null;
+            source_id: string;
+            target_id: string;
+            /** Format: date-time */
+            valid_from?: string | null;
+            /** Format: date-time */
+            valid_to?: string | null;
+            voting_interest?: {
+                [key: string]: string;
+            } | null;
             /**
-             * Evidence Root Count
-             * @default 0
+             * Format: double
+             * @default 1
              */
-            evidence_root_count: number;
+            weight: number;
         };
-        /**
-         * AtlasEntityRecord
-         * @description The full inspector payload for a single Atlas entity.
-         */
         AtlasEntityRecord: {
-            /** Id */
-            id: string;
-            /**
-             * Entity Type
-             * @enum {string}
-             */
-            entity_type: "outlet" | "organization" | "person" | "reporter";
-            /** Label */
-            label: string;
-            /** Subtitle */
-            subtitle?: string | null;
-            /** Country Code */
+            confidence_tier?: null | components["schemas"]["AtlasConfidenceTier"];
+            connections?: components["schemas"]["AtlasConnectionRecord"][];
             country_code?: string | null;
-            /** Status */
-            status?: string | null;
-            /** Confidence Tier */
-            confidence_tier?: ("verified" | "strong" | "likely" | "unresolved" | "conflicting" | "stale") | null;
-            /** Last Verified At */
-            last_verified_at?: string | null;
-            /** Profile Path */
-            profile_path?: string | null;
-            /** Details */
             details?: {
                 [key: string]: unknown;
             };
-            /** Entity Kind */
-            entity_kind?: string | null;
-            /** Dossier Sections */
             dossier_sections?: components["schemas"]["AtlasDossierSection"][];
-            /** Evidence */
+            entity_kind?: string | null;
+            entity_type: components["schemas"]["AtlasEntityType"];
             evidence?: components["schemas"]["AtlasEvidenceRef"][];
-            /** Connections */
-            connections?: components["schemas"]["AtlasConnectionRecord"][];
-        };
-        /**
-         * AtlasEvidenceRef
-         * @description A single evidence citation attached to an Atlas node or edge.
-         */
-        AtlasEvidenceRef: {
-            /** Id */
             id: string;
-            /** Source Type */
-            source_type: string;
-            /** Source Name */
-            source_name?: string | null;
-            /** Source Url */
-            source_url?: string | null;
-            /** Retrieved At */
-            retrieved_at?: string | null;
-            /** Excerpt */
+            label: string;
+            /** Format: date-time */
+            last_verified_at?: string | null;
+            profile_path?: string | null;
+            status?: string | null;
+            subtitle?: string | null;
+        };
+        /** @enum {string} */
+        AtlasEntityType: "outlet" | "organization" | "person" | "reporter";
+        AtlasEvidenceRef: {
+            acceptance_decision?: string | null;
+            contradictions?: string[];
+            entailment?: string | null;
+            evidence_class?: string | null;
             excerpt?: string | null;
-            /** Snapshot Sha256 */
-            snapshot_sha256?: string | null;
-            /** Locator */
+            id: string;
             locator?: {
                 [key: string]: unknown;
             };
-            /** Entailment */
-            entailment?: string | null;
-            /** Evidence Class */
-            evidence_class?: string | null;
-            /** Policy Version */
             policy_version?: string | null;
-            /** Acceptance Decision */
-            acceptance_decision?: string | null;
-            /** Contradictions */
-            contradictions?: string[];
+            /** Format: date-time */
+            retrieved_at?: string | null;
+            snapshot_sha256?: string | null;
+            source_name?: string | null;
+            source_type: string;
+            source_url?: string | null;
         };
-        /**
-         * AtlasExportRequest
-         * @description Parameters selecting what slice of the Atlas graph to export and in what format.
-         */
+        /** @enum {string} */
+        AtlasExportFormat: "json" | "csv_nodes" | "csv_relationships" | "csv_evidence";
         AtlasExportRequest: {
             filters?: components["schemas"]["AtlasGraphFilters"];
-            /** Selected Entity */
+            format?: components["schemas"]["AtlasExportFormat"];
+            include_evidence?: boolean;
             selected_entity?: string | null;
-            /**
-             * Format
-             * @default json
-             * @enum {string}
-             */
-            format: "json" | "csv_nodes" | "csv_relationships" | "csv_evidence";
-            /**
-             * Include Evidence
-             * @default true
-             */
-            include_evidence: boolean;
-            /** Visible Layout Positions */
             visible_layout_positions?: {
                 [key: string]: {
                     [key: string]: number;
                 };
             } | null;
         };
-        /**
-         * AtlasGraphFilters
-         * @description Query parameters that select and shape a requested Atlas graph view.
-         */
+        /** @enum {string} */
+        AtlasFreshness: "fresh" | "stale" | "never" | "running" | "partial";
         AtlasGraphFilters: {
-            /** Q */
-            q?: string | null;
-            /** Entity Types */
-            entity_types?: ("outlet" | "organization" | "person" | "reporter")[];
-            /** Relation Types */
-            relation_types?: ("ownership" | "owned_by" | "parent_org" | "part_of" | "publishes" | "employed_by" | "current_outlet" | "coauthor" | "shared_outlet" | "founded_by" | "sibling_via_owner")[];
-            /** Country */
-            country?: string[];
-            /** Funding */
-            funding?: string[];
-            /** Bias */
-            bias?: string[];
-            /**
-             * Min Confidence
-             * @default 0
-             */
-            min_confidence: number;
-            /** Selected */
-            selected?: string | null;
-            /**
-             * Neighbors
-             * @default 0
-             */
-            neighbors: number;
-            /**
-             * Layout
-             * @default clustered
-             * @enum {string}
-             */
-            layout: "clustered" | "ownership" | "geography" | "radial";
-            /**
-             * Limit Nodes
-             * @default 350
-             */
-            limit_nodes: number | null;
-            /**
-             * Limit Edges
-             * @default 1500
-             */
-            limit_edges: number;
-            /**
-             * Include Evidence Preview
-             * @default true
-             */
-            include_evidence_preview: boolean;
-            /** As Of */
+            accepted_only?: boolean;
             as_of?: string | null;
-            /** Known At */
+            bias?: string[];
+            country?: string[];
+            entity_types?: components["schemas"]["AtlasEntityType"][];
+            funding?: string[];
+            include_evidence_preview?: boolean;
             known_at?: string | null;
-            /**
-             * Accepted Only
-             * @default false
-             */
-            accepted_only: boolean;
+            layout?: components["schemas"]["AtlasLayout"];
+            /** Format: int64 */
+            limit_edges?: number;
+            /** Format: int64 */
+            limit_nodes?: number | null;
+            /** Format: double */
+            min_confidence?: number;
+            /** Format: int64 */
+            neighbors?: number;
+            q?: string | null;
+            relation_types?: components["schemas"]["AtlasRelationType"][];
+            selected?: string | null;
         };
-        /**
-         * AtlasGraphResponse
-         * @description The full node/edge payload returned by the Atlas graph endpoint.
-         */
         AtlasGraphResponse: {
-            /** Graph Version */
-            graph_version: string;
-            /**
-             * Generated At
-             * Format: date-time
-             */
-            generated_at: string;
-            /** Nodes */
-            nodes?: components["schemas"]["AtlasNode"][];
-            /** Edges */
-            edges?: components["schemas"]["AtlasEdge"][];
-            stats: components["schemas"]["AtlasGraphStats"];
             applied_filters: components["schemas"]["AtlasGraphFilters"];
-            /**
-             * Truncated
-             * @default false
-             */
-            truncated: boolean;
-            /** Truncation Reason */
-            truncation_reason?: string | null;
-            /** Next Expansion Token */
+            edges?: components["schemas"]["AtlasEdge"][];
+            /** Format: date-time */
+            generated_at: string;
+            graph_version: string;
             next_expansion_token?: string | null;
+            nodes?: components["schemas"]["AtlasNode"][];
+            stats: components["schemas"]["AtlasGraphStats"];
+            /** @default false */
+            truncated: boolean;
+            truncation_reason?: string | null;
         };
-        /**
-         * AtlasGraphStats
-         * @description Aggregate node/edge counts and coverage metrics for a graph response.
-         */
         AtlasGraphStats: {
             /**
-             * Total Outlets
-             * @default 0
-             */
-            total_outlets: number;
-            /**
-             * Total Organizations
-             * @default 0
-             */
-            total_organizations: number;
-            /**
-             * Total People
-             * @default 0
-             */
-            total_people: number;
-            /**
-             * Total Reporters
-             * @default 0
-             */
-            total_reporters: number;
-            /**
-             * Visible Outlets
-             * @default 0
-             */
-            visible_outlets: number;
-            /**
-             * Visible Organizations
-             * @default 0
-             */
-            visible_organizations: number;
-            /**
-             * Visible People
-             * @default 0
-             */
-            visible_people: number;
-            /**
-             * Visible Reporters
-             * @default 0
-             */
-            visible_reporters: number;
-            /**
-             * Visible Relationships
-             * @default 0
-             */
-            visible_relationships: number;
-            /**
-             * Current Relationships
-             * @default 0
-             */
-            current_relationships: number;
-            /**
-             * Accepted Relationships
+             * Format: int64
              * @default 0
              */
             accepted_relationships: number;
             /**
-             * Candidate Relationships
+             * Format: int64
              * @default 0
              */
             candidate_relationships: number;
             /**
-             * Disputed Relationships
+             * Format: int64
+             * @default 0
+             */
+            current_relationships: number;
+            /**
+             * Format: int64
              * @default 0
              */
             disputed_relationships: number;
-            ownership_coverage?: components["schemas"]["AtlasCoverageMetric"];
             evidence_coverage?: components["schemas"]["AtlasCoverageMetric"];
+            ownership_coverage?: components["schemas"]["AtlasCoverageMetric"];
             /**
-             * Unresolved Source Links
+             * Format: int64
+             * @default 0
+             */
+            total_organizations: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            total_outlets: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            total_people: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            total_reporters: number;
+            /**
+             * Format: int64
              * @default 0
              */
             unresolved_source_links: number;
-        };
-        /**
-         * AtlasIndexResponse
-         * @description A paginated, faceted listing of Atlas entities.
-         */
-        AtlasIndexResponse: {
-            /** Items */
-            items?: components["schemas"]["AtlasNode"][];
             /**
-             * Total
+             * Format: int64
              * @default 0
              */
-            total: number;
-            /** Next Cursor */
-            next_cursor?: string | null;
-            /** Facets */
+            visible_organizations: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            visible_outlets: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            visible_people: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            visible_relationships: number;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            visible_reporters: number;
+        };
+        AtlasIndexResponse: {
             facets?: {
                 [key: string]: {
                     [key: string]: number;
                 };
             };
+            items?: components["schemas"]["AtlasNode"][];
+            next_cursor?: string | null;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            total: number;
         };
-        /**
-         * AtlasIngestStatusResponse
-         * @description Freshness and failure summary for Atlas ingestion.
-         */
+        /** @enum {string} */
+        AtlasIndexSort: "name" | "most_connected" | "most_articles" | "recently_indexed" | "lowest_confidence";
+        /** @description Freshness and failure summary for Atlas ingestion. */
         AtlasIngestStatusResponse: {
-            /**
-             * Freshness
-             * @enum {string}
-             */
-            freshness: "fresh" | "stale" | "never" | "running" | "partial";
-            /** Last Success At */
-            last_success_at?: string | null;
-            /**
-             * Has Retryable Failures
-             * @default false
-             */
+            freshness: components["schemas"]["AtlasFreshness"];
+            /** @default false */
             has_retryable_failures: boolean;
-            /** Missing Credentials */
+            /** Format: date-time */
+            last_success_at?: string | null;
             missing_credentials?: string[];
-            /** Runs */
             runs?: components["schemas"]["EvidenceIngestRunRecord"][];
         };
-        /**
-         * AtlasMeasurementRecord
-         * @description One reproducible media measurement with complete scope metadata.
-         */
+        /** @enum {string} */
+        AtlasLayout: "clustered" | "ownership" | "geography" | "radial";
+        /** @enum {string} */
+        AtlasLifecycleState: "current" | "historical" | "proposed" | "pending" | "disputed" | "rejected" | "superseded";
         AtlasMeasurementRecord: {
-            /** Id */
-            id: string;
-            /** Measurement Name */
-            measurement_name: string;
-            /** Algorithm Version */
             algorithm_version: string;
-            /** Result */
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            measurement_name: string;
             result: {
                 [key: string]: unknown;
             };
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
-        /**
-         * AtlasMeasurementsResponse
-         * @description The measurement traces calculated for an outlet or the full corpus.
-         */
         AtlasMeasurementsResponse: {
-            /** Source Name */
-            source_name?: string | null;
-            /** Measurements */
             measurements?: components["schemas"]["AtlasMeasurementRecord"][];
+            source_name?: string | null;
         };
-        /**
-         * AtlasNode
-         * @description A single entity (source, organization, or reporter) in the Atlas graph.
-         */
         AtlasNode: {
-            /** Id */
-            id: string;
-            /**
-             * Entity Type
-             * @enum {string}
-             */
-            entity_type: "outlet" | "organization" | "person" | "reporter";
-            /** Label */
-            label: string;
-            /** Subtitle */
-            subtitle?: string | null;
-            /** Country Code */
-            country_code?: string | null;
-            /** Funding Type */
-            funding_type?: string | null;
-            /** Bias Rating */
-            bias_rating?: string | null;
-            /** Factual Reporting */
-            factual_reporting?: string | null;
-            /** Credibility Score */
-            credibility_score?: number | null;
-            /** Analysis Scores */
             analysis_scores?: {
                 [key: string]: number;
             };
             /**
-             * Article Count
+             * Format: int64
              * @default 0
              */
             article_count: number;
+            bias_rating?: string | null;
+            confidence_tier?: null | components["schemas"]["AtlasConfidenceTier"];
             /**
-             * Connection Count
+             * Format: int64
              * @default 0
              */
             connection_count: number;
+            country_code?: string | null;
+            /** Format: double */
+            credibility_score?: number | null;
+            current_parent?: string | null;
+            entity_type: components["schemas"]["AtlasEntityType"];
+            /** @default not researched */
+            evidence_coverage: string;
+            factual_reporting?: string | null;
+            flags?: string[];
+            /** @default unknown */
+            freshness: string;
+            funding_type?: string | null;
+            id: string;
+            label: string;
             /**
-             * Ownership Connection Count
+             * Format: int64
              * @default 0
              */
             ownership_connection_count: number;
-            /** Status */
+            pending_change?: string | null;
+            profile_path?: string | null;
             status?: string | null;
-            /** Confidence Tier */
-            confidence_tier?: ("verified" | "strong" | "likely" | "unresolved" | "conflicting" | "stale") | null;
-            /** Profile Path */
-            profile_path?: string | null;
-            /** Updated At */
-            updated_at?: string | null;
-            /** Flags */
-            flags?: string[];
-            /** Current Parent */
-            current_parent?: string | null;
-            /** Pending Change */
-            pending_change?: string | null;
-            /**
-             * Evidence Coverage
-             * @default not researched
-             */
-            evidence_coverage: string;
-            /**
-             * Freshness
-             * @default unknown
-             */
-            freshness: string;
-            /** Unresolved Gap */
-            unresolved_gap?: string | null;
-        };
-        /**
-         * AtlasSearchItem
-         * @description A single search-result row for one Atlas entity.
-         */
-        AtlasSearchItem: {
-            /** Id */
-            id: string;
-            /**
-             * Entity Type
-             * @enum {string}
-             */
-            entity_type: "outlet" | "organization" | "person" | "reporter";
-            /** Label */
-            label: string;
-            /** Subtitle */
             subtitle?: string | null;
-            /** Country Code */
+            unresolved_gap?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        /** @enum {string} */
+        AtlasRelationType: "ownership" | "owned_by" | "parent_org" | "part_of" | "publishes" | "employed_by" | "current_outlet" | "coauthor" | "shared_outlet" | "founded_by" | "sibling_via_owner";
+        AtlasSearchItem: {
+            confidence_tier?: null | components["schemas"]["AtlasConfidenceTier"];
             country_code?: string | null;
-            /** Confidence Tier */
-            confidence_tier?: ("verified" | "strong" | "likely" | "unresolved" | "conflicting" | "stale") | null;
-            /** Profile Path */
-            profile_path?: string | null;
-            /** Current Parent */
             current_parent?: string | null;
-            /** Pending Change */
-            pending_change?: string | null;
-            /**
-             * Evidence Coverage
-             * @default not researched
-             */
+            entity_type: components["schemas"]["AtlasEntityType"];
+            /** @default not researched */
             evidence_coverage: string;
-            /**
-             * Freshness
-             * @default unknown
-             */
+            /** @default unknown */
             freshness: string;
-            /** Unresolved Gap */
+            id: string;
+            label: string;
+            pending_change?: string | null;
+            profile_path?: string | null;
+            subtitle?: string | null;
             unresolved_gap?: string | null;
         };
-        /**
-         * AtlasSearchResponse
-         * @description Search results grouped by entity type.
-         */
         AtlasSearchResponse: {
-            /** Query */
-            query: string;
-            /** Outlets */
-            outlets?: components["schemas"]["AtlasSearchItem"][];
-            /** Organizations */
             organizations?: components["schemas"]["AtlasSearchItem"][];
-            /** People */
+            outlets?: components["schemas"]["AtlasSearchItem"][];
             people?: components["schemas"]["AtlasSearchItem"][];
-            /** Reporters */
+            query: string;
             reporters?: components["schemas"]["AtlasSearchItem"][];
         };
-        /**
-         * AtlasStatsResponse
-         * @description Summary statistics for the Atlas graph, without node/edge payloads.
-         */
         AtlasStatsResponse: {
-            /** Graph Version */
-            graph_version: string;
-            /**
-             * Generated At
-             * Format: date-time
-             */
-            generated_at: string;
-            stats: components["schemas"]["AtlasGraphStats"];
-            /** By Entity Type */
             by_entity_type?: {
                 [key: string]: number;
             };
-            /** By Relation Type */
-            by_relation_type?: {
-                [key: string]: number;
-            };
-            /** By Index Status */
             by_index_status?: {
                 [key: string]: number;
             };
-            /** Last Indexed At */
-            last_indexed_at?: string | null;
-            /**
-             * Indexing Active
-             * @default false
-             */
+            by_relation_type?: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            generated_at: string;
+            graph_version: string;
+            /** @default false */
             indexing_active: boolean;
+            /** Format: date-time */
+            last_indexed_at?: string | null;
             research_coverage?: components["schemas"]["AtlasCoverageMetric"];
-            /** Research Coverage By Entity Type */
             research_coverage_by_entity_type?: {
                 [key: string]: components["schemas"]["AtlasCoverageMetric"];
             };
+            stats: components["schemas"]["AtlasGraphStats"];
         };
-        /**
-         * BlindspotCardResponse
-         * @description Blindspot Card Response.
-         */
         BlindspotCardResponse: {
-            /** Cluster Id */
-            cluster_id: number;
-            /** Cluster Label */
-            cluster_label: string;
-            /** Keywords */
-            keywords: string[];
-            /** Article Count */
             article_count: number;
-            /** Source Count */
-            source_count: number;
-            /**
-             * Lane
-             * @enum {string}
-             */
-            lane: "pole_a" | "shared" | "pole_b";
-            /** Blindspot Score */
-            blindspot_score: number;
-            /** Balance Score */
+            articles: components["schemas"]["BlindspotPreviewArticleResponse"][];
+            /** Format: double */
             balance_score: number;
-            /** Published At */
-            published_at?: string | null;
-            /** Explanation */
-            explanation: string;
+            /** Format: double */
+            blindspot_score: number;
+            /** Format: int64 */
+            cluster_id: number;
+            cluster_label: string;
             coverage_counts: components["schemas"]["BlindspotCoverageCountsResponse"];
             coverage_shares: components["schemas"]["BlindspotCoverageSharesResponse"];
-            representative_article?: components["schemas"]["BlindspotPreviewArticleResponse"] | null;
-            /** Articles */
-            articles: components["schemas"]["BlindspotPreviewArticleResponse"][];
-            /**
-             * Geography Signals
-             * @default []
-             */
+            explanation: string;
             geography_signals: components["schemas"]["BlindspotGeographySignalResponse"][];
+            keywords: string[];
+            lane: components["schemas"]["BlindspotLaneId"];
             paywall_concentration: components["schemas"]["PaywallConcentrationResponse"];
+            published_at?: string | null;
+            representative_article?: null | components["schemas"]["BlindspotPreviewArticleResponse"];
+            source_count: number;
         };
-        /**
-         * BlindspotCoverageCountsResponse
-         * @description Blindspot Coverage Counts Response.
-         */
         BlindspotCoverageCountsResponse: {
-            /** Pole A */
             pole_a: number;
-            /** Shared */
-            shared: number;
-            /** Pole B */
             pole_b: number;
+            shared: number;
         };
-        /**
-         * BlindspotCoverageSharesResponse
-         * @description Blindspot Coverage Shares Response.
-         */
         BlindspotCoverageSharesResponse: {
-            /** Pole A */
+            /** Format: double */
             pole_a: number;
-            /** Shared */
-            shared: number;
-            /** Pole B */
+            /** Format: double */
             pole_b: number;
+            /** Format: double */
+            shared: number;
         };
-        /**
-         * BlindspotGeographySignalResponse
-         * @description Blindspot Geography Signal Response.
-         */
+        BlindspotDashboardResponse: {
+            coverage_distribution: components["schemas"]["CoverageDistributionResponse"];
+            last_updated: string;
+            summary: components["schemas"]["BlindspotDashboardSummaryResponse"];
+            top_blind_spots: components["schemas"]["TopicBlindSpotResponse"][];
+            underperforming_sources: {
+                [key: string]: unknown;
+            }[];
+        };
+        BlindspotDashboardSummaryResponse: {
+            /** Format: double */
+            average_coverage: number;
+            /** Format: int64 */
+            high_severity_blind_spots: number;
+            /** Format: int64 */
+            medium_severity_blind_spots: number;
+            /** Format: int64 */
+            total_sources: number;
+            /** Format: int64 */
+            underperforming_sources: number;
+        };
         BlindspotGeographySignalResponse: {
-            /** Id */
-            id: string;
-            /** Label */
-            label: string;
-            /** Count */
             count: number;
+            id: string;
+            label: string;
         };
-        /**
-         * BlindspotLaneResponse
-         * @description Blindspot Lane Response.
-         */
+        /** @enum {string} */
+        BlindspotLaneId: "pole_a" | "shared" | "pole_b";
         BlindspotLaneResponse: {
-            /**
-             * Id
-             * @enum {string}
-             */
-            id: "pole_a" | "shared" | "pole_b";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Cluster Count */
             cluster_count: number;
-        };
-        /**
-         * BlindspotLensResponse
-         * @description Blindspot Lens Response.
-         */
-        BlindspotLensResponse: {
-            /**
-             * Id
-             * @enum {string}
-             */
-            id: "bias" | "credibility" | "geography" | "institutional_populist";
-            /** Label */
-            label: string;
-            /** Description */
             description: string;
-            /** Available */
+            id: components["schemas"]["BlindspotLaneId"];
+            label: string;
+        };
+        /** @enum {string} */
+        BlindspotLensId: "bias" | "credibility" | "geography" | "institutional_populist";
+        BlindspotLensResponse: {
             available: boolean;
-            /** Unavailable Reason */
+            description: string;
+            id: components["schemas"]["BlindspotLensId"];
+            label: string;
             unavailable_reason?: string | null;
         };
-        /**
-         * BlindspotPreviewArticleResponse
-         * @description Blindspot Preview Article Response.
-         */
         BlindspotPreviewArticleResponse: {
-            /** Id */
-            id: number;
-            /** Title */
-            title: string;
-            /** Source */
-            source: string;
-            /** Source Id */
-            source_id?: string | null;
-            /** Url */
-            url: string;
-            /** Image Url */
-            image_url?: string | null;
-            /** Published At */
-            published_at?: string | null;
-            /** Summary */
-            summary?: string | null;
-            /** Similarity */
-            similarity: number;
-            /** Country */
-            country?: string | null;
-            /** Source Country */
-            source_country?: string | null;
-            /** Category */
-            category?: string | null;
-            /** Bias */
-            bias?: string | null;
-            /** Credibility */
-            credibility?: string | null;
-            /** Author */
             author?: string | null;
-            /**
-             * Authors
-             * @default []
-             */
             authors: string[];
-        };
-        /**
-         * BlindspotViewerResponse
-         * @description Blindspot Viewer Response.
-         */
-        BlindspotViewerResponse: {
-            /** Available Lenses */
-            available_lenses: components["schemas"]["BlindspotLensResponse"][];
-            selected_lens: components["schemas"]["BlindspotLensResponse"];
-            summary: components["schemas"]["BlindspotViewerSummaryResponse"];
-            /** Lanes */
-            lanes: components["schemas"]["BlindspotLaneResponse"][];
-            /** Cards */
-            cards: components["schemas"]["BlindspotCardResponse"][];
-            /** Status */
-            status: string;
-        };
-        /**
-         * BlindspotViewerSummaryResponse
-         * @description Blindspot Viewer Summary Response.
-         */
-        BlindspotViewerSummaryResponse: {
-            /** Window */
-            window: string;
-            /** Total Clusters */
-            total_clusters: number;
-            /** Eligible Clusters */
-            eligible_clusters: number;
-            /** Generated At */
-            generated_at: string;
-            /** Category */
+            bias?: string | null;
             category?: string | null;
-            /** Source Filters */
-            source_filters: string[];
-        };
-        /**
-         * BookmarkCreateRequest
-         * @description Bookmark Create Request.
-         */
-        BookmarkCreateRequest: {
-            /** Article Id */
-            article_id: number;
-        };
-        /**
-         * BookmarkEntry
-         * @description Bookmark article list entry.
-         */
-        BookmarkEntry: {
-            /** Article Id */
-            article_id: number;
-            /** Bookmark Id */
-            bookmark_id: number;
-            /** Category */
-            category: string;
-            /** Created At */
-            created_at?: string | null;
-            /** Image */
-            image?: string | null;
-            /** Published */
-            published?: string | null;
-            /** Source */
+            country?: string | null;
+            credibility?: string | null;
+            /** Format: int64 */
+            id: number;
+            image_url?: string | null;
+            published_at?: string | null;
+            /** Format: double */
+            similarity: number;
             source: string;
-            /** Summary */
+            source_country?: string | null;
+            source_id?: string | null;
             summary?: string | null;
-            /** Title */
             title: string;
-            /** Url */
             url: string;
         };
-        /**
-         * BookmarkListResponse
-         * @description BookmarkListResponse API response model.
-         */
+        BlindspotStatsUpdateResponse: {
+            /** Format: int64 */
+            sources_updated: number;
+            success: boolean;
+            timestamp: string;
+        };
+        BlindspotViewerResponse: {
+            available_lenses: components["schemas"]["BlindspotLensResponse"][];
+            cards: components["schemas"]["BlindspotCardResponse"][];
+            lanes: components["schemas"]["BlindspotLaneResponse"][];
+            selected_lens: components["schemas"]["BlindspotLensResponse"];
+            status: string;
+            summary: components["schemas"]["BlindspotViewerSummaryResponse"];
+        };
+        BlindspotViewerSummaryResponse: {
+            category?: string | null;
+            eligible_clusters: number;
+            generated_at: string;
+            source_filters: string[];
+            total_clusters: number;
+            window: string;
+        };
+        /** @description Request body shared by bookmark and liked-article creation. */
+        BookmarkCreateRequest: {
+            /** Format: int32 */
+            article_id: number;
+        };
+        /** @description A bookmark list entry with its canonical article metadata. */
+        BookmarkEntry: {
+            /** Format: int32 */
+            article_id: number;
+            /** Format: int32 */
+            bookmark_id: number;
+            category: string;
+            created_at?: string | null;
+            image?: string | null;
+            published?: string | null;
+            source: string;
+            summary?: string | null;
+            title: string;
+            url: string;
+        };
+        /** @description The bookmark list response. */
         BookmarkListResponse: {
-            /** Bookmarks */
             bookmarks: components["schemas"]["BookmarkEntry"][];
-            /** Total */
+            /** Format: int64 */
             total: number;
         };
-        /**
-         * BreakingCluster
-         * @description Breaking Cluster.
-         */
+        /** @description Breaking cluster with recent spike metrics. */
         BreakingCluster: {
-            /** Cluster Id */
-            cluster_id: number;
-            /** Label */
-            label: string | null;
-            /** Keywords */
-            keywords: string[];
-            /** Article Count 3H */
+            /** Format: int64 */
             article_count_3h: number;
-            /** Source Count 3H */
-            source_count_3h: number;
-            /** Spike Magnitude */
-            spike_magnitude: number;
-            /** Is New Story */
-            is_new_story: boolean;
-            representative_article?: components["schemas"]["ClusterArticle"] | null;
-            /** Articles */
             articles?: components["schemas"]["ClusterArticle"][];
-            gdelt_context?: components["schemas"]["GDELTContext"] | null;
+            /** Format: int64 */
+            cluster_id: number;
+            gdelt_context?: null | components["schemas"]["GdeltContext"];
+            is_new_story: boolean;
+            keywords: string[];
+            label: string | null;
+            representative_article?: null | components["schemas"]["ClusterArticle"];
+            /** Format: int64 */
+            source_count_3h: number;
+            /** Format: double */
+            spike_magnitude: number;
         };
-        /**
-         * BreakingResponse
-         * @description Breaking Response.
-         */
+        /** @description Response for `GET /trending/breaking`. */
         BreakingResponse: {
-            /** Window Hours */
-            window_hours: number;
-            /** Clusters */
             clusters: components["schemas"]["BreakingCluster"][];
-            /** Total */
+            /** Format: int64 */
             total: number;
+            /** Format: int64 */
+            window_hours: number;
         };
-        /**
-         * BrowseIndexResponse
-         * @description Lightweight browse-index response.
-         */
         BrowseIndexResponse: {
-            /** Articles */
             articles: {
                 [key: string]: unknown;
             }[];
-            /** Total */
+            /** Format: int64 */
             total: number;
         };
-        /**
-         * CacheDebugArticle
-         * @description CacheDebugArticle API response model.
-         */
-        CacheDebugArticle: {
-            /** Category */
-            category: string;
-            /** Country */
-            country?: string | null;
-            /** Description */
-            description: string;
-            /** Id */
-            id?: number | null;
-            /** Image */
-            image?: string | null;
-            /** Link */
-            link: string;
-            /** Published */
-            published: string;
-            /** Source */
+        BylineArticle: {
+            /** Format: int32 */
+            id: number;
+            published_at?: string | null;
             source: string;
-            /** Title */
+            title: string;
+            url: string;
+        };
+        BylineCard: {
+            /** Format: int64 */
+            alias_id: number;
+            /** Format: int64 */
+            articles: number;
+            first_article?: string | null;
+            is_collective: boolean;
+            last_article?: string | null;
+            name: string;
+            outlet: string;
+            /** Format: int32 */
+            reporter_id?: number | null;
+            resolution?: string | null;
+            tier?: null | components["schemas"]["BylineTier"];
+            wikidata_qid?: string | null;
+        };
+        BylineCoAuthor: {
+            /** Format: int64 */
+            alias_id: number;
+            name: string;
+            outlet: string;
+            /** Format: int64 */
+            shared_articles: number;
+        };
+        BylineLinkedAlias: {
+            /** Format: int64 */
+            alias_id: number;
+            name: string;
+            outlet: string;
+            reason: string;
+        };
+        BylineProfile: components["schemas"]["BylineCard"] & {
+            author_pages: string[];
+            co_authors: components["schemas"]["BylineCoAuthor"][];
+            evidence: string[];
+            linked_aliases: components["schemas"]["BylineLinkedAlias"][];
+            recent_articles: components["schemas"]["BylineArticle"][];
+            same_as: string[];
+            wikidata?: null | components["schemas"]["BylineWikidata"];
+        };
+        BylineTier: {
+            label: string;
+            /** Format: int32 */
+            rule: number;
+            /** Format: double */
+            score: number;
+        };
+        BylineWikidata: {
+            /** @description Candidate metadata retained from the external resolver's recorded response. */
+            candidates: unknown;
+            explanation?: string | null;
+            qid?: string | null;
+            /** Format: double */
+            score?: number | null;
+            state: string;
+        };
+        CacheDebugArticle: {
+            category: string;
+            country?: string | null;
+            description: string;
+            /** Format: int64 */
+            id?: number | null;
+            image?: string | null;
+            link: string;
+            published: string;
+            source: string;
             title: string;
         };
-        /**
-         * CacheDebugResponse
-         * @description CacheDebugResponse API response model.
-         */
         CacheDebugResponse: {
-            /** Articles */
             articles: components["schemas"]["CacheDebugArticle"][];
-            /** Limit */
+            /** Format: int64 */
             limit: number;
-            /** Offset */
+            /** Format: int64 */
             offset: number;
-            /** Returned */
+            /** Format: int64 */
             returned: number;
-            /** Source */
             source?: string | null;
-            /** Total */
+            /** Format: int64 */
             total: number;
         };
-        /**
-         * CacheStatus
-         * @description CacheStatus API response model.
-         */
+        CacheRefreshStringMapSchema: {
+            [key: string]: string;
+        };
+        /** @description FastAPI-compatible `/cache/status` payload. */
         CacheStatus: {
-            /** Cache Age Seconds */
+            /** Format: double */
             cache_age_seconds: number;
-            /** Category Breakdown */
             category_breakdown: {
                 [key: string]: number;
             };
-            /** Last Updated */
             last_updated: string;
-            /** Sources With Errors */
+            /** Format: int64 */
             sources_with_errors: number;
-            /** Sources With Warnings */
+            /** Format: int64 */
             sources_with_warnings: number;
-            /** Sources Working */
+            /** Format: int64 */
             sources_working: number;
-            /** Total Articles */
+            /** Format: int64 */
             total_articles: number;
-            /** Total Sources */
+            /** Format: int64 */
             total_sources: number;
-            /** Update In Progress */
             update_in_progress: boolean;
         };
-        /**
-         * ClusterArticle
-         * @description Cluster Article.
-         */
+        CacheStreamEmptyResponseSchema: unknown;
+        CategoriesResponse: {
+            categories: string[];
+        };
+        /** @enum {string} */
+        ClaimStatus: "candidate" | "accepted" | "disputed" | "rejected" | "superseded";
+        /** @description Article information included in cluster payloads. */
         ClusterArticle: {
-            /** Id */
-            id: number;
-            /** Title */
-            title: string;
-            /** Source */
-            source: string;
-            /** Source Id */
-            source_id?: string | null;
-            /** Url */
-            url: string;
-            /** Image Url */
-            image_url?: string | null;
-            /** Published At */
-            published_at?: string | null;
-            /** Summary */
-            summary?: string | null;
-            /** Similarity */
-            similarity?: number | null;
-            /** Author */
             author?: string | null;
-            /** Authors */
             authors?: string[];
-            gdelt_context?: components["schemas"]["GDELTContext"] | null;
-        };
-        /**
-         * ClusterDetailResponse
-         * @description Cluster Detail Response.
-         */
-        ClusterDetailResponse: {
-            /** Id */
+            gdelt_context?: null | components["schemas"]["GdeltContext"];
+            /** Format: int64 */
             id: number;
-            /** Label */
-            label: string | null;
-            /** Keywords */
-            keywords: string[];
-            /** Article Count */
-            article_count: number;
-            /** First Seen */
-            first_seen: string | null;
-            /** Last Seen */
-            last_seen: string | null;
-            /** Is Active */
-            is_active: boolean;
-            /** Articles */
-            articles?: components["schemas"]["ClusterArticle"][];
-            gdelt_context?: components["schemas"]["GDELTContext"] | null;
+            image_url?: string | null;
+            published_at?: string | null;
+            /** Format: double */
+            similarity?: number | null;
+            source: string;
+            source_id?: string | null;
+            summary?: string | null;
+            title: string;
+            url: string;
         };
-        /**
-         * ComparisonRequest
-         * @description Request to compare two articles.
-         */
+        /** @description Cluster detail shared by detail, contradictions, and lineage provider calls. */
+        ClusterDetail: {
+            /** Format: int64 */
+            article_count: number;
+            articles?: components["schemas"]["ClusterArticle"][];
+            first_seen: string | null;
+            gdelt_context?: null | components["schemas"]["GdeltContext"];
+            /** Format: int64 */
+            id: number;
+            is_active: boolean;
+            keywords: string[];
+            label: string | null;
+            last_seen: string | null;
+        };
         ComparisonRequest: {
-            /** Content 1 */
             content_1: string;
-            /** Content 2 */
             content_2: string;
-            /**
-             * Title 1
-             * @default
-             */
+            /** @default  */
             title_1: string;
-            /**
-             * Title 2
-             * @default
-             */
+            /** @default  */
             title_2: string;
         };
-        /**
-         * ComparisonResponse
-         * @description Response with comparison analysis.
-         */
         ComparisonResponse: {
-            /** Similarity */
-            similarity: {
-                [key: string]: unknown;
-            };
-            /** Entities */
-            entities: {
-                [key: string]: unknown;
-            };
-            /** Keywords */
-            keywords: {
-                [key: string]: unknown;
-            };
-            /** Diff */
             diff: {
                 [key: string]: unknown;
             };
-            /** Summary */
+            entities: {
+                [key: string]: unknown;
+            };
+            keywords: {
+                [key: string]: unknown;
+            };
+            similarity: {
+                [key: string]: unknown;
+            };
             summary: {
                 [key: string]: unknown;
             };
         };
-        /**
-         * ConfidenceLevel
-         * @description Ordinal confidence tier assigned to a verified claim.
-         * @enum {string}
-         */
-        ConfidenceLevel: "high" | "medium" | "low" | "very_low";
-        /**
-         * ContradictionClaim
-         * @description Contradiction Claim.
-         */
+        /** @description A claim and its supporting/contradicting evidence. */
         ContradictionClaim: {
-            /** Claim */
             claim: string;
-            /** Status */
-            status: string;
-            /** Evidence */
             evidence?: components["schemas"]["ContradictionEvidence"][];
-        };
-        /**
-         * ContradictionEvidence
-         * @description Contradiction Evidence.
-         */
-        ContradictionEvidence: {
-            /** Source */
-            source: string;
-            /** Article Url */
-            article_url: string;
-            /** Stance */
-            stance: string;
-            /** Snippet */
-            snippet: string;
-        };
-        /**
-         * ContradictionPanelResponse
-         * @description Contradiction Panel Response.
-         */
-        ContradictionPanelResponse: {
-            /** Status */
             status: string;
-            /** Reason */
-            reason?: string | null;
-            /** Claims */
-            claims?: components["schemas"]["ContradictionClaim"][];
-            /** Agreed Facts */
-            agreed_facts?: components["schemas"]["AgreedFact"][];
-            /** Unconfirmed Gaps */
-            unconfirmed_gaps?: string[];
-            /** Source Count */
-            source_count: number;
-            /** Article Count */
-            article_count: number;
         };
-        /**
-         * CountryGeoData
-         * @description CountryGeoData API response model.
-         */
+        /** @description Contradiction evidence excerpt. */
+        ContradictionEvidence: {
+            article_url: string;
+            snippet: string;
+            source: string;
+            stance: string;
+        };
+        /** @description Response for `GET /trending/clusters/{cluster_id}/contradictions`. */
+        ContradictionPanel: {
+            agreed_facts?: components["schemas"]["AgreedFact"][];
+            /** Format: int64 */
+            article_count: number;
+            claims?: components["schemas"]["ContradictionClaim"][];
+            reason?: string | null;
+            /** Format: int64 */
+            source_count: number;
+            status: string;
+            unconfirmed_gaps?: string[];
+        };
         CountryGeoData: {
-            /** Countries */
             countries: {
                 [key: string]: {
                     [key: string]: unknown;
                 };
             };
-            /** Total */
+            /** Format: int64 */
             total: number;
         };
-        /**
-         * CoverageReportResponse
-         * @description Response for comprehensive coverage report.
-         */
+        CoverageDistributionResponse: {
+            /** Format: int64 */
+            excellent: number;
+            /** Format: int64 */
+            fair: number;
+            /** Format: int64 */
+            good: number;
+            /** Format: int64 */
+            poor: number;
+        };
         CoverageReportResponse: {
-            /** Report Period Days */
-            report_period_days: number;
-            /** Generated At */
-            generated_at: string;
-            /** Total Sources */
-            total_sources: number;
-            /** Average Coverage Ratio */
-            average_coverage_ratio: number;
-            /** Average Articles Per Source */
+            /** Format: double */
             average_articles_per_source: number;
-            /** Source Rankings */
+            /** Format: double */
+            average_coverage_ratio: number;
+            generated_at: string;
+            /** Format: int64 */
+            report_period_days: number;
             source_rankings: {
                 [key: string]: unknown;
             }[];
-            /** Systemic Blind Spots */
             systemic_blind_spots: {
                 [key: string]: unknown;
             }[];
-            /** Underperforming Sources */
+            /** Format: int64 */
+            total_sources: number;
             underperforming_sources: {
                 [key: string]: unknown;
             }[];
         };
-        /**
-         * CreateHighlightRequest
-         * @description Create Highlight Request.
-         */
+        /** @description FastAPI-compatible request body for highlight creation. */
         CreateHighlightRequest: {
-            /** Article Url */
             article_url: string;
-            /** Highlighted Text */
-            highlighted_text: string;
-            /**
-             * Color
-             * @default yellow
-             */
-            color: string;
-            /** Note */
-            note?: string | null;
-            /** Character Start */
-            character_start: number;
-            /** Character End */
+            /** Format: int32 */
             character_end: number;
+            /** Format: int32 */
+            character_start: number;
+            /** @default yellow */
+            color: string;
+            highlighted_text: string;
+            note?: string | null;
         };
-        /**
-         * CreateShelfRequest
-         * @description Create Shelf Request.
-         */
         CreateShelfRequest: {
-            /** Name */
-            name: string;
-            /** Description */
             description?: string | null;
+            name: string;
         };
-        /**
-         * DatabaseDebugArticle
-         * @description DatabaseDebugArticle API response model.
-         */
         DatabaseDebugArticle: {
-            /** Chroma Id */
             chroma_id?: string | null;
-            /** Content */
             content?: string | null;
-            /** Embedding Generated */
             embedding_generated?: boolean | null;
-            /** Id */
+            /** Format: int64 */
             id: number;
-            /** Image Url */
             image_url?: string | null;
-            /** Published At */
             published_at?: string | null;
-            /** Source */
             source: string;
-            /** Summary */
             summary?: string | null;
-            /** Title */
             title: string;
-            /** Url */
             url: string;
         };
-        /**
-         * DatabaseDebugResponse
-         * @description DatabaseDebugResponse API response model.
-         */
         DatabaseDebugResponse: {
-            /** Articles */
             articles: components["schemas"]["DatabaseDebugArticle"][];
-            /** Limit */
+            /** Format: int64 */
             limit: number;
-            /** Missing Embeddings Only */
             missing_embeddings_only: boolean;
-            /** Newest Published */
             newest_published?: string | null;
-            /** Offset */
+            /** Format: int64 */
             offset: number;
-            /** Oldest Published */
             oldest_published?: string | null;
-            /** Published After */
             published_after?: string | null;
-            /** Published Before */
             published_before?: string | null;
-            /** Returned */
+            /** Format: int64 */
             returned: number;
-            /** Sort Direction */
             sort_direction: string;
-            /** Source */
             source?: string | null;
-            /** Total */
+            /** Format: int64 */
             total: number;
         };
-        /**
-         * EvidenceClaimRecord
-         * @description A claim with its linked evidence observations, as returned by the API.
-         */
+        DisclosureRequest: {
+            /** @description The outlet's catalog name, as in `/news/sources`. */
+            source: string;
+            /** @description The article text to check. */
+            text: string;
+        };
+        DisclosureResponse: {
+            /** @description The outlet's entity in the evidence graph; absent when it has none. */
+            outlet_entity_id?: string | null;
+            /** @description How many owners in the chain were checked against the text (the denominator). */
+            owners_checked: number;
+            signals: components["schemas"]["DisclosureSignal"][];
+            source: string;
+            unavailable: components["schemas"]["UnavailableSignal"][];
+        };
+        DisclosureSignal: {
+            /** @description Ownership links between the outlet and this owner on the nearest path. */
+            chain_depth: number;
+            /** @description Number of recorded candidate entities/events evaluated. */
+            denominator: number;
+            end: number;
+            entity_id: string;
+            entity_name: string;
+            evidence_source: string;
+            excerpt: string;
+            kind: string;
+            occurrences: number;
+            /** @description Provenance URL when the signal comes from a recorded source. */
+            source_url?: string | null;
+            start: number;
+            /** @description `verified` when an all-accepted path leads to this owner; `cited` when a cited link is needed. */
+            tier: string;
+            ultimate_owner: boolean;
+        };
+        /** @enum {string} */
+        DossierKey: "summary" | "identity_public_records" | "ownership_control" | "newsroom_people" | "funding_government_awards" | "advertising_sponsorship" | "publishing_distribution" | "evidence_conflicts_freshness_gaps";
+        /** @description One duplicate catalog candidate. */
+        DuplicateCandidate: {
+            name: string;
+            url: string;
+        };
+        /** @enum {string} */
+        EntailmentStatus: "reviewed_yes" | "reviewed_no" | "model_suggested" | "unevaluated";
+        EntityFundersResponse: {
+            entity_id: string;
+            entity_name: string;
+            funders: components["schemas"]["FunderDisclosure"][];
+            unavailable: components["schemas"]["UnavailableSignal"][];
+        };
         EvidenceClaimRecord: {
-            /** Id */
+            asserted_by: string;
+            date_precision?: string | null;
+            evidence?: components["schemas"]["EvidenceObservationRecord"][];
+            evidence_class: string;
             id: string;
-            /** Subject Entity Id */
-            subject_entity_id: string;
-            /** Predicate */
-            predicate: string;
-            /** Object Entity Id */
+            method_version: string;
             object_entity_id?: string | null;
-            /** Object Value */
-            object_value?: unknown | null;
-            /** Qualifiers */
+            object_value?: unknown;
+            predicate: string;
             qualifiers?: {
                 [key: string]: unknown;
             };
-            /** Valid From */
-            valid_from?: string | null;
-            /** Valid To */
-            valid_to?: string | null;
-            /** Date Precision */
-            date_precision?: string | null;
-            /**
-             * Recorded At
-             * Format: date-time
-             */
+            /** Format: date-time */
             recorded_at: string;
-            /** Retracted At */
+            /** Format: date-time */
             retracted_at?: string | null;
-            /** Asserted By */
-            asserted_by: string;
-            /** Evidence Class */
-            evidence_class: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "candidate" | "accepted" | "disputed" | "rejected" | "superseded";
-            /** Method Version */
-            method_version: string;
-            /** Evidence */
-            evidence?: components["schemas"]["EvidenceObservationRecord"][];
+            status: components["schemas"]["ClaimStatus"];
+            subject_entity_id: string;
+            /** Format: date-time */
+            valid_from?: string | null;
+            /** Format: date-time */
+            valid_to?: string | null;
         };
-        /**
-         * EvidenceIngestRunRecord
-         * @description Public status for one persisted adapter run.
-         */
+        /** @description Public status for one persisted adapter run. */
         EvidenceIngestRunRecord: {
-            /** Id */
-            id: string;
-            /** Adapter */
+            /**
+             * Format: int32
+             * @default 0
+             */
+            accepted_count: number;
             adapter: string;
-            /** Adapter Version */
             adapter_version: string;
-            /** Scope */
+            /**
+             * Format: int32
+             * @default 0
+             */
+            candidate_count: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            claims_count: number;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            documents_count: number;
+            failure?: string | null;
+            id: string;
+            missing_credentials?: string[];
+            network_mode: components["schemas"]["EvidenceNetworkMode"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            observations_count: number;
+            /** @default false */
+            retryable: boolean;
             scope?: {
                 [key: string]: unknown;
             };
             /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /** Completed At */
-            completed_at?: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "running" | "success" | "partial" | "failed" | "blocked" | "skipped";
-            /**
-             * Network Mode
-             * @enum {string}
-             */
-            network_mode: "live" | "offline" | "disabled";
-            /**
-             * Documents Count
-             * @default 0
-             */
-            documents_count: number;
-            /**
-             * Snapshots Count
+             * Format: int32
              * @default 0
              */
             snapshots_count: number;
-            /**
-             * Observations Count
-             * @default 0
-             */
-            observations_count: number;
-            /**
-             * Claims Count
-             * @default 0
-             */
-            claims_count: number;
-            /**
-             * Accepted Count
-             * @default 0
-             */
-            accepted_count: number;
-            /**
-             * Candidate Count
-             * @default 0
-             */
-            candidate_count: number;
-            /** Failure */
-            failure?: string | null;
-            /**
-             * Retryable
-             * @default false
-             */
-            retryable: boolean;
-            /** Missing Credentials */
-            missing_credentials?: string[];
+            /** Format: date-time */
+            started_at: string;
+            status: components["schemas"]["EvidenceIngestStatus"];
         };
-        /**
-         * EvidenceObservationRecord
-         * @description A single locator-backed excerpt or value, as returned by the API.
-         */
+        /** @enum {string} */
+        EvidenceIngestStatus: "running" | "success" | "partial" | "failed" | "blocked" | "skipped";
+        /** @enum {string} */
+        EvidenceNetworkMode: "live" | "offline" | "disabled";
         EvidenceObservationRecord: {
-            /** Id */
+            context_after?: string | null;
+            context_before?: string | null;
+            entailment: components["schemas"]["EntailmentStatus"];
+            extractor: string;
+            extractor_version: string;
             id: string;
-            /** Snapshot Id */
-            snapshot_id: string;
-            /** Locator */
             locator: {
                 [key: string]: unknown;
             };
-            /** Quoted Text */
-            quoted_text?: string | null;
-            /** Structured Value */
-            structured_value?: unknown | null;
-            /** Context Before */
-            context_before?: string | null;
-            /** Context After */
-            context_after?: string | null;
-            /**
-             * Entailment
-             * @enum {string}
-             */
-            entailment: "reviewed_yes" | "reviewed_no" | "model_suggested" | "unevaluated";
-            /** Extractor */
-            extractor: string;
-            /** Extractor Version */
-            extractor_version: string;
-            /** Ocr Confidence */
+            /** Format: double */
             ocr_confidence?: number | null;
+            quoted_text?: string | null;
+            snapshot_id: string;
+            structured_value?: unknown;
         };
-        /**
-         * EvidencePolicyRecord
-         * @description The serialized acceptance policy for one predicate.
-         */
         EvidencePolicyRecord: {
-            /** Predicate */
-            predicate: string;
-            /** Version */
-            version: string;
-            /** Allowed Evidence Classes */
             allowed_evidence_classes: string[];
-            /** Minimum Independent Roots */
+            /** Format: int64 */
             minimum_independent_roots: number;
-            /**
-             * Requires Complete Path
-             * @default false
-             */
-            requires_complete_path: boolean;
-            /**
-             * Permits Catalog Only
-             * @default false
-             */
+            /** @default false */
             permits_catalog_only: boolean;
+            predicate: string;
+            /** @default false */
+            requires_complete_path: boolean;
+            version: string;
         };
-        /**
-         * FrontendDebugReport
-         * @description Frontend Debug Report.
-         */
+        FreeFormObjectSchema: {
+            [key: string]: unknown;
+        };
+        FrontendDebugAcceptedResponse: {
+            status: string;
+        };
         FrontendDebugReport: {
-            /**
-             * Session Id
-             * @description Frontend performance session ID
-             */
-            session_id: string;
-            /** Summary */
-            summary: {
-                [key: string]: unknown;
-            };
-            /**
-             * Recent Events
-             * @default []
-             */
-            recent_events: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Slow Operations
-             * @default []
-             */
-            slow_operations: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Errors
-             * @default []
-             */
-            errors: {
-                [key: string]: unknown;
-            }[];
-            /** Dom Stats */
             dom_stats?: {
                 [key: string]: unknown;
             } | null;
-            /** Location */
-            location?: string | null;
-            /** User Agent */
-            user_agent?: string | null;
-            /** Generated At */
+            errors?: {
+                [key: string]: unknown;
+            }[];
             generated_at?: string | null;
+            location?: string | null;
+            recent_events?: {
+                [key: string]: unknown;
+            }[];
+            /** @description Frontend performance session ID. */
+            session_id: string;
+            slow_operations?: {
+                [key: string]: unknown;
+            }[];
+            summary: {
+                [key: string]: unknown;
+            };
+            user_agent?: string | null;
         };
-        /**
-         * FundingBiasAnalysisResponse
-         * @description Catalog-wide funding-type vs. bias-rating correlation, as last computed.
-         *
-         *     `available=False` (an otherwise-empty response, not a 404/500) is the
-         *     honest state before `app.scripts.run_funding_bias_analysis` has ever
-         *     run against this database.
-         */
-        FundingBiasAnalysisResponse: {
-            /**
-             * Available
-             * @default false
-             */
-            available: boolean;
-            methodology?: components["schemas"]["FundingBiasMethodology"] | null;
-            statistic?: components["schemas"]["FundingBiasStatistic"] | null;
-            /** Trace Id */
-            trace_id?: string | null;
-            /** Algorithm Version */
+        FrontendDebugReportsResponse: {
+            count: number;
+            reports: components["schemas"]["FrontendDebugReport"][];
+        };
+        FunderDisclosure: {
+            accepted: boolean;
+            /** Format: double */
+            amount: number | null;
+            claim_id: string;
+            currency: string | null;
+            entity_id: string;
+            entity_name: string;
+            evidence: components["schemas"]["FundingEvidence"][];
+            period: string | null;
+            purpose: string | null;
+            /** @enum {string} */
+            tier: "verified" | "cited" | "reported";
+        };
+        /** @description Evidence-derived ownership and revenue association with attributed bias ratings. */
+        FundingBiasAnalysisResponse: components["schemas"]["FundingQuality"] & {
             algorithm_version?: string | null;
-            /** Computed At */
+            /** @default false */
+            available: boolean;
+            /** Format: date-time */
             computed_at?: string | null;
+            /** Format: int64 */
+            excluded_without_ownership_category?: number | null;
+            methodology?: null | components["schemas"]["FundingBiasMethodology"];
             /**
-             * Population Size
+             * Format: int64
              * @default 0
              */
             population_size: number;
-            /** Validation Card Skip Reason */
+            secondary?: null | components["schemas"]["FundingSecondaryAnalysis"];
+            statistic?: null | components["schemas"]["FundingBiasStatistic"];
+            trace_id?: string | null;
             validation_card_skip_reason?: string | null;
         };
-        /**
-         * FundingBiasMethodology
-         * @description The locked, pre-registered methodology for the funding-vs-bias measurement.
-         */
+        /** @description The locked, pre-registered methodology for the funding-vs-bias measurement. */
         FundingBiasMethodology: {
-            /** Preregistration Id */
-            preregistration_id: string;
-            /** Title */
-            title: string;
-            /**
-             * Locked At
-             * Format: date-time
-             */
+            deviations?: unknown[];
+            /** Format: date-time */
             locked_at: string;
-            /** Specification */
+            preregistration_id: string;
             specification: {
                 [key: string]: unknown;
             };
-            /** Deviations */
-            deviations?: unknown[];
+            title: string;
         };
-        /**
-         * FundingBiasStatistic
-         * @description The contingency table and Cramer's V association statistic over it.
-         */
+        /** @description The contingency table and Cramer's V association statistic over it. */
         FundingBiasStatistic: {
-            /** N */
-            n: number;
-            /** Rows */
-            rows: string[];
-            /** Cols */
-            cols: string[];
-            /** Table */
-            table: number[][];
-            /** Chi Square */
+            /** Format: double */
             chi_square?: number | null;
-            /** Degrees Of Freedom */
-            degrees_of_freedom?: number | null;
-            /** Cramers V */
+            cols: string[];
+            /** Format: double */
             cramers_v?: number | null;
-            /** Interpretation */
+            /** Format: int64 */
+            degrees_of_freedom?: number | null;
             interpretation?: string | null;
-            /** Note */
+            /** Format: int64 */
+            n: number;
             note?: string | null;
+            rows: string[];
+            table: number[][];
         };
-        /**
-         * GDELTContext
-         * @description GDELT Context.
-         */
-        GDELTContext: {
-            /** Total Events */
-            total_events: number;
-            /** Top Cameo */
-            top_cameo?: components["schemas"]["GDELTTopCameo"][];
-            /** Goldstein Avg */
+        FundingCategoryMerge: {
+            axis: string;
+            from: string[];
+            into: string;
+        };
+        FundingEvidence: {
+            excerpt: string | null;
+            locator: {
+                [key: string]: unknown;
+            };
+            sha256: string;
+            snapshot_id: string;
+            source_class: string;
+            source_url: string;
+        };
+        /** @description A missing adequacy flag means the historical trace did not calculate it, not that it passed. */
+        FundingQuality: {
+            adequate?: boolean | null;
+            input_tiers?: {
+                [key: string]: number;
+            };
+            merges?: components["schemas"]["FundingCategoryMerge"][];
+        };
+        FundingSecondaryAnalysis: components["schemas"]["FundingBiasStatistic"] & components["schemas"]["FundingQuality"] & {
+            axis: string;
+        };
+        /** @description GDELT event context attached to a cluster or article. */
+        GdeltContext: {
+            /** Format: double */
             goldstein_avg?: number | null;
-            /** Goldstein Min */
-            goldstein_min?: number | null;
-            /** Goldstein Max */
-            goldstein_max?: number | null;
-            /** Goldstein Bucket */
             goldstein_bucket?: string | null;
-            /** Tone Avg */
+            /** Format: double */
+            goldstein_max?: number | null;
+            /** Format: double */
+            goldstein_min?: number | null;
+            /** Format: double */
             tone_avg?: number | null;
-            /** Tone Baseline Avg */
+            /** Format: double */
             tone_baseline_avg?: number | null;
-            /** Tone Delta Vs Cluster */
+            /** Format: double */
             tone_delta_vs_cluster?: number | null;
+            top_cameo?: components["schemas"]["GdeltTopCameo"][];
+            /** Format: int64 */
+            total_events: number;
         };
-        /**
-         * GDELTTopCameo
-         * @description GDELT Top Cameo.
-         */
-        GDELTTopCameo: {
-            /** Code */
+        GdeltEventListSchema: {
+            [key: string]: unknown;
+        }[];
+        GdeltObjectSchema: {
+            [key: string]: unknown;
+        };
+        /** @description One GDELT cameo aggregate. */
+        GdeltTopCameo: {
             code?: string | null;
-            /** Label */
-            label?: string | null;
-            /** Count */
+            /** Format: int64 */
             count: number;
+            label?: string | null;
         };
-        /** HTTPValidationError */
         HTTPValidationError: {
-            /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /**
-         * Highlight
-         * @description Highlight.
-         */
+        /** @description The public highlight response. */
         Highlight: {
-            /** Id */
-            id?: number | null;
-            /** User Id */
-            user_id?: number | null;
-            /** Article Url */
             article_url: string;
-            /** Highlighted Text */
-            highlighted_text: string;
-            /**
-             * Color
-             * @default yellow
-             */
-            color: string;
-            /** Note */
-            note?: string | null;
-            /** Character Start */
-            character_start: number;
-            /** Character End */
+            /** Format: int32 */
             character_end: number;
-            /** Created At */
+            /** Format: int32 */
+            character_start: number;
+            /** @default yellow */
+            color: string;
+            /** Format: date-time */
             created_at?: string | null;
-            /** Updated At */
+            highlighted_text: string;
+            /** Format: int32 */
+            id?: number | null;
+            note?: string | null;
+            /** Format: date-time */
             updated_at?: string | null;
+            /** Format: int32 */
+            user_id?: number | null;
         };
-        /**
-         * InlineDefineRequest
-         * @description Inline Define Request.
-         */
+        ImageObjectSchema: {
+            [key: string]: unknown;
+        };
+        /** @description Inferred metadata emitted by RSS validation. */
+        InferredSource: {
+            category: string;
+            country: string;
+            domain: string;
+            is_paywalled: boolean;
+            source_type?: string | null;
+        };
+        /** @description Strict request body accepted by `POST /api/inline/define`. */
         InlineDefineRequest: {
-            /**
-             * Term
-             * @description The highlighted term or phrase
-             */
-            term: string;
-            /**
-             * Context
-             * @description Article topic or short context
-             */
+            /** @description Optional article topic/context. */
             context?: string | null;
-        };
-        /**
-         * InlineDefineResponse
-         * @description Inline Define Response.
-         */
-        InlineDefineResponse: {
-            /** Success */
-            success: boolean;
-            /** Term */
+            /** @description Highlighted term or phrase. */
             term: string;
-            /** Definition */
-            definition?: string | null;
-            /** Error */
-            error?: string | null;
         };
-        /**
-         * JobStartResponse
-         * @description Response when starting a new job.
-         */
+        /** @description FastAPI-compatible response for inline definitions. */
+        InlineDefineResponse: {
+            /** @description Definition text when successful. */
+            definition?: string | null;
+            /** @description Public provider/validation error when unsuccessful. */
+            error?: string | null;
+            /** @description Whether a provider definition was produced. */
+            success: boolean;
+            /** @description Original request term, not the trimmed provider input. */
+            term: string;
+        };
         JobStartResponse: {
-            /** Job Id */
             job_id: string;
-            /** Status */
             status: string;
-            /** Stream Url */
             stream_url: string;
         };
-        /**
-         * JobStatus
-         * @description Current status of a job.
-         */
         JobStatus: {
-            /** Job Id */
+            error?: string | null;
             job_id: string;
-            /** Status */
-            status: string;
-            /** Started At */
-            started_at: string;
-            /** Progress */
             progress: {
                 [key: string]: unknown;
             };
-            /** Error */
-            error?: string | null;
+            started_at: string;
+            status: string;
         };
-        /**
-         * LanguageDiagnosticExample
-         * @description Language Diagnostic Example.
-         */
-        LanguageDiagnosticExample: {
-            /** Sentence */
-            sentence: string;
-            /** Term */
-            term?: string | null;
-            /** Pattern */
-            pattern?: string | null;
-            /** Category */
-            category?: string | null;
-        };
-        /**
-         * LanguageDiagnosticMetric
-         * @description Language Diagnostic Metric.
-         */
-        LanguageDiagnosticMetric: {
-            /** Count */
-            count: number;
-            /** Rate */
-            rate: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "low" | "medium" | "high";
-            /** Examples */
-            examples: components["schemas"]["LanguageDiagnosticExample"][];
-        };
-        /**
-         * LanguageDiagnosticOverall
-         * @description Language Diagnostic Overall.
-         */
-        LanguageDiagnosticOverall: {
-            /** Score */
-            score: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "low" | "medium" | "high";
-            /** Summary */
-            summary: string;
-        };
-        /**
-         * LanguageDiagnosticsRequest
-         * @description Language Diagnostics Request.
-         */
+        /** @enum {string} */
+        Judgement: "accepted" | "rejected" | "unsure";
+        /** @description FastAPI-compatible request body for article language diagnostics. */
         LanguageDiagnosticsRequest: {
-            /** Url */
-            url: string;
-            /** Text */
-            text?: string | null;
-            /** Title */
-            title?: string | null;
-            /** Source Name */
+            /** @description Optional source label accepted by the FastAPI contract. */
             source_name?: string | null;
-        };
-        /**
-         * LanguageDiagnosticsResponse
-         * @description Language Diagnostics Response.
-         */
-        LanguageDiagnosticsResponse: {
-            /** Success */
-            success: boolean;
-            /** Article Url */
-            article_url: string;
-            /** Title */
+            /** @description Text supplied directly by the caller, when available. */
+            text?: string | null;
+            /** @description Optional title used in diagnostics. */
             title?: string | null;
-            /**
-             * Sentence Count
-             * @default 0
-             */
-            sentence_count: number;
-            /**
-             * Word Count
-             * @default 0
-             */
-            word_count: number;
-            passive_voice?: components["schemas"]["LanguageDiagnosticMetric"] | null;
-            actor_omission?: components["schemas"]["LanguageDiagnosticMetric"] | null;
-            euphemisms?: components["schemas"]["LanguageDiagnosticMetric"] | null;
-            sanitized_language?: components["schemas"]["LanguageDiagnosticMetric"] | null;
-            overall?: components["schemas"]["LanguageDiagnosticOverall"] | null;
-            /** Error */
-            error?: string | null;
-        };
-        /**
-         * LikedEntry
-         * @description Liked article list entry.
-         */
-        LikedEntry: {
-            /** Article Id */
-            article_id: number;
-            /** Category */
-            category: string;
-            /** Created At */
-            created_at?: string | null;
-            /** Image */
-            image?: string | null;
-            /** Liked Id */
-            liked_id: number;
-            /** Published */
-            published?: string | null;
-            /** Source */
-            source: string;
-            /** Summary */
-            summary?: string | null;
-            /** Title */
-            title: string;
-            /** Url */
+            /** @description Article URL used when text must be extracted. */
             url: string;
         };
-        /**
-         * LikedListResponse
-         * @description LikedListResponse API response model.
-         */
+        /** @description A liked-article list entry with its canonical article metadata. */
+        LikedEntry: {
+            /** Format: int32 */
+            article_id: number;
+            category: string;
+            created_at?: string | null;
+            image?: string | null;
+            /** Format: int32 */
+            liked_id: number;
+            published?: string | null;
+            source: string;
+            summary?: string | null;
+            title: string;
+            url: string;
+        };
+        /** @description The liked-article list response. */
         LikedListResponse: {
-            /** Liked */
             liked: components["schemas"]["LikedEntry"][];
-            /** Total */
+            /** Format: int64 */
             total: number;
         };
-        /**
-         * LineageArticleEdge
-         * @description Article lineage edge.
-         */
+        /** @description An article-to-article lineage edge. */
         LineageArticleEdge: {
-            /** Id */
-            id?: number | null;
-            /** From Article Id */
-            from_article_id: number;
-            /** To Article Id */
-            to_article_id: number;
-            /** From Title */
-            from_title: string;
-            /** To Title */
-            to_title: string;
-            /** Relation */
-            relation: string;
-            /** Evidence */
+            /** Format: double */
+            confidence?: number | null;
             evidence?: {
                 [key: string]: unknown;
             };
-            /** Confidence */
-            confidence?: number | null;
-        };
-        /**
-         * LineageClaim
-         * @description Extracted claim in a story lineage.
-         */
-        LineageClaim: {
-            /** Id */
+            /** Format: int64 */
+            from_article_id: number;
+            from_title: string;
+            /** Format: int64 */
             id?: number | null;
-            /** Article Id */
+            relation: string;
+            /** Format: int64 */
+            to_article_id: number;
+            to_title: string;
+        };
+        /** @description An extracted claim in a lineage. */
+        LineageClaim: {
+            /** Format: int64 */
             article_id: number;
-            /** Claim Text */
-            claim_text: string;
-            /** Claim Type */
-            claim_type: string;
-            /** Checkability */
             checkability: string;
-            /** Evidence Span */
+            claim_text: string;
+            claim_type: string;
             evidence_span?: string | null;
-            /** Numbers */
+            /** Format: int64 */
+            id?: number | null;
             numbers?: string[];
         };
-        /**
-         * LineageClaimEdge
-         * @description Claim relationship in a story lineage.
-         */
+        /** @description A claim-to-claim lineage edge. */
         LineageClaimEdge: {
-            /** Id */
-            id?: number | null;
-            /** From Claim Id */
-            from_claim_id: number;
-            /** To Claim Id */
-            to_claim_id: number;
-            /** Relation */
-            relation: string;
-            /** Evidence */
+            /** Format: double */
+            confidence?: number | null;
             evidence?: {
                 [key: string]: unknown;
             };
-            /** Confidence */
-            confidence?: number | null;
+            /** Format: int64 */
+            from_claim_id: number;
+            /** Format: int64 */
+            id?: number | null;
+            relation: string;
+            /** Format: int64 */
+            to_claim_id: number;
         };
-        /**
-         * LineageCorrection
-         * @description Correction watch match for a story lineage.
-         */
+        /** @description A correction-watch result connected to a lineage. */
         LineageCorrection: {
-            /** Id */
-            id: number;
-            /** Source */
-            source: string;
-            /** Article Id */
+            /** Format: int64 */
             article_id?: number | null;
-            /** Correction Url */
-            correction_url?: string | null;
-            /** Correction Text */
-            correction_text: string;
-            /** Corrected Claim Id */
+            /** Format: int64 */
             corrected_claim_id?: number | null;
-            /** Downstream Article Ids */
+            correction_text: string;
+            correction_url?: string | null;
             downstream_article_ids?: number[];
-            /** Published At */
-            published_at?: string | null;
-        };
-        /**
-         * LineageStory
-         * @description Durable story object for a topic cluster.
-         */
-        LineageStory: {
-            /** Id */
+            /** Format: int64 */
             id: number;
-            /** External Cluster Id */
-            external_cluster_id: number;
-            /** Label */
-            label?: string | null;
-            /** Keywords */
-            keywords?: string[];
-            /** First Seen At */
-            first_seen_at?: string | null;
-            /** Last Seen At */
-            last_seen_at?: string | null;
-            /** Earliest Article Id */
-            earliest_article_id?: number | null;
-            /** Current Summary */
-            current_summary?: string | null;
-            /** Confidence */
+            published_at?: string | null;
+            source: string;
+        };
+        /** @description Durable story object for a topic cluster. */
+        LineageStory: {
+            /** Format: double */
             confidence?: number | null;
+            current_summary?: string | null;
+            /** Format: int64 */
+            earliest_article_id?: number | null;
+            /** Format: int64 */
+            external_cluster_id: number;
+            first_seen_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            keywords?: string[];
+            label?: string | null;
+            last_seen_at?: string | null;
         };
-        /**
-         * MaterialContextRequest
-         * @description Material Context Request.
-         */
         MaterialContextRequest: {
-            /** Source */
-            source: string;
-            /** Source Country */
-            source_country: string;
-            /** Mentioned Countries */
-            mentioned_countries: string[];
-            /** Topics */
-            topics?: string[] | null;
-            /** Article Text */
             article_text?: string | null;
-        };
-        /**
-         * MaterialContextResponse
-         * @description Material Context Response.
-         */
-        MaterialContextResponse: {
-            /** Source */
-            source: string;
-            /** Source Country */
-            source_country: string;
-            /** Mentioned Countries */
             mentioned_countries: string[];
-            /** Trade Relationships */
-            trade_relationships: {
-                [key: string]: unknown;
-            }[];
-            /** Known Interests */
+            source: string;
+            source_country: string;
+            topics?: string[] | null;
+        };
+        MaterialContextResponse: {
+            analysis_summary?: string | null;
+            analyzed_at?: string | null;
+            confidence?: string | null;
             known_interests: {
                 [key: string]: unknown;
             };
-            /** Potential Conflicts */
+            mentioned_countries: string[];
             potential_conflicts: string[];
-            /** Analysis Summary */
-            analysis_summary?: string | null;
-            /** Reader Warnings */
             reader_warnings?: string[] | null;
-            /** Confidence */
-            confidence?: string | null;
-            /** Analyzed At */
-            analyzed_at?: string | null;
-        };
-        /**
-         * NewsArticle
-         * @description News Article.
-         */
-        NewsArticle: {
-            /** Id */
-            id?: number | null;
-            /** Title */
-            title: string;
-            /** Link */
-            link: string;
-            /** Description */
-            description: string;
-            /** Published */
-            published: string;
-            /** Source */
             source: string;
-            /** Author */
-            author?: string | null;
-            /** Authors */
-            authors?: string[];
-            /** Author Urls */
-            author_urls?: string[];
-            /**
-             * Category
-             * @default general
-             */
-            category: string;
-            /** Country */
-            country?: string | null;
-            /** Image */
-            image?: string | null;
-            /** Mentioned Countries */
-            mentioned_countries?: string[];
+            source_country: string;
+            trade_relationships: {
+                [key: string]: unknown;
+            }[];
         };
-        /**
-         * NewsResearchRequest
-         * @description News Research Request.
-         */
+        NewsArticle: {
+            author?: string | null;
+            author_urls?: string[];
+            authors?: string[];
+            /** @default general */
+            category: string;
+            country?: string | null;
+            description: string;
+            /** Format: int64 */
+            id?: number | null;
+            image?: string | null;
+            link: string;
+            mentioned_countries?: string[];
+            published: string;
+            source: string;
+            title: string;
+        };
+        /** @description Request accepted by `POST /api/news/research`. */
         NewsResearchRequest: {
-            /** Query */
-            query: string;
             /**
-             * Include Thinking
+             * @description Include provider reasoning steps in the response.
              * @default true
              */
             include_thinking: boolean;
-            /** Model */
+            /** @description Optional configured research model id. */
             model?: string | null;
-        };
-        /**
-         * NewsResearchResponse
-         * @description News Research Response.
-         */
-        NewsResearchResponse: {
-            /** Success */
-            success: boolean;
-            /** Query */
+            /** @description User's research question. */
             query: string;
-            /** Answer */
+        };
+        /** @description A response from the non-streaming research operation. */
+        NewsResearchResponse: {
             answer: string;
-            /** Thinking Steps */
-            thinking_steps?: components["schemas"]["ThinkingStep"][];
             /**
-             * Articles Searched
+             * Format: int64
              * @default 0
              */
             articles_searched: number;
-            /** Referenced Articles */
+            error?: string | null;
+            query: string;
             referenced_articles?: {
                 [key: string]: unknown;
             }[];
-            /** Source Providers */
             source_providers?: string[];
-            /** Error */
-            error?: string | null;
+            success: boolean;
+            thinking_steps?: components["schemas"]["ThinkingStep"][];
         };
-        /**
-         * NewsResponse
-         * @description News Response.
-         */
+        /** @description JSON body returned when non-streaming research is not configured. */
+        NewsResearchUnavailableResponse: {
+            /** @description Human-readable reason the research provider cannot run. */
+            detail: string;
+        };
         NewsResponse: {
-            /** Articles */
             articles: components["schemas"]["NewsArticle"][];
-            /** Total */
-            total: number;
-            /** Sources */
             sources: string[];
+            /** Format: int64 */
+            total: number;
         };
-        /**
-         * OrganizationResearchRequest
-         * @description Organization Research Request.
-         */
         OrganizationResearchRequest: {
-            /** Name */
             name: string;
-            /** Website */
             website?: string | null;
         };
-        /**
-         * OrganizationResearchResponse
-         * @description Organization Research Response.
-         */
         OrganizationResearchResponse: {
-            /** Id */
-            id?: number | null;
-            /** Name */
-            name: string;
-            /** Normalized Name */
-            normalized_name?: string | null;
-            /** Org Type */
-            org_type?: string | null;
-            /** Parent Org */
-            parent_org?: string | null;
-            /** Ownership Percentage */
-            ownership_percentage?: string | null;
-            /** Funding Type */
-            funding_type?: string | null;
-            /**
-             * Funding Sources
-             * @default []
-             */
-            funding_sources: string[];
-            /**
-             * Major Advertisers
-             * @default []
-             */
-            major_advertisers: string[];
-            /** Ein */
-            ein?: string | null;
-            /** Annual Revenue */
             annual_revenue?: string | null;
-            /**
-             * Top Donors
-             * @default []
-             */
-            top_donors: string[];
-            /** Media Bias Rating */
-            media_bias_rating?: string | null;
-            /** Factual Reporting */
-            factual_reporting?: string | null;
-            /** Wikipedia Url */
-            wikipedia_url?: string | null;
-            /** Website */
-            website?: string | null;
-            /**
-             * Owned By
-             * @default []
-             */
-            owned_by: string[];
-            /**
-             * Parent Orgs
-             * @default []
-             */
-            parent_orgs: string[];
-            /**
-             * Part Of
-             * @default []
-             */
-            part_of: string[];
-            /**
-             * Subsidiaries
-             * @default []
-             */
-            subsidiaries: string[];
-            /**
-             * Headquarters
-             * @default []
-             */
-            headquarters: string[];
-            /** Inception */
-            inception?: string | null;
-            /** Official Website */
-            official_website?: string | null;
-            /** Cik */
+            /** @default false */
+            cached: boolean;
             cik?: string | null;
-            /**
-             * Conflict Flags
-             * @default []
-             */
+            /** @default [] */
             conflict_flags: {
                 [key: string]: unknown;
             }[];
-            /** Research Sources */
-            research_sources?: string[] | null;
-            /** Research Confidence */
+            ein?: string | null;
+            factual_reporting?: string | null;
+            /** @default [] */
+            funding_sources: string[];
+            funding_type?: string | null;
+            /** @default [] */
+            headquarters: string[];
+            /** Format: int64 */
+            id?: number | null;
+            inception?: string | null;
+            /** @default [] */
+            major_advertisers: string[];
+            media_bias_rating?: string | null;
+            name: string;
+            normalized_name?: string | null;
+            official_website?: string | null;
+            org_type?: string | null;
+            /** @default [] */
+            owned_by: string[];
+            ownership_percentage?: string | null;
+            parent_org?: string | null;
+            /** @default [] */
+            parent_orgs: string[];
+            /** @default [] */
+            part_of: string[];
             research_confidence?: string | null;
-            /**
-             * Cached
-             * @default false
-             */
-            cached: boolean;
+            research_sources?: string[] | null;
+            /** @default [] */
+            subsidiaries: string[];
+            /** @default [] */
+            top_donors: string[];
+            website?: string | null;
+            wikipedia_url?: string | null;
         };
-        /**
-         * OwnershipChainResponse
-         * @description Ownership Chain Response.
-         */
         OwnershipChainResponse: {
-            /** Organization */
-            organization: string;
-            /** Chain */
             chain: {
                 [key: string]: unknown;
             }[];
-            /** Depth */
+            /** Format: int64 */
             depth: number;
+            organization: string;
         };
-        /**
-         * OwnershipInterestPath
-         * @description One enumerated owner-to-target chain contributing to an interest calculation.
-         */
         OwnershipInterestPath: {
-            /** Entity Ids */
-            entity_ids: string[];
-            /** Claim Ids */
             claim_ids: string[];
-            /** Interest */
+            disjoint_group?: string | null;
+            entity_ids: string[];
             interest: {
                 [key: string]: number;
             };
-            /** Disjoint Group */
-            disjoint_group?: string | null;
         };
-        /**
-         * OwnershipInterestResponse
-         * @description An owner's aggregate interest in a target, computed across the accepted graph.
-         */
         OwnershipInterestResponse: {
-            /** Owner Id */
-            owner_id: string;
-            /** Target Id */
-            target_id: string;
-            /** Interest Type */
-            interest_type: string;
-            /** Security Class */
-            security_class?: string | null;
-            /** Aggregate */
             aggregate?: {
                 [key: string]: number;
             } | null;
-            /** Possibly Overlapping */
-            possibly_overlapping: boolean;
-            /** Cross Holding Unresolved */
-            cross_holding_unresolved: boolean;
-            /** Algorithm Version */
             algorithm_version: string;
-            /** Paths */
+            cross_holding_unresolved: boolean;
+            interest_type: string;
+            owner_id: string;
             paths?: components["schemas"]["OwnershipInterestPath"][];
+            possibly_overlapping: boolean;
+            security_class?: string | null;
+            target_id: string;
         };
-        /**
-         * PaginatedResponse
-         * @description Article page and its pagination metadata.
-         */
         PaginatedResponse: {
-            /** Articles */
             articles: {
                 [key: string]: unknown;
             }[];
-            /** Total */
-            total: number;
-            /** Limit */
-            limit: number;
-            /** Next Cursor */
-            next_cursor?: string | null;
-            /** Prev Cursor */
-            prev_cursor?: string | null;
-            /**
-             * Has More
-             * @default false
-             */
+            /** @default false */
             has_more: boolean;
+            /** Format: int64 */
+            limit: number;
+            next_cursor?: string | null;
+            prev_cursor?: string | null;
+            /** Format: int64 */
+            total: number;
         };
-        /**
-         * PaywallConcentrationResponse
-         * @description Paywall concentration for a topic cluster.
-         */
         PaywallConcentrationResponse: {
-            /** Total Articles */
-            total_articles: number;
-            /** Paywalled Articles */
-            paywalled_articles: number;
-            /** Free Articles */
-            free_articles: number;
-            /** Unknown Articles */
-            unknown_articles: number;
-            /** Paywall Share */
-            paywall_share: number;
-            /** Status */
-            status: string;
-            /**
-             * Best Free Sources
-             * @default []
-             */
             best_free_sources: string[];
+            free_articles: number;
+            /** @description Articles whose paywall status is observed or catalogued (paywalled plus free). */
+            known_articles: number;
+            /**
+             * Format: double
+             * @description Paywalled share of the known articles only; 0 when none are known.
+             */
+            paywall_share: number;
+            paywalled_articles: number;
+            status: string;
+            total_articles: number;
+            unknown_articles: number;
         };
         /**
-         * PromoteRssRequest
-         * @description Promote Rss Request.
+         * @description The persisted article response deliberately keeps the aliases consumed by
+         *     existing frontend clients while giving required fields explicit Rust types.
          */
-        PromoteRssRequest: {
-            /** Url */
-            url: string;
-            /** Name */
-            name?: string | null;
-            /**
-             * Category
-             * @default general
-             */
+        PersistedNewsArticle: {
+            author?: string | null;
+            authors: string[];
+            bias?: string | null;
+            /** @default general */
             category: string;
-            /**
-             * Country
-             * @default
-             */
-            country: string;
-            /** Source Type */
-            source_type?: string | null;
-            /**
-             * Funding Type
-             * @default
-             */
-            funding_type: string;
-            /**
-             * Bias Rating
-             * @default
-             */
+            chroma_id?: string | null;
+            content?: string | null;
+            country?: string | null;
+            created_at?: string | null;
+            credibility?: string | null;
+            description: string;
+            embedding_generated: boolean;
+            /** Format: int64 */
+            id: number;
+            image?: string | null;
+            image_url?: string | null;
+            link: string;
+            mentioned_countries: string[];
+            original_language?: string | null;
+            published: string;
+            published_at: string;
+            source: string;
+            source_country?: string | null;
+            source_id?: string | null;
+            summary?: string | null;
+            tags: string[];
+            title: string;
+            translated: boolean;
+            updated_at?: string | null;
+            url: string;
+        };
+        ProfilingObjectSchema: {
+            [key: string]: unknown;
+        };
+        ProfilingStringMapSchema: {
+            [key: string]: string;
+        };
+        /** @description FastAPI's `PromoteRssRequest` body. */
+        PromoteRssRequest: {
+            /** @default  */
             bias_rating: string;
-            /**
-             * Ownership Label
-             * @default
-             */
-            ownership_label: string;
-            /**
-             * Factual Reporting
-             * @default unknown
-             */
+            /** @default general */
+            category: string;
+            /** @default  */
+            country: string;
+            /** @default unknown */
             factual_reporting: string;
-            /**
-             * Is Paywalled
-             * @default false
-             */
+            /** @default  */
+            funding_type: string;
+            /** @default false */
             is_paywalled: boolean;
+            name?: string | null;
+            /** @default  */
+            ownership_label: string;
+            source_type?: string | null;
+            url: string;
         };
         /**
          * QueueDigestRequest
@@ -6219,715 +4903,641 @@ export interface components {
             /** Digest */
             digest: string;
         };
-        /**
-         * QueueOverviewResponse
-         * @description Queue Overview Response.
-         */
         QueueOverviewResponse: {
-            /** Total Items */
-            total_items: number;
-            /** Daily Items */
-            daily_items: number;
-            /** Permanent Items */
-            permanent_items: number;
-            /** Unread Count */
-            unread_count: number;
-            /** Reading Count */
-            reading_count: number;
-            /** Completed Count */
+            /** Format: int64 */
             completed_count: number;
-            /** Estimated Total Read Time Minutes */
+            /** Format: int64 */
+            daily_items: number;
+            /** Format: int64 */
             estimated_total_read_time_minutes: number;
+            /** Format: int64 */
+            permanent_items: number;
+            /** Format: int64 */
+            reading_count: number;
+            /** Format: int64 */
+            total_items: number;
+            /** Format: int64 */
+            unread_count: number;
         };
-        /**
-         * QueueResponse
-         * @description Queue Response.
-         */
         QueueResponse: {
-            /** Items */
-            items: components["schemas"]["ReadingQueueItem"][];
-            /** Daily Count */
+            /** Format: int64 */
             daily_count: number;
-            /** Permanent Count */
+            items: components["schemas"]["ReadingQueueItem"][];
+            /** Format: int64 */
             permanent_count: number;
-            /** Total Count */
+            /** Format: int64 */
             total_count: number;
         };
-        /**
-         * RankRequest
-         * @description Article ranking inputs from the frontend.
-         */
         RankRequest: {
-            /** Articles */
             articles: {
                 [key: string]: unknown;
             }[];
-            /** Liked Article Ids */
-            liked_article_ids?: number[];
-            /** Bookmarked Article Ids */
             bookmarked_article_ids?: number[];
-            /** Favorite Source Ids */
             favorite_source_ids?: string[];
+            liked_article_ids?: number[];
         };
-        /**
-         * RankResponse
-         * @description Ranked article response.
-         */
         RankResponse: {
-            /** Articles */
             articles: {
                 [key: string]: unknown;
             }[];
-            /** Total */
+            /** Format: int64 */
             total: number;
         };
-        /**
-         * ReadingQueueItem
-         * @description Reading Queue Item.
-         */
         ReadingQueueItem: {
-            /** Id */
-            id?: number | null;
-            /** User Id */
-            user_id?: number | null;
-            /** Article Id */
+            /** Format: date-time */
+            added_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
+            /** Format: int32 */
             article_id: number;
-            /** Article Title */
-            article_title: string;
-            /** Article Url */
-            article_url: string;
-            /** Article Source */
-            article_source: string;
-            /** Article Image */
             article_image?: string | null;
+            article_source: string;
+            article_title: string;
+            article_url: string;
+            /** Format: date-time */
+            created_at?: string | null;
+            /** Format: int32 */
+            estimated_read_time_minutes?: number | null;
+            full_text?: string | null;
+            /** Format: int32 */
+            id?: number | null;
             /**
-             * Queue Type
-             * @default daily
-             */
-            queue_type: string;
-            /**
-             * Position
+             * Format: int32
              * @default 0
              */
             position: number;
-            /**
-             * Read Status
-             * @default unread
-             */
+            /** @default daily */
+            queue_type: string;
+            /** @default unread */
             read_status: string;
-            /**
-             * Added At
-             * Format: date-time
-             */
-            added_at: string;
-            /** Archived At */
-            archived_at?: string | null;
-            /** Created At */
-            created_at?: string | null;
-            /** Updated At */
-            updated_at?: string | null;
-            /** Word Count */
-            word_count?: number | null;
-            /** Estimated Read Time Minutes */
-            estimated_read_time_minutes?: number | null;
-            /** Full Text */
-            full_text?: string | null;
-            /** Why Saved */
-            why_saved?: string | null;
-            /** Unresolved Question */
-            unresolved_question?: string | null;
-            /** Shelf Id */
+            /** Format: int32 */
             shelf_id?: number | null;
+            unresolved_question?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: int32 */
+            user_id?: number | null;
+            why_saved?: string | null;
+            /** Format: int32 */
+            word_count?: number | null;
         };
-        /**
-         * ReadingShelf
-         * @description Reading Shelf.
-         */
         ReadingShelf: {
-            /** Id */
+            /** Format: date-time */
+            created_at?: string | null;
+            description?: string | null;
+            /** Format: int32 */
             id?: number | null;
+            name: string;
+            /** Format: date-time */
+            updated_at?: string | null;
             /**
-             * User Id
+             * Format: int32
              * @default 1
              */
             user_id: number | null;
-            /** Name */
-            name: string;
-            /** Description */
-            description?: string | null;
-            /** Created At */
-            created_at?: string | null;
-            /** Updated At */
-            updated_at?: string | null;
         };
-        /**
-         * RecentPageResponse
-         * @description Recent article page and its next cursor.
-         */
         RecentPageResponse: {
-            /** Articles */
             articles: {
                 [key: string]: unknown;
             }[];
-            /** Limit */
-            limit: number;
-            /** Next Cursor */
-            next_cursor?: string | null;
-            /**
-             * Has More
-             * @default false
-             */
+            /** @default false */
             has_more: boolean;
+            /** Format: int64 */
+            limit: number;
+            next_cursor?: string | null;
         };
-        /**
-         * RelationshipQueryResponse
-         * @description Accepted relationships current as of the requested valid/known time.
-         */
         RelationshipQueryResponse: {
-            /**
-             * As Of
-             * Format: date-time
-             */
+            /** Format: date-time */
             as_of: string;
-            /**
-             * Known At
-             * Format: date-time
-             */
+            /** Format: date-time */
             known_at: string;
-            /** Relationships */
             relationships?: components["schemas"]["AcceptedRelationshipRecord"][];
         };
-        /**
-         * ReporterCardResponse
-         * @description Compact reporter card for the directory.
-         */
+        /** @enum {string} */
+        RelationshipStatus: "accepted" | "historical" | "disputed" | "retracted";
+        /** @description Compact reporter card for the directory. */
         ReporterCardResponse: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Normalized Name */
-            normalized_name?: string | null;
-            /** Bio */
-            bio?: string | null;
-            /** Topics */
-            topics?: string[] | null;
-            /** Political Leaning */
-            political_leaning?: string | null;
-            /** Leaning Confidence */
-            leaning_confidence?: string | null;
             /**
-             * Article Count
+             * Format: int64
              * @default 0
              */
             article_count: number;
-            /** Current Outlet */
-            current_outlet?: string | null;
-            /** Wikipedia Url */
-            wikipedia_url?: string | null;
-            /** Canonical Name */
-            canonical_name?: string | null;
-            /** Match Status */
-            match_status?: string | null;
-            /** Research Confidence */
-            research_confidence?: string | null;
-        };
-        /**
-         * ReporterDossierResponse
-         * @description Full reporter dossier for the wiki page.
-         */
-        ReporterDossierResponse: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Normalized Name */
-            normalized_name?: string | null;
-            /** Bio */
             bio?: string | null;
-            /** Career History */
-            career_history?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Topics */
-            topics?: string[] | null;
-            /** Education */
-            education?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Political Leaning */
-            political_leaning?: string | null;
-            /** Leaning Confidence */
-            leaning_confidence?: string | null;
-            /** Leaning Sources */
-            leaning_sources?: string[] | null;
-            /** Twitter Handle */
-            twitter_handle?: string | null;
-            /** Linkedin Url */
-            linkedin_url?: string | null;
-            /** Wikipedia Url */
-            wikipedia_url?: string | null;
-            /** Wikidata Qid */
-            wikidata_qid?: string | null;
-            /** Wikidata Url */
-            wikidata_url?: string | null;
-            /** Canonical Name */
             canonical_name?: string | null;
-            /** Match Status */
+            current_outlet?: string | null;
+            /** Format: int64 */
+            id: number;
+            leaning_confidence?: string | null;
             match_status?: string | null;
-            /** Overview */
-            overview?: string | null;
+            name: string;
+            normalized_name?: string | null;
+            political_leaning?: string | null;
+            research_confidence?: string | null;
+            topics?: string[] | null;
+            wikipedia_url?: string | null;
+        };
+        /** @description Full reporter dossier for the wiki page. */
+        ReporterDossierResponse: {
+            activity_summary?: unknown;
+            advertiser_alignment?: unknown;
             /**
-             * Dossier Sections
-             * @default []
+             * Format: int64
+             * @default 0
              */
-            dossier_sections: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Citations
-             * @default []
-             */
+            article_count: number;
+            bio?: string | null;
+            canonical_name?: string | null;
+            career_history?: unknown;
+            career_timeline?: unknown;
+            /** @default [] */
             citations: {
                 [key: string]: string;
             }[];
-            /** Search Links */
-            search_links?: {
-                [key: string]: string;
-            } | null;
-            /** Match Explanation */
-            match_explanation?: string | null;
-            /** Source Patterns */
-            source_patterns?: {
-                [key: string]: unknown;
-            } | null;
-            /** Topics Avoided */
-            topics_avoided?: {
-                [key: string]: unknown;
-            } | null;
-            /** Advertiser Alignment */
-            advertiser_alignment?: {
-                [key: string]: unknown;
-            } | null;
-            /** Revolving Door */
-            revolving_door?: {
-                [key: string]: unknown;
-            } | null;
-            /** Controversies */
-            controversies?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Institutional Affiliations */
-            institutional_affiliations?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Coverage Comparison */
-            coverage_comparison?: {
-                [key: string]: unknown;
-            } | null;
-            /** Career Timeline */
-            career_timeline?: {
-                [key: string]: unknown;
-            } | null;
-            /**
-             * Article Count
-             * @default 0
-             */
-            article_count: number;
-            /** Last Article At */
+            controversies?: unknown;
+            coverage_comparison?: unknown;
+            /** @default [] */
+            dossier_sections: components["schemas"]["WikiFreeFormObjectSchema"][];
+            education?: unknown;
+            employer_context?: unknown;
+            /** Format: int64 */
+            id: number;
+            institutional_affiliations?: unknown;
             last_article_at?: string | null;
-            /**
-             * Recent Articles
-             * @default []
-             */
-            recent_articles: {
-                [key: string]: unknown;
-            }[];
-            /** Activity Summary */
-            activity_summary?: {
-                [key: string]: unknown;
-            } | null;
-            /** Employer Context */
-            employer_context?: {
-                [key: string]: unknown;
-            } | null;
-            /** Research Sources */
-            research_sources?: string[] | null;
-            /** Research Confidence */
-            research_confidence?: string | null;
-        };
-        /**
-         * ReporterProfileRequest
-         * @description Reporter Profile Request.
-         */
-        ReporterProfileRequest: {
-            /** Name */
+            leaning_confidence?: string | null;
+            leaning_sources?: unknown;
+            linkedin_url?: string | null;
+            match_explanation?: string | null;
+            match_status?: string | null;
             name: string;
-            /** Organization */
-            organization?: string | null;
-            /** Article Context */
-            article_context?: string | null;
-        };
-        /**
-         * ReporterProfileResponse
-         * @description Reporter Profile Response.
-         */
-        ReporterProfileResponse: {
-            /** Id */
-            id?: number | null;
-            /** Redirected From Id */
-            redirected_from_id?: number | null;
-            /** Name */
-            name: string;
-            /** Normalized Name */
             normalized_name?: string | null;
-            /** Bio */
+            overview?: string | null;
+            political_leaning?: string | null;
+            /** @default [] */
+            recent_articles: components["schemas"]["WikiFreeFormObjectSchema"][];
+            research_confidence?: string | null;
+            research_sources?: unknown;
+            revolving_door?: unknown;
+            search_links?: unknown;
+            source_patterns?: unknown;
+            topics?: string[] | null;
+            topics_avoided?: unknown;
+            twitter_handle?: string | null;
+            wikidata_qid?: string | null;
+            wikidata_url?: string | null;
+            wikipedia_url?: string | null;
+        };
+        ReporterProfileRequest: {
+            article_context?: string | null;
+            name: string;
+            organization?: string | null;
+        };
+        ReporterProfileResponse: {
             bio?: string | null;
-            /** Career History */
+            /** @default false */
+            cached: boolean;
+            canonical_name?: string | null;
             career_history?: {
                 [key: string]: unknown;
             }[] | null;
-            /** Topics */
-            topics?: string[] | null;
-            /** Education */
+            citations?: {
+                [key: string]: string;
+            }[] | null;
+            dossier_sections?: {
+                [key: string]: unknown;
+            }[] | null;
             education?: {
                 [key: string]: unknown;
             }[] | null;
-            /** Political Leaning */
-            political_leaning?: string | null;
-            /** Leaning Confidence */
+            /** Format: int64 */
+            id?: number | null;
             leaning_confidence?: string | null;
-            /** Twitter Handle */
-            twitter_handle?: string | null;
-            /** Linkedin Url */
             linkedin_url?: string | null;
-            /** Wikipedia Url */
-            wikipedia_url?: string | null;
-            /** Wikidata Qid */
-            wikidata_qid?: string | null;
-            /** Wikidata Url */
-            wikidata_url?: string | null;
-            /** Canonical Name */
-            canonical_name?: string | null;
-            /** Match Status */
+            match_explanation?: string | null;
             match_status?: string | null;
-            /** Overview */
+            name: string;
+            normalized_name?: string | null;
             overview?: string | null;
-            /** Dossier Sections */
-            dossier_sections?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Citations */
-            citations?: {
-                [key: string]: string;
-            }[] | null;
-            /** Search Links */
+            political_leaning?: string | null;
+            /** Format: int64 */
+            redirected_from_id?: number | null;
+            research_confidence?: string | null;
+            research_sources?: string[] | null;
             search_links?: {
                 [key: string]: string;
             } | null;
-            /** Match Explanation */
-            match_explanation?: string | null;
-            /** Research Sources */
-            research_sources?: string[] | null;
-            /** Research Confidence */
-            research_confidence?: string | null;
-            /**
-             * Cached
-             * @default false
-             */
-            cached: boolean;
+            topics?: string[] | null;
+            twitter_handle?: string | null;
+            wikidata_qid?: string | null;
+            wikidata_url?: string | null;
+            wikipedia_url?: string | null;
         };
-        /**
-         * ResearchModelCatalog
-         * @description Models configured for the research agent runtime.
-         */
+        /** @description Models configured for the active research provider. */
         ResearchModelCatalog: {
-            /** Default */
             default?: string | null;
-            /** Models */
             models?: components["schemas"]["ResearchModelOption"][];
-            /** Provider */
             provider: string;
         };
-        /**
-         * ResearchModelOption
-         * @description A configured model available to the research agent.
-         */
+        /** @description One model exposed by the research-model catalog. */
         ResearchModelOption: {
-            /** Id */
             id: string;
-            /** Label */
             label: string;
-            /** Model */
             model: string;
-            /** Provider */
             provider: string;
         };
-        /**
-         * SourceBatchRequest
-         * @description Source Batch Request.
-         */
-        SourceBatchRequest: {
-            /** Sources */
-            sources: components["schemas"]["SourceResearchRequest"][];
-            /**
-             * Force Refresh
-             * @default false
-             */
-            force_refresh: boolean;
+        ReviewCount: {
+            /** Format: int64 */
+            count: number;
+            kind: string;
+            status: string;
         };
-        /**
-         * SourceBatchResponse
-         * @description Source Batch Response.
-         */
-        SourceBatchResponse: {
-            /** Results */
-            results: {
-                [key: string]: components["schemas"]["SourceResearchResponse"] | null;
-            };
-            /** Cached Count */
-            cached_count: number;
-            /** Newly Researched Count */
-            newly_researched_count: number;
+        ReviewDecisionRequest: {
+            /** @description For a QID match, the selected QID must be one of the returned candidates. */
+            choice?: string | null;
+            status: components["schemas"]["Judgement"];
         };
-        /**
-         * SourceBlindSpotsResponse
-         * @description Response for source blind spots analysis.
-         */
-        SourceBlindSpotsResponse: {
-            /** Source */
-            source: string;
-            /** Article Count */
+        ReviewDecisionResponse: {
+            claim_id?: string | null;
+            /** Format: int64 */
+            id: number;
+            materialized?: boolean | null;
+            policy_failure?: string | null;
+            relationship_id?: string | null;
+            reviewer: string;
+            status: string;
+        };
+        ReviewEvidenceRequest: {
+            excerpt: string;
+            source_class: components["schemas"]["ReviewSourceClass"];
+            url: string;
+        };
+        ReviewEvidenceResponse: {
+            claim_id: string;
+            final_url: string;
+            /** Format: int64 */
+            id: number;
+            materialized: boolean;
+            observation_id: string;
+            policy_failure?: string | null;
+            sha256: string;
+            snapshot_id: string;
+            source_class: string;
+            source_url: string;
+            status: string;
+        };
+        ReviewItemResponse: {
+            failed_gates: string[];
+            /** Format: int64 */
+            id: number;
+            /** Format: double */
+            impact: number;
+            kind: string;
+            payload: unknown;
+            policy_failure?: string | null;
+            subject_key: string;
+        };
+        ReviewItemsResponse: {
+            has_more: boolean;
+            items: components["schemas"]["ReviewItemResponse"][];
+            kind: string;
+            /** Format: int64 */
+            next_offset?: number | null;
+        };
+        ReviewSnapshotResponse: {
+            content_base64: string;
+            content_type?: string | null;
+            sha256: string;
+            snapshot_id: string;
+        };
+        /** @enum {string} */
+        ReviewSourceClass: "government_record" | "registry_filing" | "court_record" | "audited_statement" | "own_site" | "article_structured_data" | "third_party_assessment";
+        ReviewSummaryResponse: {
+            counts: components["schemas"]["ReviewCount"][];
+            operator_configured: boolean;
+        };
+        /** @description Public response shared by RSS validation and promotion. */
+        RssValidationResponse: {
             article_count: number;
-            /** Topics Covered */
-            topics_covered: number;
-            /** Total Active Topics */
-            total_active_topics: number;
-            /** Coverage Ratio */
-            coverage_ratio: number;
-            /** Blind Spots */
+            duplicate_candidates: components["schemas"]["DuplicateCandidate"][];
+            inferred: components["schemas"]["InferredSource"];
+            name: string;
+            promoted?: boolean | null;
+            sample_articles: components["schemas"]["SampleArticle"][];
+            status: string;
+            success: boolean;
+            url: string;
+        };
+        /** @description One article summary returned by the RSS parser sidecar. */
+        SampleArticle: {
+            source: string;
+            title: string;
+            url: string;
+        };
+        /** @description One cluster suggestion ranked against the query embedding. */
+        SearchSuggestion: {
+            /** Format: int64 */
+            cluster_id: number;
+            label: string;
+            /** Format: double */
+            relevance: number;
+        };
+        /** @description Public response for `GET /api/search/semantic`. */
+        SemanticSearchResponse: {
+            /** @description Original query string. */
+            query: string;
+            /** @description Matching persisted articles. */
+            results: components["schemas"]["SemanticSearchResult"][];
+            /** @description Number of projected results. */
+            total: number;
+        };
+        /** @description One projected semantic-search result. */
+        SemanticSearchResult: {
+            /** @description Optional article category. */
+            category?: string | null;
+            /**
+             * Format: double
+             * @description Chroma distance.
+             */
+            distance: number;
+            /**
+             * Format: int64
+             * @description Persisted article id.
+             */
+            id: number;
+            /** @description Optional image URL. */
+            image?: string | null;
+            /** @description Optional ISO publication timestamp. */
+            published?: string | null;
+            /**
+             * Format: double
+             * @description Chroma-derived similarity score.
+             */
+            similarity_score: number;
+            /** @description Source display name. */
+            source: string;
+            /** @description Optional article summary. */
+            summary?: string | null;
+            /** @description Article headline. */
+            title: string;
+            /** @description Canonical article URL from the persisted record. */
+            url: string;
+        };
+        /** @description Persisted article details projected after provider ranking. */
+        SimilarityArticle: {
+            category?: string | null;
+            /** Format: int64 */
+            id: number;
+            image?: string | null;
+            publishedAt?: string | null;
+            source: string;
+            sourceId?: string | null;
+            summary?: string | null;
+            title: string;
+            url: string;
+        };
+        SourceBatchRequest: {
+            /** @default false */
+            force_refresh: boolean;
+            sources: components["schemas"]["SourceResearchRequest"][];
+        };
+        SourceBatchResponse: {
+            /** Format: int64 */
+            cached_count: number;
+            /** Format: int64 */
+            newly_researched_count: number;
+            results: {
+                [key: string]: {
+                    ads_txt?: {
+                        [key: string]: unknown;
+                    } | null;
+                    /** @default false */
+                    cached: boolean;
+                    canonical_name?: string | null;
+                    citations?: {
+                        [key: string]: string;
+                    }[] | null;
+                    dossier_sections?: {
+                        [key: string]: unknown;
+                    }[] | null;
+                    fetched_at?: string | null;
+                    fields: {
+                        [key: string]: {
+                            label?: string | null;
+                            notes?: string | null;
+                            sources?: string[] | null;
+                            value: string;
+                        }[];
+                    };
+                    /** @default [] */
+                    key_reporters: components["schemas"]["SourceReporterSummary"][];
+                    match_explanation?: string | null;
+                    match_status?: string | null;
+                    name: string;
+                    overview?: string | null;
+                    policy_transparency?: {
+                        [key: string]: unknown;
+                    } | null;
+                    search_links?: {
+                        [key: string]: string;
+                    } | null;
+                    sellers_json?: {
+                        [key: string]: unknown;
+                    } | null;
+                    website?: string | null;
+                    wikidata_qid?: string | null;
+                    wikidata_url?: string | null;
+                    wikipedia_url?: string | null;
+                } | null;
+            };
+        };
+        SourceBlindSpotsResponse: {
+            /** Format: int64 */
+            article_count: number;
             blind_spots: {
                 [key: string]: unknown;
             }[];
-            /** Coverage Gaps */
             coverage_gaps: {
                 [key: string]: unknown;
             }[];
+            /** Format: double */
+            coverage_ratio: number;
+            source: string;
+            /** Format: int64 */
+            topics_covered: number;
+            /** Format: int64 */
+            total_active_topics: number;
         };
-        /**
-         * SourceCardResponse
-         * @description Compact source card for the wiki index grid.
-         */
+        /** @description Compact source card for the wiki index grid. */
         SourceCardResponse: {
-            /** Name */
-            name: string;
-            /** Country */
-            country?: string | null;
-            /** Funding Type */
-            funding_type?: string | null;
-            /** Bias Rating */
-            bias_rating?: string | null;
-            /** Category */
-            category?: string | null;
-            /** Parent Company */
-            parent_company?: string | null;
-            /** Credibility Score */
-            credibility_score?: number | null;
-            /** Analysis Scores */
             analysis_scores?: {
                 [key: string]: number;
             } | null;
-            /** Index Status */
+            bias_rating?: string | null;
+            category?: string | null;
+            country?: string | null;
+            /** Format: double */
+            credibility_score?: number | null;
+            funding_type?: string | null;
             index_status?: string | null;
-            /** Last Indexed At */
             last_indexed_at?: string | null;
+            name: string;
+            parent_company?: string | null;
         };
-        /**
-         * SourceLedgerMetricResponse
-         * @description Single transparent source-ledger metric.
-         */
-        SourceLedgerMetricResponse: {
-            /** Id */
+        /** @description One configured source in the public `/sources` response. */
+        SourceCatalogEntry: {
+            bias_rating: string;
+            category: string;
+            country: string;
+            funding_type: string;
             id: string;
-            /** Label */
-            label: string;
-            /** Value */
-            value: number;
-            /** Unit */
-            unit: string;
-            /** Description */
-            description: string;
-            /** Status */
-            status: string;
+            is_paywalled: boolean;
+            name: string;
+            ownership_label: string;
+            rssUrl: components["schemas"]["SourceUrlValue"];
+            slug: string;
+            source_type: string;
+            url: components["schemas"]["SourceUrlValue"];
         };
-        /**
-         * SourceLedgerResponse
-         * @description Observed source ledger for a source wiki page.
-         */
+        SourceDisclosureArticleSignal: {
+            /** Format: int64 */
+            article_id: number;
+            signal: components["schemas"]["DisclosureSignal"];
+            title: string;
+            url: string;
+        };
+        SourceDisclosureResponse: {
+            sampled_articles: number;
+            signals: components["schemas"]["SourceDisclosureArticleSignal"][];
+            source: string;
+            unavailable: components["schemas"]["UnavailableSignal"][];
+        };
+        SourceInfo: {
+            bias_rating?: string | null;
+            category: string;
+            /** @default US */
+            country: string;
+            /** Format: double */
+            credibility_score?: number | null;
+            extra?: {
+                [key: string]: unknown;
+            } | null;
+            factual_rating?: string | null;
+            funding_type?: string | null;
+            id?: string | null;
+            /** @default false */
+            is_paywalled: boolean;
+            name: string;
+            ownership_label?: string | null;
+            slug?: string | null;
+            source_type?: string | null;
+            url: string;
+        };
+        /** @description Single transparent source-ledger metric. */
+        SourceLedgerMetricResponse: {
+            description: string;
+            id: string;
+            label: string;
+            status: string;
+            unit: string;
+            value: number;
+        };
+        /** @description Observed source ledger for a source wiki page. */
         SourceLedgerResponse: {
-            /** Source Name */
-            source_name: string;
-            /** Article Count */
+            /** Format: int64 */
             article_count: number;
-            /** Paywall */
-            paywall: {
-                [key: string]: unknown;
-            };
-            /** Original Reporting */
-            original_reporting: {
-                [key: string]: unknown;
-            };
-            /** Wire Dependency */
-            wire_dependency: {
-                [key: string]: unknown;
-            };
-            /** Author Transparency */
             author_transparency: {
                 [key: string]: unknown;
             };
-            /** Source Transparency */
-            source_transparency: {
+            metrics: components["schemas"]["SourceLedgerMetricResponse"][];
+            original_reporting: {
                 [key: string]: unknown;
             };
-            /** Rss Health */
+            paywall: {
+                [key: string]: unknown;
+            };
             rss_health: {
                 [key: string]: unknown;
             };
-            /** Metrics */
-            metrics: components["schemas"]["SourceLedgerMetricResponse"][];
-        };
-        /**
-         * SourceReporterSummary
-         * @description Source Reporter Summary.
-         */
-        SourceReporterSummary: {
-            /** Name */
-            name: string;
-            /** Article Count */
-            article_count: number;
-        };
-        /**
-         * SourceResearchRequest
-         * @description Source Research Request.
-         */
-        SourceResearchRequest: {
-            /** Name */
-            name: string;
-            /** Website */
-            website?: string | null;
-        };
-        /**
-         * SourceResearchResponse
-         * @description Source Research Response.
-         */
-        SourceResearchResponse: {
-            /** Name */
-            name: string;
-            /** Canonical Name */
-            canonical_name?: string | null;
-            /** Website */
-            website?: string | null;
-            /** Fetched At */
-            fetched_at?: string | null;
-            /**
-             * Cached
-             * @default false
-             */
-            cached: boolean;
-            /** Fields */
-            fields: {
-                [key: string]: components["schemas"]["SourceResearchValue"][];
+            source_name: string;
+            source_transparency: {
+                [key: string]: unknown;
             };
-            /**
-             * Key Reporters
-             * @default []
-             */
-            key_reporters: components["schemas"]["SourceReporterSummary"][];
-            /** Overview */
-            overview?: string | null;
-            /** Match Status */
-            match_status?: string | null;
-            /** Wikipedia Url */
-            wikipedia_url?: string | null;
-            /** Wikidata Qid */
-            wikidata_qid?: string | null;
-            /** Wikidata Url */
-            wikidata_url?: string | null;
-            /** Dossier Sections */
-            dossier_sections?: {
+            wire_dependency: {
                 [key: string]: unknown;
-            }[] | null;
-            /** Citations */
-            citations?: {
-                [key: string]: string;
-            }[] | null;
-            /** Search Links */
-            search_links?: {
-                [key: string]: string;
-            } | null;
-            /** Match Explanation */
-            match_explanation?: string | null;
-            /** Policy Transparency */
-            policy_transparency?: {
-                [key: string]: unknown;
-            } | null;
-            /** Ads Txt */
+            };
+        };
+        SourceReporterSummary: {
+            /** Format: int64 */
+            article_count: number;
+            name: string;
+        };
+        SourceResearchRequest: {
+            name: string;
+            website?: string | null;
+        };
+        SourceResearchResponse: {
             ads_txt?: {
                 [key: string]: unknown;
             } | null;
-            /** Sellers Json */
+            /** @default false */
+            cached: boolean;
+            canonical_name?: string | null;
+            citations?: {
+                [key: string]: string;
+            }[] | null;
+            dossier_sections?: {
+                [key: string]: unknown;
+            }[] | null;
+            fetched_at?: string | null;
+            fields: {
+                [key: string]: {
+                    label?: string | null;
+                    notes?: string | null;
+                    sources?: string[] | null;
+                    value: string;
+                }[];
+            };
+            /** @default [] */
+            key_reporters: components["schemas"]["SourceReporterSummary"][];
+            match_explanation?: string | null;
+            match_status?: string | null;
+            name: string;
+            overview?: string | null;
+            policy_transparency?: {
+                [key: string]: unknown;
+            } | null;
+            search_links?: {
+                [key: string]: string;
+            } | null;
             sellers_json?: {
                 [key: string]: unknown;
             } | null;
+            website?: string | null;
+            wikidata_qid?: string | null;
+            wikidata_url?: string | null;
+            wikipedia_url?: string | null;
         };
-        /**
-         * SourceResearchValue
-         * @description Source Research Value.
-         */
         SourceResearchValue: {
-            /** Label */
             label?: string | null;
-            /** Value */
-            value: string;
-            /** Sources */
-            sources?: string[] | null;
-            /** Notes */
             notes?: string | null;
+            sources?: string[] | null;
+            value: string;
         };
-        /**
-         * SourceStats
-         * @description SourceStats API response model.
-         */
         SourceStats: {
-            /** Article Count */
+            /** Format: int64 */
             article_count: number;
-            /** Bias Rating */
             bias_rating?: string | null;
-            /** Category */
             category: string;
-            /** Country */
             country: string;
-            /** Error Message */
             error_message?: string | null;
-            /** Funding Type */
             funding_type?: string | null;
-            /** Last Checked */
-            last_checked: string;
-            /** Name */
+            last_checked?: string | null;
             name: string;
-            /** Status */
             status: string;
-            /** Url */
-            url: string;
+            url: components["schemas"]["SourceUrlValue"];
         };
-        /**
-         * SourceStatsList
-         * @description SourceStatsList API response model.
-         */
         SourceStatsList: {
-            /** Sources */
             sources: components["schemas"]["SourceStats"][];
-            /** Total Sources */
+            /** Format: int64 */
             total_sources: number;
         };
         /**
@@ -6936,501 +5546,318 @@ export interface components {
          * @enum {string}
          */
         SourceType: "wire" | "newspaper" | "magazine" | "broadcast" | "nonprofit" | "fact_checker" | "government" | "academic" | "blog" | "social" | "unknown";
-        /**
-         * SourceWikiResponse
-         * @description Full wiki page data for a single source.
-         */
+        /** @description String or string-array URL value emitted by the source catalog. */
+        SourceUrlValue: string | string[];
+        /** @description Full wiki page data for a single source. */
         SourceWikiResponse: {
-            /** Name */
-            name: string;
-            /** Website */
-            website?: string | null;
-            /** Country */
-            country?: string | null;
-            /** Funding Type */
-            funding_type?: string | null;
-            /** Bias Rating */
-            bias_rating?: string | null;
-            /** Category */
-            category?: string | null;
-            /** Parent Company */
-            parent_company?: string | null;
-            /** Credibility Score */
-            credibility_score?: number | null;
-            /** Is State Media */
-            is_state_media?: boolean | null;
-            /** Source Type */
-            source_type?: string | null;
-            /** Overview */
-            overview?: string | null;
-            /** Match Status */
-            match_status?: string | null;
-            /** Wikipedia Url */
-            wikipedia_url?: string | null;
-            /** Wikidata Qid */
-            wikidata_qid?: string | null;
-            /** Wikidata Url */
-            wikidata_url?: string | null;
-            /**
-             * Dossier Sections
-             * @default []
-             */
-            dossier_sections: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Citations
-             * @default []
-             */
-            citations: {
-                [key: string]: string;
-            }[];
-            /** Search Links */
-            search_links?: {
-                [key: string]: string;
-            } | null;
-            /** Match Explanation */
-            match_explanation?: string | null;
-            /**
-             * Official Pages
-             * @default []
-             */
-            official_pages: {
-                [key: string]: string;
-            }[];
-            /** Policy Transparency */
-            policy_transparency?: {
-                [key: string]: unknown;
-            } | null;
-            /** Ads Txt */
             ads_txt?: {
                 [key: string]: unknown;
             } | null;
-            /** Sellers Json */
-            sellers_json?: {
-                [key: string]: unknown;
-            } | null;
-            /**
-             * Claims
-             * @default []
-             */
-            claims: {
-                [key: string]: unknown;
-            }[];
-            source_ledger?: components["schemas"]["SourceLedgerResponse"] | null;
-            /**
-             * Analysis Axes
-             * @default []
-             */
+            /** @default [] */
             analysis_axes: components["schemas"]["AnalysisAxisResponse"][];
             /**
-             * Reporters
-             * @default []
-             */
-            reporters: {
-                [key: string]: unknown;
-            }[];
-            /** Organization */
-            organization?: {
-                [key: string]: unknown;
-            } | null;
-            /**
-             * Ownership Chain
-             * @default []
-             */
-            ownership_chain: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Article Count
+             * Format: int64
              * @default 0
              */
             article_count: number;
-            /**
-             * Geographic Focus
-             * @default []
-             */
+            bias_rating?: string | null;
+            category?: string | null;
+            /** @default [] */
+            citations: {
+                [key: string]: string;
+            }[];
+            /** @default [] */
+            claims: components["schemas"]["WikiFreeFormObjectSchema"][];
+            country?: string | null;
+            /** Format: double */
+            credibility_score?: number | null;
+            /** @default [] */
+            dossier_sections: components["schemas"]["WikiFreeFormObjectSchema"][];
+            funding_type?: string | null;
+            /** @default [] */
             geographic_focus: string[];
-            /**
-             * Topic Focus
-             * @default []
-             */
-            topic_focus: string[];
-            /** Index Status */
             index_status?: string | null;
-            /** Last Indexed At */
+            is_state_media?: boolean | null;
             last_indexed_at?: string | null;
+            match_explanation?: string | null;
+            match_status?: string | null;
+            name: string;
+            /** @default [] */
+            official_pages: {
+                [key: string]: string;
+            }[];
+            organization?: {
+                [key: string]: unknown;
+            } | null;
+            overview?: string | null;
+            /** @default [] */
+            ownership_chain: components["schemas"]["WikiFreeFormObjectSchema"][];
+            parent_company?: string | null;
+            policy_transparency?: {
+                [key: string]: unknown;
+            } | null;
+            /** @default [] */
+            reporters: components["schemas"]["WikiFreeFormObjectSchema"][];
+            search_links?: {
+                [key: string]: string;
+            } | null;
+            sellers_json?: {
+                [key: string]: unknown;
+            } | null;
+            source_ledger?: null | components["schemas"]["SourceLedgerResponse"];
+            source_type?: string | null;
+            /** @default [] */
+            topic_focus: string[];
+            website?: string | null;
+            wikidata_qid?: string | null;
+            wikidata_url?: string | null;
+            wikipedia_url?: string | null;
         };
-        /**
-         * StartupEventMetric
-         * @description StartupEventMetric API response model.
-         */
-        StartupEventMetric: {
-            /** Completed At */
+        StartupEventResponse: {
             completed_at?: string | null;
-            /** Detail */
             detail?: string | null;
-            /** Duration Seconds */
+            /** Format: double */
             duration_seconds?: number | null;
-            /** Metadata */
             metadata?: {
                 [key: string]: unknown;
             } | null;
-            /** Name */
             name: string;
-            /** Started At */
             started_at?: string | null;
         };
-        /**
-         * StartupMetricsResponse
-         * @description StartupMetricsResponse API response model.
-         */
         StartupMetricsResponse: {
-            /** Completed At */
             completed_at?: string | null;
-            /** Duration Seconds */
+            /** Format: double */
             duration_seconds?: number | null;
-            /** Events */
-            events: components["schemas"]["StartupEventMetric"][];
-            /** Notes */
+            events: components["schemas"]["StartupEventResponse"][];
             notes: {
                 [key: string]: unknown;
             };
-            /** Started At */
             started_at?: string | null;
         };
-        /**
-         * StoryLineageResponse
-         * @description Story lineage graph for a topic cluster.
-         */
-        StoryLineageResponse: {
-            /** Status */
-            status: string;
-            /** Reason */
-            reason?: string | null;
-            story?: components["schemas"]["LineageStory"] | null;
-            /** Article Edges */
+        /** @description Response for `GET /trending/clusters/{cluster_id}/lineage`. */
+        StoryLineage: {
             article_edges?: components["schemas"]["LineageArticleEdge"][];
-            /** Claims */
-            claims?: components["schemas"]["LineageClaim"][];
-            /** Claim Edges */
             claim_edges?: components["schemas"]["LineageClaimEdge"][];
-            /** Corrections */
+            claims?: components["schemas"]["LineageClaim"][];
             corrections?: components["schemas"]["LineageCorrection"][];
+            reason?: string | null;
+            status: string;
+            story?: null | components["schemas"]["LineageStory"];
         };
-        /**
-         * ThinkingStep
-         * @description Thinking Step.
-         */
+        StringObjectSchema: {
+            [key: string]: string;
+        };
+        /** @description A thinking step returned by the research agent. */
         ThinkingStep: {
-            /** Type */
-            type: string;
-            /** Content */
             content: string;
-            /** Timestamp */
             timestamp: string;
+            type: string;
         };
-        /**
-         * TopicBlindSpotResponse
-         * @description Response for topic blind spots.
-         */
         TopicBlindSpotResponse: {
-            /** Cluster Id */
-            cluster_id: number;
-            /** Cluster Label */
-            cluster_label: string;
-            /** Keywords */
-            keywords: string[];
-            /** Article Count */
+            /** Format: int64 */
             article_count: number;
-            /** Covering Sources */
-            covering_sources: string[];
-            /** Covering Count */
-            covering_count: number;
-            /** Blind Spot Sources */
-            blind_spot_sources: string[];
-            /** Blind Spot Count */
+            /** Format: int64 */
             blind_spot_count: number;
-            /** Severity */
-            severity: string;
-            /** Date Identified */
-            date_identified: string;
-        };
-        /**
-         * TrendingCluster
-         * @description Trending Cluster.
-         */
-        TrendingCluster: {
-            /** Cluster Id */
+            blind_spot_sources: string[];
+            /** Format: int64 */
             cluster_id: number;
-            /** Label */
-            label: string | null;
-            /** Keywords */
+            cluster_label: string;
+            /** Format: int64 */
+            covering_count: number;
+            covering_sources: string[];
+            date_identified: string;
             keywords: string[];
-            /** Article Count */
+            severity: string;
+        };
+        /** @description Trending cluster with velocity metrics. */
+        TrendingCluster: {
+            /** Format: int64 */
             article_count: number;
-            /** Window Count */
-            window_count: number;
-            /** Source Diversity */
-            source_diversity: number;
-            /** Trending Score */
-            trending_score: number;
-            /** Velocity */
-            velocity: number;
-            representative_article?: components["schemas"]["ClusterArticle"] | null;
-            /** Articles */
             articles?: components["schemas"]["ClusterArticle"][];
-            gdelt_context?: components["schemas"]["GDELTContext"] | null;
+            /** Format: int64 */
+            cluster_id: number;
+            gdelt_context?: null | components["schemas"]["GdeltContext"];
+            keywords: string[];
+            label: string | null;
+            representative_article?: null | components["schemas"]["ClusterArticle"];
+            /** Format: int64 */
+            source_diversity: number;
+            /** Format: double */
+            trending_score: number;
+            /** Format: double */
+            velocity: number;
+            /** Format: int64 */
+            window_count: number;
         };
-        /**
-         * TrendingResponse
-         * @description Trending Response.
-         */
+        /** @description Response for `GET /trending`. */
         TrendingResponse: {
-            /** Window */
-            window: string;
-            /** Clusters */
             clusters: components["schemas"]["TrendingCluster"][];
-            /** Total */
+            /** Format: int64 */
             total: number;
+            window: string;
         };
-        /**
-         * TrendingStats
-         * @description TrendingStats API response model.
-         */
+        /** @description Trending system counters and threshold. */
         TrendingStats: {
-            /** Active Clusters */
+            /** Format: int64 */
             active_clusters: number;
-            /** Baseline Days */
+            /** Format: int64 */
             baseline_days: number;
-            /** Breaking Window Hours */
+            /** Format: int64 */
             breaking_window_hours: number;
-            /** Recent Spikes */
+            /** Format: int64 */
             recent_spikes: number;
-            /** Similarity Threshold */
+            /** Format: double */
             similarity_threshold: number;
-            /** Total Article Assignments */
+            /** Format: int64 */
             total_article_assignments: number;
         };
-        /**
-         * UpdateHighlightRequest
-         * @description Update Highlight Request.
-         */
+        UnavailableSignal: {
+            kind: string;
+            reason: string;
+        };
+        /** @description FastAPI-compatible request body for highlight updates. */
         UpdateHighlightRequest: {
-            /** Color */
             color?: string | null;
-            /** Note */
             note?: string | null;
         };
-        /**
-         * UpdateQueueItemRequest
-         * @description Update Queue Item Request.
-         */
+        /** @description The partial update body accepted by `PATCH /api/queue/{queue_id}`. */
         UpdateQueueItemRequest: {
-            /** Read Status */
-            read_status?: string | null;
-            /** Queue Type */
-            queue_type?: string | null;
-            /** Position */
-            position?: number | null;
-            /** Archived At */
+            /** Format: date-time */
             archived_at?: string | null;
-            /** Why Saved */
-            why_saved?: string | null;
-            /** Unresolved Question */
-            unresolved_question?: string | null;
-            /** Shelf Id */
+            /** Format: int32 */
+            position?: number | null;
+            queue_type?: string | null;
+            read_status?: string | null;
+            /** Format: int32 */
             shelf_id?: number | null;
+            unresolved_question?: string | null;
+            why_saved?: string | null;
         };
-        /**
-         * UpdateShelfRequest
-         * @description Update Shelf Request.
-         */
         UpdateShelfRequest: {
-            /** Name */
-            name?: string | null;
-            /** Description */
             description?: string | null;
+            name?: string | null;
         };
-        /** ValidationError */
+        UpdatesStatusFreeFormSchema: {
+            [key: string]: unknown;
+        };
         ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
             ctx?: Record<string, never>;
+            input?: unknown;
+            loc: components["schemas"]["ValidationLocation"][];
+            msg: string;
+            type: string;
+        };
+        ValidationLocation: string | number;
+        VerificationObjectResponseSchema: {
+            [key: string]: unknown;
         };
         /**
          * VerificationRequest
          * @description Input to the verification agent with the research findings to check.
          */
         VerificationRequest: {
-            /** Query */
-            query: string;
-            /** Main Findings */
+            main_answer?: string | null;
             main_findings?: {
                 [key: string]: unknown;
             }[];
-            /** Main Answer */
-            main_answer?: string | null;
-            /** Previous Claims */
             previous_claims?: components["schemas"]["VerifiedClaim"][];
+            query: string;
         };
         /**
          * VerificationResult
-         * @description Aggregated result containing all verified claims and their sources.
+         * @description Claims cross-referenced against related sources, with no truth verdict.
          */
         VerificationResult: {
-            /** Query */
-            query: string;
-            /** Overall Confidence */
-            overall_confidence: number;
-            overall_confidence_level: components["schemas"]["ConfidenceLevel"];
-            /** Verified Claims */
-            verified_claims?: components["schemas"]["VerifiedClaim"][];
-            /** Sources */
-            sources?: {
-                [key: string]: components["schemas"]["app__models__verification__SourceInfo"];
-            };
             /**
-             * Markdown Report
-             * @default
-             */
-            markdown_report: string;
-            /** Generated At */
-            generated_at?: string;
-            /**
-             * Duration Ms
+             * Format: int64
              * @default 0
              */
             duration_ms: number;
-            /** Error */
             error?: string | null;
+            generated_at?: string;
+            /** @default  */
+            markdown_report: string;
+            query: string;
+            sources?: {
+                [key: string]: components["schemas"]["app__models__verification__SourceInfo"];
+            };
+            verified_claims?: components["schemas"]["VerifiedClaim"][];
         };
+        VerificationStreamResponseSchema: unknown;
         /**
          * VerifiedClaim
-         * @description A single claim that has been cross-referenced against sources.
+         * @description A claim cross-referenced against sources without assigning a truth verdict.
          */
         VerifiedClaim: {
-            /** Id */
-            id: string;
-            /** Claim Text */
             claim_text: string;
-            /** Confidence */
-            confidence: number;
-            confidence_level: components["schemas"]["ConfidenceLevel"];
-            /** Supporting Sources */
-            supporting_sources?: string[];
-            /** Conflicting Sources */
-            conflicting_sources?: string[];
-            /** Footnotes */
             footnotes?: number[];
-            /**
-             * Needs Recheck
-             * @default false
-             */
+            id: string;
+            /** @default false */
             needs_recheck: boolean;
-            /** Recheck Reason */
             recheck_reason?: string | null;
+            related_sources?: string[];
         };
-        /**
-         * WikiIndexStatusResponse
-         * @description Wiki Index Status Response.
-         */
+        WikiFreeFormObjectSchema: {
+            [key: string]: unknown;
+        };
+        /** @enum {string} */
+        WikiIndexAdmissionStatus: "queued";
+        /** @description Recent indexing admission and execution state from the durable job ledger. */
+        WikiIndexJobStatus: {
+            counts: unknown;
+            detail?: string | null;
+            finished_at?: string | null;
+            job: string;
+            /** Format: int64 */
+            job_id: number;
+            retryable: boolean;
+            started_at: string;
+            status: string;
+        };
+        /** @description Queued work acknowledgement. Completion is available from wiki index job status. */
+        WikiIndexQueuedResponse: {
+            /** Format: int64 */
+            job_id: number;
+            message: string;
+            status: components["schemas"]["WikiIndexAdmissionStatus"];
+        };
+        /** @description Wiki Index Status Response. */
         WikiIndexStatusResponse: {
-            /**
-             * Total Entries
-             * @default 0
-             */
-            total_entries: number;
-            /**
-             * By Status
-             * @default {}
-             */
+            /** @default {} */
             by_status: {
                 [key: string]: number;
             };
-            /**
-             * By Type
-             * @default {}
-             */
+            /** @default {} */
             by_type: {
                 [key: string]: number;
             };
+            jobs: components["schemas"]["WikiIndexJobStatus"][];
+            /**
+             * Format: int64
+             * @default 0
+             */
+            total_entries: number;
         };
         /**
-         * SourceInfo
-         * @description Source Info.
+         * @description Reporter indexing operation selected by the existing API's `mode` query parameter.
+         * @enum {string}
          */
-        app__models__news__SourceInfo: {
-            /** Id */
-            id?: string | null;
-            /** Slug */
-            slug?: string | null;
-            /** Name */
-            name: string;
-            /** Url */
-            url: string;
-            /** Category */
-            category: string;
-            /**
-             * Country
-             * @default US
-             */
-            country: string;
-            /** Funding Type */
-            funding_type?: string | null;
-            /** Source Type */
-            source_type?: string | null;
-            /**
-             * Is Paywalled
-             * @default false
-             */
-            is_paywalled: boolean;
-            /** Bias Rating */
-            bias_rating?: string | null;
-            /** Ownership Label */
-            ownership_label?: string | null;
-            /** Factual Rating */
-            factual_rating?: string | null;
-            /** Credibility Score */
-            credibility_score?: number | null;
-            /** Extra */
-            extra?: {
-                [key: string]: unknown;
-            } | null;
-        };
+        WikiReporterIndexMode: "all" | "unresolved" | "sparql";
         /**
          * SourceInfo
-         * @description Metadata for a single supporting or conflicting source.
+         * @description Metadata for a source related to a claim.
          */
         app__models__verification__SourceInfo: {
-            /** Id */
-            id: string;
-            /** Url */
-            url: string;
-            /** Title */
-            title?: string | null;
-            /** Domain */
-            domain: string;
-            /** Credibility Score */
+            /** Format: double */
             credibility_score: number;
+            domain: string;
+            excerpt?: string | null;
+            id: string;
+            published_at?: string | null;
             /** @default unknown */
             source_type: components["schemas"]["SourceType"];
-            /** Published At */
-            published_at?: string | null;
-            /**
-             * Supports Claim
-             * @default true
-             */
-            supports_claim: boolean;
-            /** Excerpt */
-            excerpt?: string | null;
+            title?: string | null;
+            url: string;
         };
     };
     responses: never;
@@ -7459,83 +5886,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
-                };
-            };
-        };
-    };
-    health_check_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    get_categories_categories_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string[];
-                    };
-                };
-            };
-        };
-    };
-    extract_article_text_article_extract_get: {
-        parameters: {
-            query: {
-                url: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7592,1435 +5942,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LanguageDiagnosticsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_news_paginated_news_page_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                cursor?: string | null;
-                category?: string | null;
-                source?: string | null;
-                /** @description Comma-separated source names for multi-select */
-                sources?: string | null;
-                search?: string | null;
-                sort_order?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_cached_news_paginated_news_page_cached_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                category?: string | null;
-                source?: string | null;
-                /** @description Comma-separated source names for multi-select */
-                sources?: string | null;
-                search?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_cached_browse_index_news_index_cached_get: {
-        parameters: {
-            query?: {
-                category?: string | null;
-                source?: string | null;
-                /** @description Comma-separated source names for multi-select */
-                sources?: string | null;
-                search?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrowseIndexResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_browse_index_news_index_get: {
-        parameters: {
-            query?: {
-                category?: string | null;
-                source?: string | null;
-                /** @description Comma-separated source names for multi-select */
-                sources?: string | null;
-                search?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrowseIndexResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_recent_news_news_recent_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                cursor?: string | null;
-                category?: string | null;
-                source?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecentPageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_ranked_articles_news_ranked_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RankRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RankResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_news_by_source_news_source__source_name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NewsArticle"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_news_by_category_news_category__category_name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                category_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NewsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_sources_news_sources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["app__models__news__SourceInfo"][];
-                };
-            };
-        };
-    };
-    get_categories_news_categories_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string[];
-                    };
-                };
-            };
-        };
-    };
-    get_source_stats_news_sources_stats_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SourceStatsList"];
-                };
-            };
-        };
-    };
-    get_countries_geo_data_route_news_countries_geo_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CountryGeoData"];
-                };
-            };
-        };
-    };
-    get_article_counts_by_country_news_by_country_get: {
-        parameters: {
-            query?: {
-                hours?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_news_for_country_news_country__code__get: {
-        parameters: {
-            query?: {
-                view?: string;
-                limit?: number;
-                offset?: number;
-                hours?: number | null;
-            };
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_available_countries_news_countries_list_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    manual_cache_refresh_cache_refresh_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    stream_cache_refresh_cache_refresh_stream_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_cache_status_cache_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CacheStatus"];
-                };
-            };
-        };
-    };
-    stream_news_news_stream_get: {
-        parameters: {
-            query?: {
-                use_cache?: boolean;
-                category?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_source_debug_data_debug_sources__source_name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_stream_status_debug_streams_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_pipeline_metrics_debug_metrics_pipeline_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_startup_metrics_debug_startup_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StartupMetricsResponse"];
-                };
-            };
-        };
-    };
-    list_chromadb_articles_debug_chromadb_articles_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_database_articles_debug_database_articles_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                /** @description Filter by RSS source key */
-                source?: string | null;
-                /** @description When true, only rows without generated embeddings are returned. */
-                missing_embeddings_only?: boolean;
-                /** @description Sort published_at ascending or descending. */
-                sort_direction?: string;
-                published_before?: string | null;
-                published_after?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatabaseDebugResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_cached_articles_debug_cache_articles_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                /** @description Filter by RSS source key */
-                source?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CacheDebugResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_cache_db_delta_debug_cache_delta_get: {
-        parameters: {
-            query?: {
-                sample_limit?: number;
-                sample_offset?: number;
-                /** @description Filter by RSS source key */
-                source?: string | null;
-                sample_preview_limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_storage_drift_debug_storage_drift_get: {
-        parameters: {
-            query?: {
-                sample_limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_system_status_debug_system_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_log_level_debug_loglevel_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    set_log_level_debug_loglevel_post: {
-        parameters: {
-            query: {
-                /** @description Log level: DEBUG, INFO, WARNING, ERROR */
-                level: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    test_rss_parser_debug_parser_test_rss_post: {
-        parameters: {
-            query: {
-                /** @description RSS feed URL to test */
-                url: string;
-                max_entries?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    test_article_parser_debug_parser_test_article_post: {
-        parameters: {
-            query: {
-                /** @description Article page URL to test og:image extraction */
-                url: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_active_jobs_debug_jobs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_updates_subscribers_debug_updates_subscribers_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_frontend_debug_reports_debug_logs_frontend_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    ingest_frontend_debug_report_debug_logs_frontend_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FrontendDebugReport"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_debug_report_debug_logs_report_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_debug_events_debug_logs_events_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                /** @description Filter by event type */
-                event_type?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_active_debug_streams_debug_logs_streams_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_slow_operations_debug_logs_slow_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_performance_summary_debug_logs_performance_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    list_debug_log_files_debug_logs_files_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    clear_old_log_files_debug_logs_files_delete: {
-        parameters: {
-            query?: {
-                /** @description Number of recent files to keep */
-                keep_recent?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_debug_log_file_debug_logs_file__filename__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                event_type?: string | null;
-            };
-            header?: never;
-            path: {
-                filename: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_llm_calls_debug_logs_llm_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                /** @description Filter by service name */
-                service?: string | null;
-                /** @description Filter by success status */
-                success?: boolean | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_error_logs_debug_logs_errors_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                /** @description When true, append recent request/stream errors from the in-memory debug logger. */
-                include_request_stream_events?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    backfill_article_images_debug_backfill_images_post: {
-        parameters: {
-            query?: {
-                /** @description Articles per batch */
-                batch_size?: number;
-                /** @description Max batches (None = all) */
-                max_batches?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    backfill_article_mentions_debug_backfill_mentioned_countries_post: {
-        parameters: {
-            query?: {
-                /** @description Articles per batch */
-                batch_size?: number;
-                /** @description Max batches (None = all) */
-                max_batches?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ArticleAnalysisLanguageDiagnosticsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9094,6 +6016,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Article id */
                 article_id: number;
             };
             cookie?: never;
@@ -9127,6 +6050,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Article id */
                 article_id: number;
             };
             cookie?: never;
@@ -9160,6 +6084,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Article id */
                 article_id: number;
             };
             cookie?: never;
@@ -9175,6 +6100,99 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bylines_api_bylines_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                outlet?: string;
+                include_collective?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BylineCard"][];
+                };
+            };
+            /** @description Invalid pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_byline_api_bylines__alias_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BylineProfile"];
+                };
+            };
+            /** @description Byline not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    define_inline_api_inline_define_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InlineDefineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InlineDefineResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9248,6 +6266,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Article id */
                 article_id: number;
             };
             cookie?: never;
@@ -9281,6 +6300,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Article id */
                 article_id: number;
             };
             cookie?: never;
@@ -9305,6 +6325,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_research_endpoint_api_news_research_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsResearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsResearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Research provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsResearchUnavailableResponse"];
+                };
+            };
+        };
+    };
+    research_models_endpoint_api_news_research_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchModelCatalog"];
+                };
+            };
+        };
+    };
+    news_research_stream_endpoint_api_news_research_stream_get: {
+        parameters: {
+            query: {
+                query: string;
+                include_thinking?: boolean;
+                history?: string | null;
+                model?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheStreamEmptyResponseSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_queue_api_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueResponse"];
                 };
             };
         };
@@ -9342,47 +6478,16 @@ export interface operations {
             };
         };
     };
-    remove_from_queue_api_queue__queue_id__delete: {
+    generate_ai_digest_api_queue_digest_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                queue_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_queue_item_api_queue__queue_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                queue_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateQueueItemRequest"];
+                "application/json": components["schemas"]["QueueDigestRequest"];
             };
         };
         responses: {
@@ -9392,7 +6497,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReadingQueueItem"];
+                    "application/json": components["schemas"]["QueueDigestResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9406,36 +6511,7 @@ export interface operations {
             };
         };
     };
-    remove_from_queue_by_url_api_queue_url__article_url__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                article_url: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_queue_api_queue_get: {
+    get_daily_digest_api_queue_digest_daily_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -9450,7 +6526,182 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueueResponse"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_all_highlights_api_queue_highlights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlight"][];
+                };
+            };
+        };
+    };
+    create_highlight_api_queue_highlights_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHighlightRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_highlights_api_queue_highlights_article__article_url__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Article URL */
+                article_url: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlight"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_highlight_api_queue_highlights__highlight_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Highlight id */
+                highlight_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_highlight_api_queue_highlights__highlight_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Highlight id */
+                highlight_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHighlightRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_completed_items_api_queue_maintenance_archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
         };
@@ -9555,6 +6806,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Shelf id */
                 shelf_id: number;
             };
             cookie?: never;
@@ -9585,96 +6837,13 @@ export interface operations {
             };
         };
     };
-    get_all_highlights_api_queue_highlights_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Highlight"][];
-                };
-            };
-        };
-    };
-    create_highlight_api_queue_highlights_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateHighlightRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Highlight"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_article_highlights_api_queue_highlights_article__article_url__get: {
+    remove_from_queue_by_url_api_queue_url__article_url__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Article URL */
                 article_url: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Highlight"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_highlight_api_queue_highlights__highlight_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                highlight_id: number;
             };
             cookie?: never;
         };
@@ -9698,18 +6867,49 @@ export interface operations {
             };
         };
     };
-    update_highlight_api_queue_highlights__highlight_id__patch: {
+    remove_from_queue_api_queue__queue_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                highlight_id: number;
+                /** @description Queue id */
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_queue_item_api_queue__queue_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Queue id */
+                queue_id: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateHighlightRequest"];
+                "application/json": components["schemas"]["UpdateQueueItemRequest"];
             };
         };
         responses: {
@@ -9719,7 +6919,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Highlight"];
+                    "application/json": components["schemas"]["ReadingQueueItem"];
                 };
             };
             /** @description Validation Error */
@@ -9733,33 +6933,12 @@ export interface operations {
             };
         };
     };
-    archive_completed_items_api_queue_maintenance_archive_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
     get_queue_item_content_api_queue__queue_id__content_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Queue id */
                 queue_id: number;
             };
             cookie?: never;
@@ -9788,7 +6967,2190 @@ export interface operations {
             };
         };
     };
-    get_daily_digest_api_queue_digest_daily_get: {
+    get_review_items: {
+        parameters: {
+            query?: {
+                kind?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending review items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItemsResponse"];
+                };
+            };
+            /** @description Invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decide_review_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Review item id */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decision recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDecisionResponse"];
+                };
+            };
+            /** @description Invalid QID choice */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Review item not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Review item is stale or already decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator is not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    attach_review_evidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Claim review item id */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewEvidenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Evidence was snapshotted and linked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEvidenceResponse"];
+                };
+            };
+            /** @description Invalid URL or excerpt */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Review item or claim not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Item is stale or is not a pending claim */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Evidence fetch failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Evidence fetcher or operator is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_review_snapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Content-addressed snapshot id */
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored snapshot bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSnapshotResponse"];
+                };
+            };
+            /** @description Snapshot not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Snapshot bytes are unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_review_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Review queue counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSummaryResponse"];
+                };
+            };
+        };
+    };
+    semantic_search_api_search_semantic_get: {
+        parameters: {
+            query: {
+                query: string;
+                limit?: number;
+                category?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_topics_api_similarity_article_topics__article_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Article ID */
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bulk_article_topics_api_similarity_bulk_article_topics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": number[];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compute_novelty_score_api_similarity_novelty_score_post: {
+        parameters: {
+            query: {
+                article_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": number[];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_related_articles_api_similarity_related__article_id__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                exclude_same_source?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Article ID */
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_search_suggestions_api_similarity_search_suggestions_get: {
+        parameters: {
+            query: {
+                query: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_coverage_api_similarity_source_coverage_get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated source IDs. */
+                source_ids: string;
+                sample_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_cache_api_verification_cache_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationObjectResponseSchema"];
+                };
+            };
+        };
+    };
+    list_allowed_domains_api_verification_domains_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationObjectResponseSchema"];
+                };
+            };
+        };
+    };
+    get_verification_status_api_verification_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationObjectResponseSchema"];
+                };
+            };
+        };
+    };
+    verify_claims_api_verification_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_claims_json_api_verification_verify_json_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationObjectResponseSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_claims_stream_api_verification_verify_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationStreamResponseSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_funding_bias_analysis_api_wiki_atlas_analysis_funding_bias_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundingBiasAnalysisResponse"];
+                };
+            };
+        };
+    };
+    get_media_measurements_api_wiki_atlas_analysis_media_measurements_get: {
+        parameters: {
+            query?: {
+                source_name?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasMeasurementsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_atlas_entity_record_api_wiki_atlas_entities__entity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Atlas entity ID */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasEntityRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_atlas_entity_connections_api_wiki_atlas_entities__entity_id__connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Atlas entity ID */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasConnectionRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_atlas_api_wiki_atlas_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtlasExportRequest"];
+            };
+        };
+        responses: {
+            /** @description JSON or CSV export attachment; media type is selected by format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_atlas_graph_api_wiki_atlas_graph_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                entity_types?: string | null;
+                relation_types?: string | null;
+                country?: string | null;
+                funding?: string | null;
+                bias?: string | null;
+                min_confidence?: number;
+                selected?: string | null;
+                neighbors?: number;
+                limit_nodes?: number;
+                limit_edges?: number;
+                layout?: components["schemas"]["AtlasLayout"];
+                include_evidence_preview?: boolean;
+                as_of?: string | null;
+                known_at?: string | null;
+                accepted_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasGraphResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_atlas_index_api_wiki_atlas_index_get: {
+        parameters: {
+            query?: {
+                entity_types?: string | null;
+                q?: string | null;
+                country?: string | null;
+                funding?: string | null;
+                bias?: string | null;
+                kind?: string | null;
+                sort?: components["schemas"]["AtlasIndexSort"];
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasIndexResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_atlas_ingestion_status_api_wiki_atlas_ingestion_status_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasIngestStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_atlas_entities_api_wiki_atlas_search_get: {
+        parameters: {
+            query: {
+                /** @description Entity search query */
+                q: string;
+                /** @description Maximum number of results per entity type */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_atlas_stats_api_wiki_atlas_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtlasStatsResponse"];
+                };
+            };
+        };
+    };
+    post_disclosure_signals_api_wiki_disclosure_signals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisclosureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_disclosure_signals_funders_api_wiki_disclosure_signals_funders_get: {
+        parameters: {
+            query: {
+                entity_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Evidence-backed funders for one entity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityFundersResponse"];
+                };
+            };
+            /** @description Entity ID was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Database error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluate_evidence_claim_api_wiki_evidence_claims_evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptanceEvaluationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptanceEvaluationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evidence_claim_api_wiki_evidence_claims__claim_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Evidence claim ID */
+                claim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceClaimRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    materialize_evidence_claim_api_wiki_evidence_claims__claim_id__materialize_post: {
+        parameters: {
+            query?: {
+                complete_control_path?: boolean;
+            };
+            header: {
+                /** @description Reviewer identity */
+                "X-Scoop-Reviewer": string;
+                /** @description Operator secret */
+                "X-Scoop-Materialize-Token"?: string | null;
+            };
+            path: {
+                /** @description Evidence claim ID */
+                claim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedRelationshipRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ownership_interest_api_wiki_evidence_interest_get: {
+        parameters: {
+            query: {
+                owner_id: string;
+                target_id: string;
+                interest_type?: string;
+                security_class?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnershipInterestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evidence_policies_api_wiki_evidence_policies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidencePolicyRecord"][];
+                };
+            };
+        };
+    };
+    get_evidence_relationships_api_wiki_evidence_relationships_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                known_at?: string | null;
+                predicates?: string | null;
+                entity_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_relationship_proof_api_wiki_evidence_relationships__relationship_id__proof_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                known_at?: string | null;
+                dataset_snapshot?: string;
+            };
+            header?: {
+                /** @description Operator secret */
+                "X-Scoop-Materialize-Token"?: string | null;
+            };
+            path: {
+                /** @description Accepted relationship ID */
+                relationship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_reporter_index_api_wiki_index_reporters_post: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description all, unresolved, or sparql */
+                mode?: components["schemas"]["WikiReporterIndexMode"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Indexing queued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiIndexQueuedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Wiki indexing queue is full */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wiki indexing provider is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_wiki_index_status_api_wiki_index_status_get: {
+        parameters: {
+            query?: {
+                /** @description Optional stable job ID; absent means the most recent 100 indexing jobs. */
+                job_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Index summary and requested or recent jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiIndexStatusResponse"];
+                };
+            };
+            /** @description Invalid job ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wiki indexing job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trigger_source_index_api_wiki_index__source_name__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source name */
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Indexing queued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiIndexQueuedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Wiki indexing queue is full */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source research provider is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_wiki_organizations_api_wiki_organizations_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiFreeFormObjectSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_wiki_reporters_api_wiki_reporters_get: {
+        parameters: {
+            query?: {
+                /** @description Search by reporter name. */
+                search?: string;
+                /** @description Filter by source/outlet. */
+                source?: string;
+                /** @description Filter by political leaning. */
+                leaning?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporterCardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reporter_dossier_api_wiki_reporters__reporter_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Reporter ID */
+                reporter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporterDossierResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reporter_articles_api_wiki_reporters__reporter_id__articles_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Reporter ID */
+                reporter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiFreeFormObjectSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_wiki_sources_api_wiki_sources_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by ISO country code. */
+                country?: string;
+                /** @description Filter by bias rating. */
+                bias?: string;
+                /** @description Filter by funding type. */
+                funding?: string;
+                /** @description Search by source name. */
+                search?: string;
+                /** @description Sort by: name, country, bias. */
+                sort?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_wiki_api_wiki_sources__source_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source name */
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceWikiResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_disclosure_signals: {
+        parameters: {
+            query?: {
+                /** @description Number of stored articles to sample */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Exact source name */
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored article disclosure signals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDisclosureResponse"];
+                };
+            };
+            /** @description Invalid sample limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_source_reporters_api_wiki_sources__source_name__reporters_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Source name */
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporterCardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extract_article_text_article_extract_get: {
+        parameters: {
+            query: {
+                /** @description Article URL */
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_blind_spots_dashboard_blindspots_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindspotDashboardResponse"];
+                };
+            };
+        };
+    };
+    get_coverage_report_blindspots_report_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageReportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_blind_spots_blindspots_source__source_name__get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Name of the news source */
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceBlindSpotsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_topic_blind_spots_blindspots_topics_get: {
+        parameters: {
+            query?: {
+                min_sources?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicBlindSpotResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_coverage_stats_blindspots_update_stats_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindspotStatsUpdateResponse"];
+                };
+            };
+        };
+    };
+    get_blindspot_viewer_blindspots_viewer_get: {
+        parameters: {
+            query?: {
+                lens?: components["schemas"]["BlindspotLensId"];
+                window?: string;
+                category?: string | null;
+                sources?: string | null;
+                per_lane?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindspotViewerResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manual_cache_refresh_cache_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheRefreshStringMapSchema"];
+                };
+            };
+        };
+    };
+    stream_cache_refresh_cache_refresh_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheStreamEmptyResponseSchema"];
+                };
+            };
+        };
+    };
+    get_cache_status_cache_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheStatus"];
+                };
+            };
+        };
+    };
+    get_categories_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string[];
+                    };
+                };
+            };
+        };
+    };
+    compare_two_articles_compare_articles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backfill_article_images_debug_backfill_images_post: {
+        parameters: {
+            query?: {
+                /** @example 100 */
+                batch_size?: number;
+                max_batches?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image backfill completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backfill_article_mentions_debug_backfill_mentioned_countries_post: {
+        parameters: {
+            query?: {
+                /** @example 500 */
+                batch_size?: number;
+                max_batches?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mentioned-country backfill completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_cached_articles_debug_cache_articles_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Filter by RSS source key */
+                source?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheDebugResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cache_db_delta_debug_cache_delta_get: {
+        parameters: {
+            query?: {
+                /** @example 200 */
+                sample_limit?: number;
+                /** @example 0 */
+                sample_offset?: number;
+                source?: string | null;
+                /** @example 50 */
+                sample_preview_limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_chromadb_articles_debug_chromadb_articles_get: {
+        parameters: {
+            query?: {
+                /** @example 50 */
+                limit?: number;
+                /** @example 0 */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_database_articles_debug_database_articles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example 50 */
+                limit: number;
+                /** @example 0 */
+                offset: number;
+                /** @description Filter by RSS source key. */
+                source: string | null;
+                /** @description Return only articles without generated embeddings. */
+                missing_embeddings_only: boolean;
+                /** @description Sort by publication date (`asc` or `desc`). */
+                sort_direction: string;
+                /** @description Include articles published at or before this timestamp. */
+                published_before: string | null;
+                /** @description Include articles published at or after this timestamp. */
+                published_after: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseDebugResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_active_jobs_debug_jobs_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -9810,26 +9172,49 @@ export interface operations {
             };
         };
     };
-    generate_ai_digest_api_queue_digest_post: {
+    get_log_level_debug_loglevel_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueueDigestRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Current runtime log level */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueueDigestResponse"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    set_log_level_debug_loglevel_post: {
+        parameters: {
+            query: {
+                /** @description Log level: DEBUG, INFO, WARNING, ERROR, or CRITICAL */
+                level: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated runtime log level */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -9843,7 +9228,140 @@ export interface operations {
             };
         };
     };
-    research_models_endpoint_api_news_research_models_get: {
+    read_error_logs_debug_logs_errors_get: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Maximum entries to return (default: 100)
+                 * @example 100
+                 */
+                limit?: number;
+                /**
+                 * @description Number of newest file entries to skip
+                 * @example 0
+                 */
+                offset?: number;
+                /**
+                 * @description Include recent in-memory request and stream errors (default: true)
+                 * @example true
+                 */
+                include_request_stream_events?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Error log file and recent runtime request/stream errors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_debug_events_debug_logs_events_get: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Maximum number of recent events to return (default: 100)
+                 * @example 100
+                 */
+                limit?: number;
+                /** @description Filter by event type */
+                event_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_debug_log_file_debug_logs_file__filename__get: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Maximum number of events to return (default: 100)
+                 * @example 100
+                 */
+                limit?: number;
+                /**
+                 * @description Number of events to skip (default: 0)
+                 * @example 0
+                 */
+                offset?: number;
+                /** @description Filter by event type */
+                event_type?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Debug JSONL filename */
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_debug_log_files_debug_logs_files_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -9858,22 +9376,725 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResearchModelCatalog"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
     };
-    news_research_stream_endpoint_api_news_research_stream_get: {
+    clear_old_log_files_debug_logs_files_delete: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Number of recent files to keep (default: 5)
+                 * @example 5
+                 */
+                keep_recent?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_frontend_debug_reports_debug_logs_frontend_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrontendDebugReportsResponse"];
+                };
+            };
+        };
+    };
+    ingest_frontend_debug_report_debug_logs_frontend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrontendDebugReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrontendDebugAcceptedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_llm_calls_debug_logs_llm_get: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Maximum entries to return (default: 100)
+                 * @example 100
+                 */
+                limit?: number;
+                /**
+                 * @description Number of newest matching entries to skip
+                 * @example 0
+                 */
+                offset?: number;
+                /** @description Filter by service name */
+                service?: string | null;
+                /** @description Filter by success status */
+                success?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated LLM call log entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_performance_summary_debug_logs_performance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime performance summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_debug_report_debug_logs_report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comprehensive runtime debug report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_slow_operations_debug_logs_slow_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detected slow operations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_active_debug_streams_debug_logs_streams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active logger and stream-manager streams */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_pipeline_metrics_debug_metrics_pipeline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    test_article_parser_debug_parser_test_article_post: {
         parameters: {
             query: {
-                /** @description The research query */
-                query: string;
-                /** @description Include thinking steps */
-                include_thinking?: boolean;
-                /** @description JSON-encoded chat history for context */
-                history?: string | null;
-                /** @description Configured research model id */
-                model?: string | null;
+                /** @description Article page URL to test image extraction */
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Article image parser result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_rss_parser_debug_parser_test_rss_post: {
+        parameters: {
+            query: {
+                /** @description RSS feed URL to test */
+                url: string;
+                max_entries?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RSS parser result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_debug_data_debug_sources__source_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description RSS source name */
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Source parser debug data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_startup_metrics_debug_startup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartupMetricsResponse"];
+                };
+            };
+        };
+    };
+    get_storage_drift_debug_storage_drift_get: {
+        parameters: {
+            query?: {
+                /** @example 50 */
+                sample_limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stream_status_debug_streams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_system_status_debug_system_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_updates_subscribers_debug_updates_subscribers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_article_gdelt_events_gdelt_article__article_id__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Article ID to query */
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recent_gdelt_events_gdelt_recent_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Include events not matched to clusters. */
+                include_unmatched?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_gdelt_stats_gdelt_stats_get: {
+        parameters: {
+            query?: {
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_gdelt_sync_gdelt_sync_post: {
+        parameters: {
+            query?: {
+                minutes?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health_check_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    clear_cache_image_cache_clear_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_cache_stats_image_cache_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_og_image_image_og_get: {
+        parameters: {
+            query: {
+                /** @description URL of the article to fetch OpenGraph image from */
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proxy_image_image_proxy_get: {
+        parameters: {
+            query: {
+                /** @description URL of the image to proxy */
+                url: string;
             };
             header?: never;
             path?: never;
@@ -9901,18 +10122,14 @@ export interface operations {
             };
         };
     };
-    news_research_endpoint_api_news_research_post: {
+    start_refresh_job_jobs_refresh_post: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewsResearchRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -9920,62 +10137,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NewsResearchResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["JobStartResponse"];
                 };
             };
         };
     };
-    profile_reporter_research_entity_reporter_profile_post: {
-        parameters: {
-            query?: {
-                /** @description Force re-research even if cached */
-                force_refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReporterProfileRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReporterProfileResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_reporter_research_entity_reporter__reporter_id__get: {
+    get_job_status_jobs__job_id__status_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                reporter_id: number;
+                /** @description Job id */
+                job_id: string;
             };
             cookie?: never;
         };
@@ -9987,7 +10160,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReporterProfileResponse"];
+                    "application/json": components["schemas"]["JobStatus"];
                 };
             };
             /** @description Validation Error */
@@ -10001,119 +10174,13 @@ export interface operations {
             };
         };
     };
-    research_organization_research_entity_organization_research_post: {
-        parameters: {
-            query?: {
-                /** @description Force re-research even if cached */
-                force_refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationResearchRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrganizationResearchResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    research_source_profile_research_entity_source_profile_post: {
-        parameters: {
-            query?: {
-                /** @description Force refresh cached source profile */
-                force_refresh?: boolean;
-                /** @description Only return cached data, 404 if not cached */
-                cache_only?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SourceResearchRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SourceResearchResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    research_source_batch_research_entity_source_batch_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SourceBatchRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SourceBatchResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_organization_research_entity_organization__org_id__get: {
+    stream_job_progress_jobs__job_id__stream_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                org_id: number;
+                /** @description Job id */
+                job_id: string;
             };
             cookie?: never;
         };
@@ -10125,7 +10192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganizationResearchResponse"];
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -10139,14 +10206,67 @@ export interface operations {
             };
         };
     };
-    get_ownership_chain_research_entity_organization__org_name__ownership_chain_get: {
+    get_article_counts_by_country_news_by_country_get: {
         parameters: {
             query?: {
-                max_depth?: number;
+                hours?: number;
             };
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_categories_news_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string[];
+                    };
+                };
+            };
+        };
+    };
+    get_news_by_category_news_category__category_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
             path: {
-                org_name: string;
+                category_name: string;
             };
             cookie?: never;
         };
@@ -10158,7 +10278,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OwnershipChainResponse"];
+                    "application/json": components["schemas"]["NewsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10172,11 +10292,202 @@ export interface operations {
             };
         };
     };
-    list_reporters_research_entity_reporters_get: {
+    get_countries_geo_data_route_news_countries_geo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryGeoData"];
+                };
+            };
+        };
+    };
+    list_available_countries_news_countries_list_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_news_for_country_news_country__code__get: {
+        parameters: {
+            query?: {
+                view?: string;
+                limit?: number;
+                offset?: number;
+                hours?: number | null;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_browse_index_news_index_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                source?: string | null;
+                sources?: string | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowseIndexResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cached_browse_index_news_index_cached_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                source?: string | null;
+                /** @description Comma-separated source names for multi-select */
+                sources?: string | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowseIndexResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_paginated_news_page_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                category?: string | null;
+                source?: string | null;
+                sources?: string | null;
+                search?: string | null;
+                sort_order?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cached_news_paginated_news_page_cached_get: {
         parameters: {
             query?: {
                 limit?: number;
                 offset?: number;
+                category?: string | null;
+                source?: string | null;
+                /** @description Comma-separated source names for multi-select */
+                sources?: string | null;
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -10190,7 +10501,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReporterProfileResponse"][];
+                    "application/json": components["schemas"]["PaginatedResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10204,11 +10515,46 @@ export interface operations {
             };
         };
     };
-    list_organizations_research_entity_organizations_get: {
+    post_ranked_articles_news_ranked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RankRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recent_news_news_recent_get: {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                cursor?: string | null;
+                category?: string | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;
@@ -10222,7 +10568,329 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganizationResearchResponse"][];
+                    "application/json": components["schemas"]["RecentPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_by_source_news_source__source_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsArticle"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sources_news_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceInfo"][];
+                };
+            };
+        };
+    };
+    get_source_stats_news_sources_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceStatsList"];
+                };
+            };
+        };
+    };
+    stream_news_news_stream_get: {
+        parameters: {
+            query?: {
+                use_cache?: boolean;
+                category?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheStreamEmptyResponseSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bottlenecks_profiling_bottlenecks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    profiling_health_profiling_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    metrics_profiling_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    query_stats_profiling_queries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    reset_profiling_profiling_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    slow_endpoints_profiling_slow_endpoints_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startup_stats_profiling_startup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    profiling_summary_profiling_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_country_economic_profile_research_entity_country__country_code__economic_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Country code */
+                country_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -10269,12 +10937,48 @@ export interface operations {
             };
         };
     };
-    get_country_economic_profile_research_entity_country__country_code__economic_profile_get: {
+    research_organization_research_entity_organization_research_post: {
+        parameters: {
+            query?: {
+                force_refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationResearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_organization_research_entity_organization__org_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                country_code: string;
+                /** @description Organization id */
+                org_id: number;
             };
             cookie?: never;
         };
@@ -10286,9 +10990,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OrganizationResearchResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10302,15 +11004,16 @@ export interface operations {
             };
         };
     };
-    semantic_search_api_search_semantic_get: {
+    get_ownership_chain_research_entity_organization__org_name__ownership_chain_get: {
         parameters: {
-            query: {
-                query: string;
-                limit?: number;
-                category?: string | null;
+            query?: {
+                max_depth?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization name */
+                org_name: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -10321,9 +11024,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OwnershipChainResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10337,118 +11038,11 @@ export interface operations {
             };
         };
     };
-    metrics_profiling_metrics_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    profiling_summary_profiling_summary_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    bottlenecks_profiling_bottlenecks_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    query_stats_profiling_queries_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    startup_stats_profiling_startup_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    slow_endpoints_profiling_slow_endpoints_get: {
+    list_organizations_research_entity_organizations_get: {
         parameters: {
             query?: {
                 limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -10462,9 +11056,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OrganizationResearchResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -10478,14 +11070,20 @@ export interface operations {
             };
         };
     };
-    reset_profiling_profiling_reset_post: {
+    profile_reporter_research_entity_reporter_profile_post: {
         parameters: {
-            query?: never;
+            query?: {
+                force_refresh?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReporterProfileRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -10493,16 +11091,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["ReporterProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    profiling_health_profiling_health_get: {
+    get_reporter_research_entity_reporter__reporter_id__get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                /** @description Reporter id */
+                reporter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporterProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reporters_research_entity_reporters_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10515,9 +11155,85 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReporterProfileResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_source_batch_research_entity_source_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceBatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_source_profile_research_entity_source_profile_post: {
+        parameters: {
+            query?: {
+                force_refresh?: boolean;
+                cache_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceResearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceResearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10537,49 +11253,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["FreeFormObjectSchema"][];
                 };
             };
         };
     };
     add_rss_source_sources_add_rss_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddRssRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    validate_rss_source_sources_rss_validate_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -10649,11 +11328,47 @@ export interface operations {
             };
         };
     };
+    validate_rss_source_sources_rss_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddRssRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_source_credibility_sources__domain__credibility_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Source domain */
                 domain: string;
             };
             cookie?: never;
@@ -10668,273 +11383,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    define_inline_api_inline_define_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InlineDefineRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InlineDefineResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_refresh_job_jobs_refresh_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobStartResponse"];
-                };
-            };
-        };
-    };
-    stream_job_progress_jobs__job_id__stream_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_job_status_jobs__job_id__status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobStatus"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    updates_stream_updates_stream_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_updates_status_updates_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    proxy_image_image_proxy_get: {
-        parameters: {
-            query: {
-                /** @description URL of the image to proxy */
-                url: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_cache_stats_image_cache_stats_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    clear_cache_image_cache_clear_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_og_image_image_og_get: {
-        parameters: {
-            query: {
-                /** @description URL of the article to fetch OpenGraph image from */
-                url: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
                     };
                 };
             };
@@ -11048,6 +11496,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Cluster ID */
                 cluster_id: number;
             };
             cookie?: never;
@@ -11060,7 +11509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClusterDetailResponse"];
+                    "application/json": components["schemas"]["ClusterDetail"];
                 };
             };
             /** @description Validation Error */
@@ -11079,6 +11528,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Cluster ID */
                 cluster_id: number;
             };
             cookie?: never;
@@ -11091,7 +11541,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContradictionPanelResponse"];
+                    "application/json": components["schemas"]["ContradictionPanel"];
                 };
             };
             /** @description Validation Error */
@@ -11110,6 +11560,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Cluster ID */
                 cluster_id: number;
             };
             cookie?: never;
@@ -11122,7 +11573,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StoryLineageResponse"];
+                    "application/json": components["schemas"]["StoryLineage"];
                 };
             };
             /** @description Validation Error */
@@ -11156,217 +11607,7 @@ export interface operations {
             };
         };
     };
-    get_related_articles_api_similarity_related__article_id__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                exclude_same_source?: boolean;
-            };
-            header?: never;
-            path: {
-                article_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_search_suggestions_api_similarity_search_suggestions_get: {
-        parameters: {
-            query: {
-                query: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_source_coverage_api_similarity_source_coverage_get: {
-        parameters: {
-            query: {
-                /** @description Comma-separated source IDs */
-                source_ids: string;
-                sample_size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    compute_novelty_score_api_similarity_novelty_score_post: {
-        parameters: {
-            query: {
-                article_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": number[];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_article_topics_api_similarity_article_topics__article_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                article_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_bulk_article_topics_api_similarity_bulk_article_topics_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": number[];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_verification_status_api_verification_status_get: {
+    get_updates_status_updates_status_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -11381,115 +11622,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["UpdatesStatusFreeFormSchema"];
                 };
             };
         };
     };
-    verify_claims_api_verification_verify_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerificationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VerificationResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    verify_claims_stream_api_verification_verify_stream_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerificationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    verify_claims_json_api_verification_verify_json_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerificationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    clear_cache_api_verification_cache_delete: {
+    updates_stream_updates_stream_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -11504,1249 +11642,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    list_allowed_domains_api_verification_domains_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    trigger_gdelt_sync_gdelt_sync_post: {
-        parameters: {
-            query?: {
-                /** @description Minutes back to fetch */
-                minutes?: number;
-                /** @description Maximum events to process */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_article_gdelt_events_gdelt_article__article_id__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                article_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_gdelt_stats_gdelt_stats_get: {
-        parameters: {
-            query?: {
-                hours?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_recent_gdelt_events_gdelt_recent_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                /** @description Include events not matched to clusters */
-                include_unmatched?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    compare_two_articles_compare_articles_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ComparisonRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComparisonResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_source_blind_spots_blindspots_source__source_name__get: {
-        parameters: {
-            query?: {
-                days?: number;
-            };
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SourceBlindSpotsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_topic_blind_spots_blindspots_topics_get: {
-        parameters: {
-            query?: {
-                min_sources?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TopicBlindSpotResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_coverage_report_blindspots_report_get: {
-        parameters: {
-            query?: {
-                days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoverageReportResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_coverage_stats_blindspots_update_stats_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_blind_spots_dashboard_blindspots_dashboard_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_blindspot_viewer_blindspots_viewer_get: {
-        parameters: {
-            query?: {
-                lens?: "bias" | "credibility" | "geography" | "institutional_populist";
-                window?: string;
-                category?: string | null;
-                sources?: string | null;
-                per_lane?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BlindspotViewerResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_wiki_sources_api_wiki_sources_get: {
-        parameters: {
-            query?: {
-                /** @description Filter by ISO country code */
-                country?: string | null;
-                /** @description Filter by bias rating */
-                bias?: string | null;
-                /** @description Filter by funding type */
-                funding?: string | null;
-                /** @description Search by source name */
-                search?: string | null;
-                /** @description Sort by: name, country, bias */
-                sort?: string;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SourceCardResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_source_wiki_api_wiki_sources__source_name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SourceWikiResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_source_reporters_api_wiki_sources__source_name__reporters_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReporterCardResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_wiki_reporters_api_wiki_reporters_get: {
-        parameters: {
-            query?: {
-                /** @description Search by reporter name */
-                search?: string | null;
-                /** @description Filter by source/outlet */
-                source?: string | null;
-                /** @description Filter by political leaning */
-                leaning?: string | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReporterCardResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_reporter_dossier_api_wiki_reporters__reporter_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reporter_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReporterDossierResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_reporter_articles_api_wiki_reporters__reporter_id__articles_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                reporter_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_wiki_organizations_api_wiki_organizations_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_wiki_index_status_api_wiki_index_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WikiIndexStatusResponse"];
-                };
-            };
-        };
-    };
-    trigger_source_index_api_wiki_index__source_name__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    trigger_reporter_index_api_wiki_index_reporters_post: {
-        parameters: {
-            query?: {
-                limit?: number;
-                /** @description all, unresolved, or sparql */
-                mode?: "all" | "unresolved" | "sparql";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_atlas_graph_api_wiki_atlas_graph_get: {
-        parameters: {
-            query?: {
-                q?: string | null;
-                entity_types?: string | null;
-                relation_types?: string | null;
-                country?: string | null;
-                funding?: string | null;
-                bias?: string | null;
-                min_confidence?: number;
-                selected?: string | null;
-                neighbors?: number;
-                limit_nodes?: number;
-                limit_edges?: number;
-                layout?: "clustered" | "ownership" | "geography" | "radial";
-                include_evidence_preview?: boolean;
-                as_of?: string | null;
-                known_at?: string | null;
-                accepted_only?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasGraphResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_atlas_stats_api_wiki_atlas_stats_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasStatsResponse"];
-                };
-            };
-        };
-    };
-    get_atlas_ingestion_status_api_wiki_atlas_ingestion_status_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasIngestStatusResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    search_atlas_entities_api_wiki_atlas_search_get: {
-        parameters: {
-            query: {
-                q: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasSearchResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_atlas_entity_record_api_wiki_atlas_entities__entity_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entity_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasEntityRecord"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_atlas_entity_connections_api_wiki_atlas_entities__entity_id__connections_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entity_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasConnectionRecord"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_atlas_index_api_wiki_atlas_index_get: {
-        parameters: {
-            query?: {
-                entity_types?: string | null;
-                q?: string | null;
-                country?: string | null;
-                funding?: string | null;
-                bias?: string | null;
-                kind?: string | null;
-                sort?: "name" | "most_connected" | "most_articles" | "recently_indexed" | "lowest_confidence";
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasIndexResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_funding_bias_analysis_api_wiki_atlas_analysis_funding_bias_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FundingBiasAnalysisResponse"];
-                };
-            };
-        };
-    };
-    get_media_measurements_api_wiki_atlas_analysis_media_measurements_get: {
-        parameters: {
-            query?: {
-                source_name?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AtlasMeasurementsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    export_atlas_api_wiki_atlas_export_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AtlasExportRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_evidence_policies_api_wiki_evidence_policies_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EvidencePolicyRecord"][];
-                };
-            };
-        };
-    };
-    get_evidence_claim_api_wiki_evidence_claims__claim_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                claim_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EvidenceClaimRecord"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    evaluate_evidence_claim_api_wiki_evidence_claims_evaluate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AcceptanceEvaluationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AcceptanceEvaluationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    materialize_evidence_claim_api_wiki_evidence_claims__claim_id__materialize_post: {
-        parameters: {
-            query?: {
-                complete_control_path?: boolean;
-            };
-            header: {
-                "X-Scoop-Reviewer": string;
-                "X-Scoop-Materialize-Token"?: string | null;
-            };
-            path: {
-                claim_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AcceptedRelationshipRecord"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_ownership_interest_api_wiki_evidence_interest_get: {
-        parameters: {
-            query: {
-                owner_id: string;
-                target_id: string;
-                interest_type?: string;
-                security_class?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OwnershipInterestResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_evidence_relationships_api_wiki_evidence_relationships_get: {
-        parameters: {
-            query?: {
-                as_of?: string | null;
-                known_at?: string | null;
-                predicates?: string | null;
-                entity_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RelationshipQueryResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    download_relationship_proof_api_wiki_evidence_relationships__relationship_id__proof_get: {
-        parameters: {
-            query?: {
-                as_of?: string | null;
-                known_at?: string | null;
-                dataset_snapshot?: string;
-            };
-            header?: {
-                "X-Scoop-Materialize-Token"?: string | null;
-            };
-            path: {
-                relationship_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["CacheStreamEmptyResponseSchema"];
                 };
             };
         };

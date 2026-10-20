@@ -10,16 +10,16 @@ type BreakingResponse = components["schemas"]["BreakingResponse"];
 type BookmarkEntry = components["schemas"]["BookmarkEntry"];
 type LikedEntry = components["schemas"]["LikedEntry"];
 
-type ContradictionPanelResponse = components["schemas"]["ContradictionPanelResponse"];
-type LanguageDiagnosticExample = DeepReadonly<components["schemas"]["LanguageDiagnosticExample"]>;
-type LanguageDiagnosticMetric = DeepReadonly<components["schemas"]["LanguageDiagnosticMetric"]>;
-type LanguageDiagnosticOverall = DeepReadonly<components["schemas"]["LanguageDiagnosticOverall"]>;
+type ContradictionPanelResponse = components["schemas"]["ContradictionPanel"];
+type LanguageDiagnosticExample = DeepReadonly<components["schemas"]["ArticleAnalysisDiagnosticExample"]>;
+type LanguageDiagnosticMetric = DeepReadonly<components["schemas"]["ArticleAnalysisDiagnosticMetric"]>;
+type LanguageDiagnosticOverall = DeepReadonly<components["schemas"]["ArticleAnalysisDiagnosticOverall"]>;
 
 type ReadingQueueItem = components["schemas"]["ReadingQueueItem"];
 type ReadingShelf = components["schemas"]["ReadingShelf"];
 type SourceReporterSummary = components["schemas"]["SourceReporterSummary"];
 type SourceResearchValue = components["schemas"]["SourceResearchValue"];
-type StoryLineageResponse = components["schemas"]["StoryLineageResponse"];
+type StoryLineageResponse = components["schemas"]["StoryLineage"];
 type ThinkingStep = components["schemas"]["ThinkingStep"];
 type TrendingCluster = DeepReadonly<components["schemas"]["TrendingCluster"]>;
 type TrendingResponse = components["schemas"]["TrendingResponse"];

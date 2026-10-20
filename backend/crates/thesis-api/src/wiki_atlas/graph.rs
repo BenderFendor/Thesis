@@ -25,7 +25,7 @@ pub(crate) mod connections;
 #[path = "graph/ids.rs"]
 mod ids;
 #[path = "graph_projection.rs"]
-mod projection;
+pub(in crate::wiki_atlas) mod projection;
 
 pub(crate) use self::connections::get_connections;
 
@@ -676,21 +676,21 @@ fn normalized_filter_datetime(raw: &str) -> String {
     path = "/api/wiki/atlas/graph",
     operation_id = "get_atlas_graph_api_wiki_atlas_graph_get",
     params(
-        ("q" = Option<String>, Query),
-        ("entity_types" = Option<String>, Query),
-        ("relation_types" = Option<String>, Query),
-        ("country" = Option<String>, Query),
-        ("funding" = Option<String>, Query),
-        ("bias" = Option<String>, Query),
-        ("min_confidence" = Option<f64>, Query),
-        ("selected" = Option<String>, Query),
-        ("neighbors" = Option<i64>, Query),
-        ("limit_nodes" = Option<i64>, Query),
-        ("limit_edges" = Option<i64>, Query),
+        ("q" = Option<String>, Query, nullable = true, max_length = 200),
+        ("entity_types" = Option<String>, Query, nullable = true),
+        ("relation_types" = Option<String>, Query, nullable = true),
+        ("country" = Option<String>, Query, nullable = true),
+        ("funding" = Option<String>, Query, nullable = true),
+        ("bias" = Option<String>, Query, nullable = true),
+        ("min_confidence" = Option<f64>, Query, minimum = 0.0, maximum = 1.0),
+        ("selected" = Option<String>, Query, nullable = true, max_length = 160),
+        ("neighbors" = Option<i64>, Query, minimum = 0, maximum = 2),
+        ("limit_nodes" = Option<i64>, Query, minimum = 1, maximum = 600),
+        ("limit_edges" = Option<i64>, Query, minimum = 1, maximum = 2500),
         ("layout" = Option<super::AtlasLayout>, Query),
         ("include_evidence_preview" = Option<bool>, Query),
-        ("as_of" = Option<String>, Query),
-        ("known_at" = Option<String>, Query),
+        ("as_of" = Option<String>, Query, format = DateTime, nullable = true),
+        ("known_at" = Option<String>, Query, format = DateTime, nullable = true),
         ("accepted_only" = Option<bool>, Query),
     ),
     responses(

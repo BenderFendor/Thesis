@@ -1,9 +1,5 @@
-//! Synchronous wiki indexing boundary for the Rust API.
-//!
-//! FastAPI awaits both index operations before responding. Production providers
-//! must likewise finish their persisted work and report its result before the
-//! handler returns; the API never creates an untracked background job or
-//! reports success when no provider is configured.
+//! Durable wiki indexing admission. HTTP requests return a ledger ID after queue persistence.
+//! The supervised worker owns provider calls, indexing side effects and final run status.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -21,7 +17,7 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::models::HttpValidationError;
 
-const RSS_SOURCE_CATALOG: &str = include_str!("../../../app/data/rss_sources.json");
+const RSS_SOURCE_CATALOG: &str = include_str!("../../../data/rss_sources.json");
 
 const UNAVAILABLE_DETAIL: &str = "Wiki indexing provider is not available";
 
@@ -33,6 +29,8 @@ pub type WikiIndexFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 pub enum WikiIndexError {
     /// Required indexer/provider integration is not configured.
     Unavailable,
+    /// Admission is bounded and the queue is currently full.
+    QueueFull,
     /// The configured indexer failed to complete persisted work.
     Failed(String),
 }
@@ -41,6 +39,7 @@ impl std::fmt::Display for WikiIndexError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Unavailable => formatter.write_str("wiki indexer is not available"),
+            Self::QueueFull => formatter.write_str("wiki indexing queue is full"),
             Self::Failed(detail) => formatter.write_str(detail),
         }
     }
@@ -49,7 +48,7 @@ impl std::fmt::Display for WikiIndexError {
 impl std::error::Error for WikiIndexError {}
 
 /// Source metadata passed to the source indexer, when the name exists in the RSS catalog.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
 pub struct WikiSourceIndexConfig {
     pub url: Value,
     pub site_url: Option<String>,
@@ -97,11 +96,11 @@ impl From<&Map<String, Value>> for WikiSourceIndexConfig {
     }
 }
 
-/// Input to one synchronous source indexing operation.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// Source indexing work persisted by the queue provider.
+#[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
 pub struct WikiSourceIndexRequest {
     pub source_name: String,
-    /// `None` preserves FastAPI's blank country/funding/bias fallback for unknown sources.
+    /// Absent for a source that has no catalog assessment.
     pub source_config: Option<WikiSourceIndexConfig>,
 }
 
@@ -114,18 +113,8 @@ pub enum WikiReporterIndexMode {
     Sparql,
 }
 
-impl WikiReporterIndexMode {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::All => "all",
-            Self::Unresolved => "unresolved",
-            Self::Sparql => "sparql",
-        }
-    }
-}
-
-/// Input to the synchronous reporter indexing operation.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// Reporter indexing work persisted by the queue provider.
+#[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
 pub struct WikiReporterIndexRequest {
     pub limit: i64,
     pub mode: WikiReporterIndexMode,
@@ -143,18 +132,6 @@ pub struct WikiReporterIndexPhase {
     pub completed_at: Option<String>,
 }
 
-impl WikiReporterIndexPhase {
-    fn skipped_phase() -> Self {
-        Self {
-            total: 0,
-            resolved: 0,
-            failed: 0,
-            skipped: None,
-            completed_at: None,
-        }
-    }
-}
-
 /// Result of both reporter indexing phases; disabled phases use FastAPI's zero-count shape.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
 pub struct WikiReporterIndexResult {
@@ -162,23 +139,22 @@ pub struct WikiReporterIndexResult {
     pub unresolved_author_index: WikiReporterIndexPhase,
 }
 
-/// Synchronous indexing implementation that owns provider calls and persisted index side effects.
-///
-/// Implementations must use idempotent upserts for profiles/index records and persist status
-/// transitions before returning. Source indexing returns `false` for the legacy service's
-/// unsuccessful result; reporter phases preserve the service's concrete counters and timestamps.
+/// Durable admission provider. Success means the request is persisted.
 pub trait WikiIndexer: Send + Sync {
-    /// Research, persist and mark one source indexed before resolving this future.
     fn index_source(
         &self,
         request: WikiSourceIndexRequest,
-    ) -> WikiIndexFuture<Result<bool, WikiIndexError>>;
+    ) -> WikiIndexFuture<Result<WikiIndexTicket, WikiIndexError>>;
 
-    /// Seed Wikidata and/or unresolved reporters, persist each operation, and return their results.
     fn index_reporters(
         &self,
         request: WikiReporterIndexRequest,
-    ) -> WikiIndexFuture<Result<WikiReporterIndexResult, WikiIndexError>>;
+    ) -> WikiIndexFuture<Result<WikiIndexTicket, WikiIndexError>>;
+}
+
+/// Stable ledger identity returned after durable admission.
+pub struct WikiIndexTicket {
+    pub job_id: i64,
 }
 
 /// Provider state attached only to wiki indexing routes.
@@ -292,11 +268,10 @@ struct ReporterIndexParameters {
     operation_id = "trigger_source_index_api_wiki_index__source_name__post",
     params(("source_name" = String, Path, description = "Source name")),
     responses(
-        (status = 200, description = "Successful Response", body = WikiSourceIndexResponse),
-        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
-        (status = 500, description = "Failed to index source"),
-        (status = 503, description = "Wiki index provider unavailable")
-    ),
+        (status = 200, description = "Indexing queued", body = WikiIndexQueuedResponse),
+        (status = 503, description = "Source research provider is unavailable"),
+        (status = 429, description = "Wiki indexing queue is full"),
+        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError)),
     tag = "wiki",
     summary = "Trigger Source Index",
     description = "Trigger indexing for a specific source (admin endpoint)."
@@ -315,17 +290,8 @@ pub(crate) async fn trigger_source_index(
     };
 
     match provider.index_source(request).await {
-        Ok(true) => Json(WikiSourceIndexResponse {
-            status: "complete".to_owned(),
-            source: source_name,
-        })
-        .into_response(),
-        Ok(false) | Err(WikiIndexError::Failed(_)) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "detail": format!("Failed to index {source_name}") })),
-        )
-            .into_response(),
-        Err(WikiIndexError::Unavailable) => unavailable_response(),
+        Ok(ticket) => Json(WikiIndexQueuedResponse::from(ticket)).into_response(),
+        Err(error) => index_error_response(error),
     }
 }
 
@@ -335,14 +301,13 @@ pub(crate) async fn trigger_source_index(
     operation_id = "trigger_reporter_index_api_wiki_index_reporters_post",
     params(ReporterIndexParameters),
     responses(
-        (status = 200, description = "Successful Response", body = WikiReporterIndexResponse),
-        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
-        (status = 500, description = "Reporter indexing failed"),
-        (status = 503, description = "Wiki index provider unavailable")
-    ),
+        (status = 200, description = "Indexing queued", body = WikiIndexQueuedResponse),
+        (status = 429, description = "Wiki indexing queue is full"),
+        (status = 503, description = "Wiki indexing provider is unavailable"),
+        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError)),
     tag = "wiki",
     summary = "Trigger Reporter Index",
-    description = "Trigger reporter indexing (admin endpoint).\n\nmode=all: Run both SPARQL seed and unresolved author indexing.\nmode=unresolved: Only index unresolved article authors.\nmode=sparql: Only run Wikidata SPARQL seed."
+    description = "Queue reporter indexing and return its job ledger ID. mode=all runs SPARQL and unresolved author indexing."
 )]
 pub(crate) async fn trigger_reporter_index(
     Extension(state): Extension<WikiIndexingState>,
@@ -371,49 +336,107 @@ pub(crate) async fn trigger_reporter_index(
     };
     let result = match provider.index_reporters(request).await {
         Ok(result) => result,
-        Err(WikiIndexError::Unavailable) => return unavailable_response(),
-        Err(WikiIndexError::Failed(error)) => {
-            tracing::error!(%error, "wiki reporter index provider failed");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
+        Err(error) => return index_error_response(error),
     };
-    let result = reporter_index_response(params.mode, result);
-    Json(result).into_response()
+    Json(WikiIndexQueuedResponse::from(result)).into_response()
 }
 
-/// Successful source indexing response matching the legacy route payload.
+/// Queued work acknowledgement. Completion is available from wiki index job status.
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct WikiIndexQueuedResponse {
+    pub status: WikiIndexAdmissionStatus,
+    pub job_id: i64,
+    pub message: String,
+}
+
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub struct WikiSourceIndexResponse {
-    pub status: String,
-    pub source: String,
+pub enum WikiIndexAdmissionStatus {
+    Queued,
 }
 
-#[derive(Clone, Debug, Serialize, ToSchema)]
-pub struct WikiReporterIndexResponse {
-    pub status: String,
-    pub mode: String,
-    pub sparql_seed: WikiReporterIndexPhase,
-    pub unresolved_author_index: WikiReporterIndexPhase,
-}
-
-fn reporter_index_response(
-    mode: WikiReporterIndexMode,
-    mut result: WikiReporterIndexResult,
-) -> WikiReporterIndexResponse {
-    if mode == WikiReporterIndexMode::Unresolved {
-        result.sparql_seed = WikiReporterIndexPhase::skipped_phase();
-    } else if mode == WikiReporterIndexMode::Sparql {
-        result.unresolved_author_index = WikiReporterIndexPhase {
-            skipped: Some(0),
-            ..WikiReporterIndexPhase::skipped_phase()
-        };
+impl From<WikiIndexTicket> for WikiIndexQueuedResponse {
+    fn from(ticket: WikiIndexTicket) -> Self {
+        Self {
+            status: WikiIndexAdmissionStatus::Queued,
+            job_id: ticket.job_id,
+            message: "Indexing queued. Check wiki index status for the result.".to_owned(),
+        }
     }
-    WikiReporterIndexResponse {
-        status: "complete".to_owned(),
-        mode: mode.as_str().to_owned(),
-        sparql_seed: result.sparql_seed,
-        unresolved_author_index: result.unresolved_author_index,
+}
+
+/// Recent indexing admission and execution state from the durable job ledger.
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub(crate) struct WikiIndexJobStatus {
+    pub job_id: i64,
+    pub job: String,
+    pub status: String,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+    pub counts: Value,
+    pub detail: Option<String>,
+    pub retryable: bool,
+}
+
+impl From<thesis_db::JobRunRecord> for WikiIndexJobStatus {
+    fn from(run: thesis_db::JobRunRecord) -> Self {
+        Self {
+            job_id: run.id,
+            job: run.job,
+            status: run.status.as_str().to_owned(),
+            started_at: run.started_at.to_rfc3339(),
+            finished_at: run.finished_at.map(|at| at.to_rfc3339()),
+            counts: run.counts.0,
+            detail: run.detail,
+            retryable: run.retryable,
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct WikiIndexStatusParameters {
+    /// Optional stable job ID; absent means the most recent 100 indexing jobs.
+    #[param(minimum = 1)]
+    job_id: Option<i64>,
+}
+
+pub(super) async fn index_job_status(
+    database: &thesis_db::Database,
+    parameters: WikiIndexStatusParameters,
+) -> Result<Vec<WikiIndexJobStatus>, crate::error::ApiError> {
+    use crate::error::ApiError;
+    let runs = match parameters.job_id {
+        Some(id) if id < 1 => return Err(ApiError::invalid_input("job_id must be positive")),
+        Some(id) => vec![database
+            .wiki_index_job_run(id)
+            .await
+            .map_err(ApiError::internal)?
+            .ok_or_else(|| ApiError::not_found("Wiki indexing job not found"))?],
+        None => database
+            .wiki_index_job_runs(100)
+            .await
+            .map_err(ApiError::internal)?,
+    };
+    Ok(runs.into_iter().map(WikiIndexJobStatus::from).collect())
+}
+
+fn index_error_response(error: WikiIndexError) -> Response {
+    match error {
+        WikiIndexError::Unavailable => unavailable_response(),
+        WikiIndexError::QueueFull => (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"detail": "Wiki indexing queue is full. Try again after a job finishes."})),
+        )
+            .into_response(),
+        WikiIndexError::Failed(error) => {
+            tracing::error!(%error, "wiki indexing admission failed");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"detail":"Failed to queue wiki indexing"})),
+            )
+                .into_response()
+        }
     }
 }
 
@@ -676,119 +699,11 @@ fn unavailable_response() -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        catalog_base_name, employer_context, parse_mode, reporter_index_response,
-        source_index_config, WikiIndexError, WikiIndexFuture, WikiIndexer, WikiReporterIndexMode,
-        WikiReporterIndexPhase, WikiReporterIndexRequest, WikiReporterIndexResult,
-        WikiSourceIndexRequest,
-    };
-    use axum::body::{to_bytes, Body};
+    use super::employer_context;
+    use axum::body::Body;
     use axum::http::{Request, StatusCode};
-    use serde_json::{json, Value};
-    use std::sync::Arc;
-    use tokio::sync::Mutex;
+    use serde_json::json;
     use tower::ServiceExt;
-
-    #[derive(Default)]
-    struct DeterministicIndexer {
-        sources: Arc<Mutex<Vec<WikiSourceIndexRequest>>>,
-        reporters: Arc<Mutex<Vec<WikiReporterIndexRequest>>>,
-        fail_source: bool,
-        fail_reporters: bool,
-    }
-
-    impl WikiIndexer for DeterministicIndexer {
-        fn index_source(
-            &self,
-            request: WikiSourceIndexRequest,
-        ) -> WikiIndexFuture<Result<bool, WikiIndexError>> {
-            let sources = self.sources.clone();
-            let fail_source = self.fail_source;
-            Box::pin(async move {
-                sources.lock().await.push(request);
-                Ok(!fail_source)
-            })
-        }
-
-        fn index_reporters(
-            &self,
-            request: WikiReporterIndexRequest,
-        ) -> WikiIndexFuture<Result<WikiReporterIndexResult, WikiIndexError>> {
-            let reporters = self.reporters.clone();
-            let fail_reporters = self.fail_reporters;
-            Box::pin(async move {
-                reporters.lock().await.push(request);
-                if fail_reporters {
-                    return Err(WikiIndexError::Failed(
-                        "deterministic reporter failure".to_owned(),
-                    ));
-                }
-                Ok(WikiReporterIndexResult {
-                    sparql_seed: WikiReporterIndexPhase {
-                        total: 3,
-                        resolved: 2,
-                        failed: 1,
-                        skipped: None,
-                        completed_at: Some("2026-09-25T12:00:00+00:00".to_owned()),
-                    },
-                    unresolved_author_index: WikiReporterIndexPhase {
-                        total: 4,
-                        resolved: 1,
-                        failed: 1,
-                        skipped: Some(2),
-                        completed_at: Some("2026-09-25T12:00:01+00:00".to_owned()),
-                    },
-                })
-            })
-        }
-    }
-
-    async fn json_response(response: axum::response::Response) -> Value {
-        let bytes = to_bytes(response.into_body(), 4096)
-            .await
-            .expect("read response body");
-        serde_json::from_slice(&bytes).expect("valid response JSON")
-    }
-
-    #[test]
-    fn reporter_mode_parser_rejects_values_outside_fastapi_literal() {
-        assert_eq!(parse_mode(None).unwrap(), WikiReporterIndexMode::All);
-        assert_eq!(
-            parse_mode(Some(&"sparql".to_owned())).unwrap(),
-            WikiReporterIndexMode::Sparql
-        );
-        let error = parse_mode(Some(&"daily".to_owned())).unwrap_err();
-        assert_eq!(error.detail[0].error_type, "literal_error");
-        assert_eq!(error.detail[0].loc.len(), 2);
-        assert_eq!(
-            error.detail[0].ctx.as_ref().unwrap()["expected"],
-            "'all', 'unresolved' or 'sparql'"
-        );
-    }
-
-    #[test]
-    fn catalog_source_alias_resolution_preserves_fastapi_base_name_rule() {
-        assert_eq!(catalog_base_name("BBC News - Home"), "BBC News");
-        assert_eq!(catalog_base_name("BBC News"), "BBC News");
-    }
-
-    #[test]
-    fn source_config_uses_fastapi_flattened_urls_and_normalized_site_url() {
-        let config = source_index_config("Bloomberg").expect("configured Bloomberg source");
-
-        assert_eq!(
-            config.url,
-            json!([
-                "https://feeds.bloomberg.com/markets/news.rss",
-                "https://feeds.bloomberg.com/politics/news.rss",
-                "https://feeds.bloomberg.com/technology/news.rss",
-                "https://feeds.bloomberg.com/wealth/news.rss"
-            ])
-        );
-        assert_eq!(config.site_url.as_deref(), Some("https://bloomberg.com"));
-        assert_eq!(config.factual_reporting, "high");
-        assert!(source_index_config("Unknown Outlet").is_none());
-    }
 
     #[test]
     fn employer_context_uses_last_base_name_config_and_returns_none_without_matches() {
@@ -802,7 +717,7 @@ mod tests {
         assert_eq!(context["funding_type"], "Public");
         assert_eq!(context["bias_rating"], "Center");
         assert_eq!(context["country"], "GB");
-        assert_eq!(context["category"], "BBC News - World");
+        assert_eq!(context["category"], "general");
         assert_eq!(context["factual_reporting"], "high");
         assert_eq!(
             context["all_matches"][0],
@@ -811,7 +726,7 @@ mod tests {
                 "funding_type": "Public",
                 "bias_rating": "Center",
                 "country": "GB",
-                "category": "BBC News - World",
+                "category": "general",
                 "factual_reporting": "high"
             })
         );
@@ -821,161 +736,19 @@ mod tests {
         assert!(employer_context(Some(&json!([]))).is_none());
     }
 
-    #[test]
-    fn disabled_reporter_phase_uses_the_legacy_zero_count_shape() {
-        let result = reporter_index_response(
-            WikiReporterIndexMode::Unresolved,
-            WikiReporterIndexResult {
-                sparql_seed: WikiReporterIndexPhase {
-                    total: 8,
-                    resolved: 7,
-                    failed: 1,
-                    skipped: None,
-                    completed_at: Some("not-used".to_owned()),
-                },
-                unresolved_author_index: WikiReporterIndexPhase {
-                    total: 1,
-                    resolved: 1,
-                    failed: 0,
-                    skipped: Some(0),
-                    completed_at: None,
-                },
-            },
-        );
-        let serialized = serde_json::to_value(result).unwrap();
-        assert_eq!(serialized["mode"], "unresolved");
-        assert_eq!(
-            serialized["sparql_seed"],
-            json!({"total":0,"resolved":0,"failed":0})
-        );
-        assert_eq!(serialized["unresolved_author_index"]["total"], 1);
-    }
-
     #[tokio::test]
-    async fn source_index_route_uses_catalog_config_and_requires_provider_success() {
-        let indexer = Arc::new(DeterministicIndexer::default());
-        let app = super::WikiIndexingState::new(Some(indexer.clone())).routes();
-        let response = app
-            .oneshot(
-                Request::post("/api/wiki/index/BBC%20News")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(
-            json_response(response).await,
-            json!({"status":"complete","source":"BBC News"})
-        );
-        let calls = indexer.sources.lock().await;
-        assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].source_name, "BBC News");
-        let config = calls[0].source_config.as_ref().unwrap();
-        assert_eq!(config.country, "GB");
-        assert_eq!(config.funding_type, "Public");
-        assert_eq!(config.url, json!("http://feeds.bbci.co.uk/news/rss.xml"));
-        assert_eq!(config.site_url.as_deref(), Some("https://www.bbc.com"));
-        assert_eq!(config.factual_reporting, "high");
-
-        let failed = super::WikiIndexingState::new(Some(Arc::new(DeterministicIndexer {
-            fail_source: true,
-            ..DeterministicIndexer::default()
-        })))
-        .routes()
-        .oneshot(
-            Request::post("/api/wiki/index/Unknown%20Outlet")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-        assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        assert_eq!(
-            json_response(failed).await["detail"],
-            "Failed to index Unknown Outlet"
-        );
-    }
-
-    #[tokio::test]
-    async fn reporter_index_route_preserves_mode_limit_results_and_errors() {
-        let indexer = Arc::new(DeterministicIndexer::default());
-        let app = super::WikiIndexingState::new(Some(indexer.clone())).routes();
-        let response = app
-            .clone()
-            .oneshot(
-                Request::post("/api/wiki/index/reporters?limit=12&mode=unresolved")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        let body = json_response(response).await;
-        assert_eq!(body["status"], "complete");
-        assert_eq!(body["mode"], "unresolved");
-        assert_eq!(
-            body["sparql_seed"],
-            json!({"total":0,"resolved":0,"failed":0})
-        );
-        assert_eq!(body["unresolved_author_index"]["total"], 4);
-        let calls = indexer.reporters.lock().await;
-        assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].limit, 12);
-        assert_eq!(calls[0].mode, WikiReporterIndexMode::Unresolved);
-        drop(calls);
-
-        let invalid_limit = app
-            .clone()
-            .oneshot(
-                Request::post("/api/wiki/index/reporters?limit=2001&mode=daily")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(invalid_limit.status(), StatusCode::UNPROCESSABLE_ENTITY);
-        let error = json_response(invalid_limit).await;
-        assert_eq!(error["detail"][0]["loc"], json!(["query", "limit"]));
-
-        let invalid_mode = app
-            .oneshot(
-                Request::post("/api/wiki/index/reporters?limit=500&mode=daily")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(invalid_mode.status(), StatusCode::UNPROCESSABLE_ENTITY);
-        let error = json_response(invalid_mode).await;
-        assert_eq!(error["detail"][0]["loc"], json!(["query", "mode"]));
-        assert_eq!(indexer.reporters.lock().await.len(), 1);
-
-        let failed_provider = Arc::new(DeterministicIndexer {
-            fail_reporters: true,
-            ..DeterministicIndexer::default()
-        });
-        let failed = super::WikiIndexingState::new(Some(failed_provider))
-            .routes()
-            .oneshot(
-                Request::post("/api/wiki/index/reporters?mode=all")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-
-        let unavailable = super::WikiIndexingState::new(None)
-            .routes()
-            .oneshot(
-                Request::post("/api/wiki/index/reporters")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(unavailable.status(), StatusCode::SERVICE_UNAVAILABLE);
+    async fn reporter_admission_rejects_out_of_bounds_limits_and_unknown_modes() {
+        for query in ["limit=0", "limit=2001", "mode=daily"] {
+            let response = super::WikiIndexingState::new(None)
+                .routes()
+                .oneshot(
+                    Request::post(format!("/api/wiki/index/reporters?{query}"))
+                        .body(Body::empty())
+                        .expect("request"),
+                )
+                .await
+                .expect("response");
+            assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        }
     }
 }

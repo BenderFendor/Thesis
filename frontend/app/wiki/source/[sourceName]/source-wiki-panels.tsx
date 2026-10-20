@@ -2,10 +2,12 @@ import type { ReactElement } from "react";
 import { Building2, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { FundingBiasPanel } from "@/features/intelligence-atlas/funding-bias-panel";
-import { OwnershipChain } from "@/features/intelligence-atlas/ownership-chain";
+import {
+  EntityFundersPanel,
+  OwnershipCategoryPanel,
+  RevenueMixPanel,
+} from "@/features/intelligence-atlas/evidence-panels";
 import { Panel, SidebarFact } from "@/features/wiki/ui/wiki-primitives";
-import { WikiCitationPanel } from "@/features/wiki/ui/wiki-citation-panel";
 import {
   ANALYSIS_ORDER,
   formatLedgerValue,
@@ -13,6 +15,13 @@ import {
   hasText,
   scoreStyleFor,
 } from "./source-wiki-helpers";
+import {
+  FundingBiasBlock,
+  OwnershipChainBlock,
+  SourceCitationsPanel,
+  SourceDisclosureBlock,
+  SourcePolicyTransparencyBlock,
+} from "./source-wiki-evidence-panels";
 import type {
   DeepReadonly,
   ReadonlyAnalysisAxis,
@@ -21,6 +30,7 @@ import type {
   ReadonlySourceLedger,
   ReadonlySourceLedgerMetric,
   ReadonlySourceProfile,
+  SourceWikiResearch,
 } from "./source-wiki-types";
 
 type SourcePageBodyProps = DeepReadonly<{
@@ -28,6 +38,7 @@ type SourcePageBodyProps = DeepReadonly<{
   outletEntityId?: string;
   ownershipChain: ReadonlyOwnershipChain;
   fundingAndBias: ReadonlyFundingAndBias;
+  research: SourceWikiResearch;
 }>;
 
 const SourcePageBody = (props: SourcePageBodyProps): ReactElement => (
@@ -39,6 +50,7 @@ const SourcePageBody = (props: SourcePageBodyProps): ReactElement => (
       fundingAndBias={props.fundingAndBias}
       outletEntityId={props.outletEntityId}
       ownershipChain={props.ownershipChain}
+      research={props.research}
     />
   </>
 );
@@ -47,6 +59,7 @@ const SourcePageProfilePanels = (
   props: DeepReadonly<{ data: ReadonlySourceProfile }>,
 ): ReactElement => (
   <>
+    <SourcePolicyTransparencyBlock data={props.data} />
     {props.data.source_ledger !== null && props.data.source_ledger !== undefined && (
       <SourceLedgerPanel ledger={props.data.source_ledger} />
     )}
@@ -62,6 +75,32 @@ const SourcePageProfilePanels = (
 const SourcePageOptionalPanels = (props: SourcePageBodyProps): ReactElement => (
   <>
     <SourcePageProfilePanels data={props.data} />
+    <OwnershipCategoryPanel category={props.research.ownershipCategory} />
+    <RevenueMixPanel mix={props.research.revenueMix} />
+    <EntityFundersPanel
+      data={props.research.entityFunders}
+      error={props.research.entityFundersError}
+      isLoading={props.research.entityFundersLoading}
+    />
+    <SourceDisclosureBlock research={props.research} />
+    <SourcePageOwnershipPanels
+      fundingAndBias={props.fundingAndBias}
+      outletEntityId={props.outletEntityId}
+      ownershipChain={props.ownershipChain}
+    />
+    <ReportersPanel research={props.research} />
+    <SourcePageSavedPanels axes={props.data.analysis_axes} citations={props.data.citations} />
+  </>
+);
+
+const SourcePageOwnershipPanels = (
+  props: DeepReadonly<{
+    fundingAndBias: ReadonlyFundingAndBias;
+    outletEntityId?: string;
+    ownershipChain: ReadonlyOwnershipChain;
+  }>,
+): ReactElement => (
+  <>
     {props.fundingAndBias !== null && <FundingBiasBlock fundingAndBias={props.fundingAndBias} />}
     {props.ownershipChain.length > 1 && hasText(props.outletEntityId) && (
       <OwnershipChainBlock
@@ -69,35 +108,92 @@ const SourcePageOptionalPanels = (props: SourcePageBodyProps): ReactElement => (
         outletEntityId={props.outletEntityId}
       />
     )}
-    {props.data.reporters.length > 0 && <ReportersPanel data={props.data} />}
-    {props.data.analysis_axes.length > 0 && <StoredAnalysisPanel axes={props.data.analysis_axes} />}
-    {props.data.citations.length > 0 && <WikiCitationPanel citations={props.data.citations} />}
   </>
 );
 
-const FundingBiasBlock = (
-  props: DeepReadonly<{ fundingAndBias: NonNullable<ReadonlyFundingAndBias> }>,
-): ReactElement => (
-  <Panel title="Funding & Bias" eyebrow="Funding type beside cited bias/factuality ratings">
-    <div className="rounded-2xl bg-black/20 border border-white/5 p-5">
-      <FundingBiasPanel block={props.fundingAndBias} />
-    </div>
-  </Panel>
-);
-
-const OwnershipChainBlock = (
+const SourcePageSavedPanels = (
   props: DeepReadonly<{
-    ownershipChain: ReadonlyOwnershipChain;
-    outletEntityId: string;
+    axes: ReadonlySourceProfile["analysis_axes"];
+    citations: ReadonlySourceProfile["citations"];
   }>,
 ): ReactElement => (
-  <Panel
-    title="Ownership Chain"
-    eyebrow="Evidence-backed ownership, from this outlet to its ultimate owner"
+  <>
+    {props.axes.length > 0 && <StoredAnalysisPanel axes={props.axes} />}
+    {props.citations.length > 0 && <SourceCitationsPanel citations={props.citations} />}
+  </>
+);
+
+type SourceByline = NonNullable<SourceWikiResearch["bylines"]>[number];
+
+const SourceBylineArticleCount = (props: DeepReadonly<{ count: number }>) => {
+  let label = "articles";
+  if (props.count === 1) {
+    label = "article";
+  }
+  return <span className="font-mono text-[10px] text-muted-foreground">{props.count} {label}</span>;
+};
+
+const SourceBylineHeading = (props: DeepReadonly<{ byline: SourceByline }>) => (
+  <div className="flex items-start justify-between gap-3">
+    <span className="font-serif text-base group-hover:text-white">{props.byline.name}</span>
+    <SourceBylineArticleCount count={props.byline.articles} />
+  </div>
+);
+
+const SourceBylineBadges = (props: DeepReadonly<{ byline: SourceByline }>) => (
+  <div className="mt-2 flex flex-wrap gap-1.5">
+    {props.byline.is_collective && <Badge variant="outline">Collective byline</Badge>}
+    <Badge variant="secondary">{props.byline.tier?.label ?? "No match decision"}</Badge>
+  </div>
+);
+
+const SourceBylineLink = (props: DeepReadonly<{ byline: SourceByline }>) => (
+  <Link
+    className="group block rounded-xl border border-white/5 bg-black/20 p-4 transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    href={`/wiki/reporter/${props.byline.alias_id}`}
   >
-    <div className="rounded-2xl bg-black/20 border border-white/5 p-5">
-      <OwnershipChain chain={props.ownershipChain} currentEntityId={props.outletEntityId} />
-    </div>
+    <SourceBylineHeading byline={props.byline} />
+    <SourceBylineBadges byline={props.byline} />
+  </Link>
+);
+
+const SourceBylineCard = (props: DeepReadonly<{ byline: SourceByline }>) => (
+  <li>
+    <SourceBylineLink byline={props.byline} />
+  </li>
+);
+
+const SourceBylineList = (props: DeepReadonly<{ bylines: readonly SourceByline[] }>) => (
+  <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {props.bylines.map((byline) => (
+      <SourceBylineCard key={byline.alias_id} byline={byline} />
+    ))}
+  </ul>
+);
+
+const ReporterPanelContent = (props: DeepReadonly<{ research: SourceWikiResearch }>) => {
+  if (props.research.bylinesLoading) {
+    return <output className="text-sm text-muted-foreground">Loading bylines…</output>;
+  }
+  if (props.research.bylinesError !== null) {
+    return (
+      <output className="text-sm text-amber-200">
+        Byline records unavailable: {props.research.bylinesError.message}
+      </output>
+    );
+  }
+  const bylines = props.research.bylines;
+  if (bylines === undefined || bylines.length === 0) {
+    return <p className="text-sm text-muted-foreground">No byline records are available for this outlet.</p>;
+  }
+  return <SourceBylineList bylines={bylines} />;
+};
+
+const ReportersPanel = (
+  props: DeepReadonly<{ research: SourceWikiResearch }>,
+): ReactElement => (
+  <Panel title="Bylines" eyebrow="Outlet-scoped byline records from the local corpus">
+    <ReporterPanelContent research={props.research} />
   </Panel>
 );
 
@@ -146,7 +242,7 @@ const SourceLedgerPanel = (props: DeepReadonly<{ ledger: ReadonlySourceLedger }>
       />
       <LedgerFact label="RSS health" value={props.ledger.rss_health.status} />
       <LedgerFact
-        label="Policy signals"
+        label="Policy mentions"
         value={String(props.ledger.source_transparency.policy_signal_count)}
       />
     </div>
@@ -275,7 +371,7 @@ const OrganizationIdentity = (
 ): ReactElement => (
   <div className="rounded-2xl bg-black/20 border border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg p-5">
     <div className="mb-3 flex items-center gap-2 text-sm font-medium">
-      <Building2 className="h-4 w-4 text-muted-foreground" />
+      <Building2 aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
       <span className="font-serif text-lg">{props.organization.name}</span>
     </div>
     <OrganizationFacts organization={props.organization} />
@@ -298,12 +394,12 @@ const OrganizationOwnership = (
     <OrganizationOwnershipContent ownershipChain={props.ownershipChain} />
     <Link
       href="/wiki/ownership"
-      className="mt-4 inline-flex items-center gap-2 text-sm text-[#b8d7ff] hover:text-white group transition-colors"
+      className="mt-4 inline-flex items-center gap-2 text-sm text-[#b8d7ff] hover:text-white group transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span className="font-mono text-[10px] tracking-widest uppercase">
         Open ownership explorer
       </span>
-      <ExternalLink className="h-3.5 w-3.5 group-hover:opacity-100" />
+      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 group-hover:opacity-100" />
     </Link>
   </div>
 );
@@ -341,53 +437,6 @@ const OrganizationPanel = (
   </Panel>
 );
 
-const ReportersPanel = (props: DeepReadonly<{ data: ReadonlySourceProfile }>): ReactElement => (
-  <Panel title="Reporters" eyebrow="People attached to this source in the local corpus">
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {props.data.reporters.map((reporter) => (
-        <ReporterCard key={reporter.id} reporter={reporter} />
-      ))}
-    </div>
-  </Panel>
-);
-
-type SourceReporter = ReadonlySourceProfile["reporters"][number];
-
-const ReporterTopics = (
-  props: DeepReadonly<{ topics?: readonly string[] }>,
-): ReactElement | null => {
-  if (props.topics === undefined || props.topics.length === 0) {
-    return null;
-  }
-  return (
-    <div className="mt-2 flex flex-wrap gap-1 relative z-10">
-      {props.topics.slice(0, 3).map((topic) => (
-        <Badge key={topic} variant="outline" className="font-mono text-[10px] tracking-widest">
-          {topic}
-        </Badge>
-      ))}
-    </div>
-  );
-};
-
-const ReporterCard = (props: DeepReadonly<{ reporter: SourceReporter }>): ReactElement => (
-  <Link
-    href={`/wiki/reporter/${props.reporter.id}`}
-    className="group rounded-2xl bg-black/20 border border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg p-4 relative overflow-hidden"
-  >
-    <div className="absolute inset-0 bg-gradient-to-tr from-primary/0 to-primary/5 opacity-0 transition-opacity group-hover:opacity-100 pointer-events-none" />
-    <div className="font-serif text-base relative z-10">{props.reporter.name}</div>
-    <ReporterTopics topics={props.reporter.topics} />
-    <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground relative z-10">
-      <span className="font-mono text-[10px] tracking-widest uppercase">
-        {props.reporter.political_leaning ?? "unknown"}
-      </span>
-      <span className="font-mono text-[10px] tracking-widest uppercase">
-        {props.reporter.article_count} articles
-      </span>
-    </div>
-  </Link>
-);
 
 const StoredAnalysisPanel = (
   props: DeepReadonly<{ axes: readonly ReadonlyAnalysisAxis[] }>,

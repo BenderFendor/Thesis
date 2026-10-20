@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run a command with PostgreSQL; only a newly created test cluster relaxes durability.
+set -euo pipefail
+
+if (( $# == 0 )); then
+    printf 'Usage: scripts/with-test-postgres COMMAND [ARGS...]\n' >&2
+    exit 2
+fi
+export PGCONNECT_TIMEOUT=2
+if [[ -n "${DATABASE_URL:-}" ]]; then
+    psql "$DATABASE_URL" -XAtc 'SELECT 1' >/dev/null
+    exec "$@"
+fi
+
+if ! command -v initdb >/dev/null && command -v pg_config >/dev/null; then
+    PATH="$(pg_config --bindir):$PATH"
+    export PATH
+fi
+for command in initdb pg_ctl psql; do
+    command -v "$command" >/dev/null || exit 1
+done
+test_dir="$(mktemp -d /tmp/thesis-test-pg.XXXXXX)"
+cleanup() {
+    pg_ctl -D "$test_dir/data" -m immediate -w stop >/dev/null 2>&1 || true
+    rm -rf -- "$test_dir"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+initdb -D "$test_dir/data" -A trust --locale=C.UTF-8 --encoding=UTF8 --no-sync \
+    >"$test_dir/init.log" 2>&1 || { cat "$test_dir/init.log" >&2; exit 1; }
+# This cluster contains only disposable test databases and accepts Unix-socket connections.
+pg_ctl -D "$test_dir/data" -l "$test_dir/postgres.log" -w start \
+    -o "-F -c synchronous_commit=off -c full_page_writes=off -h '' -k $test_dir" \
+    >/dev/null || { cat "$test_dir/postgres.log" >&2; exit 1; }
+export DATABASE_URL="postgresql://$(id -un)@localhost/postgres?host=$test_dir"
+"$@"

@@ -88,13 +88,23 @@ const ArticleTabBody = ({
   }
   return (
     <div ref={contentRef} className="prose prose-invert max-w-none">
-      <ArticleContent
-        content={activeContent ?? "Loading article content..."}
-        highlights={EMPTY_HIGHLIGHTS}
-        className="text-base space-y-4"
-      />
+      <ArticleTabTextContent content={activeContent} />
     </div>
   );
+};
+
+const ArticleTabTextContent = ({ content }: Readonly<{ content: string | null | undefined }>) => {
+  if (content === undefined) {
+    return <ArticleLoadingState />;
+  }
+  if (content === null) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Full article text is unavailable from this publisher. Use Read Original to view it on the publisher’s site.
+      </p>
+    );
+  }
+  return <ArticleContent content={content} highlights={EMPTY_HIGHLIGHTS} className="text-base space-y-4" />;
 };
 
 const ArticleLoadingState = () => (

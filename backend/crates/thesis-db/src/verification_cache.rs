@@ -8,8 +8,6 @@ use crate::Database;
 pub struct VerificationCacheRecord {
     pub claim_hash: String,
     pub claim_text: String,
-    pub confidence: f64,
-    pub confidence_level: String,
     pub sources_json: Option<Value>,
     pub verified_at: DateTime<Utc>,
     pub expires_at: Option<DateTime<Utc>>,
@@ -19,8 +17,6 @@ pub struct VerificationCacheRecord {
 pub struct VerificationCacheWrite {
     pub claim_hash: String,
     pub claim_text: String,
-    pub confidence: f64,
-    pub confidence_level: String,
     pub sources_json: Option<Value>,
     pub expires_at: DateTime<Utc>,
 }
@@ -31,9 +27,8 @@ async fn get_verification_cache(
     now: DateTime<Utc>,
 ) -> Result<Option<VerificationCacheRecord>, sqlx::Error> {
     sqlx::query_as::<_, VerificationCacheRecord>(
-        "SELECT claim_hash, claim_text, confidence, confidence_level, sources_json, \
-                verified_at, expires_at \
-         FROM verification_cache \
+        "SELECT claim_hash, claim_text, sources_json, verified_at, expires_at \
+         FROM source_cross_reference_cache \
          WHERE claim_hash = $1 AND expires_at > $2",
     )
     .bind(claim_hash)
@@ -47,18 +42,15 @@ async fn upsert_verification_cache(
     write: VerificationCacheWrite,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO verification_cache \
-             (claim_hash, claim_text, confidence, confidence_level, sources_json, verified_at, expires_at) \
-         VALUES ($1, $2, $3, $4, $5, NOW(), $6) \
+        "INSERT INTO source_cross_reference_cache \
+             (claim_hash, claim_text, sources_json, verified_at, expires_at) \
+         VALUES ($1, $2, $3, NOW(), $4) \
          ON CONFLICT (claim_hash) DO UPDATE SET \
-             claim_text = EXCLUDED.claim_text, confidence = EXCLUDED.confidence, \
-             confidence_level = EXCLUDED.confidence_level, sources_json = EXCLUDED.sources_json, \
+             claim_text = EXCLUDED.claim_text, sources_json = EXCLUDED.sources_json, \
              verified_at = EXCLUDED.verified_at, expires_at = EXCLUDED.expires_at",
     )
     .bind(write.claim_hash)
     .bind(write.claim_text)
-    .bind(write.confidence)
-    .bind(write.confidence_level)
     .bind(write.sources_json)
     .bind(write.expires_at)
     .execute(pool)
@@ -71,7 +63,7 @@ async fn clear_expired_verification_cache(
     now: DateTime<Utc>,
 ) -> Result<u64, sqlx::Error> {
     Ok(
-        sqlx::query("DELETE FROM verification_cache WHERE expires_at < $1")
+        sqlx::query("DELETE FROM source_cross_reference_cache WHERE expires_at < $1")
             .bind(now)
             .execute(pool)
             .await?
@@ -100,8 +92,6 @@ impl Database {
         &self,
         claim_hash: &str,
         claim_text: &str,
-        confidence: f64,
-        confidence_level: &str,
         sources_json: Option<Value>,
         ttl_hours: i64,
     ) -> Result<(), sqlx::Error> {
@@ -110,8 +100,6 @@ impl Database {
             VerificationCacheWrite {
                 claim_hash: claim_hash.to_owned(),
                 claim_text: claim_text.to_owned(),
-                confidence,
-                confidence_level: confidence_level.to_owned(),
                 sources_json,
                 expires_at: Utc::now() + chrono::Duration::hours(ttl_hours),
             },
@@ -157,6 +145,40 @@ mod tests {
         assert_eq!(
             verification_claim_hash("  A\tB  "),
             "c8687a08aa5d6ed2044328fa6a697ab8"
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn related_source_cache_round_trips_and_expiry_removes_the_record(pool: sqlx::PgPool) {
+        let database = crate::Database::from_pool(pool);
+        let now = chrono::Utc::now();
+        let sources = serde_json::json!([{"id":"article:1","url":"https://example.org/report","excerpt":"A related report"}]);
+        database
+            .upsert_verification_cache(super::VerificationCacheWrite {
+                claim_hash: "related".to_owned(),
+                claim_text: "A claim with related coverage".to_owned(),
+                sources_json: Some(sources.clone()),
+                expires_at: now + chrono::Duration::minutes(1),
+            })
+            .await
+            .expect("source cache");
+        let cached = database
+            .get_verification_cache("related", now)
+            .await
+            .expect("read")
+            .expect("unexpired");
+        assert_eq!(cached.sources_json, Some(sources));
+        assert!(database
+            .get_verification_cache("related", now + chrono::Duration::minutes(2))
+            .await
+            .expect("expired read")
+            .is_none());
+        assert_eq!(
+            database
+                .clear_expired_verification_cache(now + chrono::Duration::minutes(2))
+                .await
+                .expect("expiry cleanup"),
+            1
         );
     }
 }

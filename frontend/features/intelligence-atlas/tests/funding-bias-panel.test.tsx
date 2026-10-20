@@ -1,16 +1,25 @@
 import { describe, expect, it } from "@jest/globals";
 import { render, screen } from "@testing-library/react";
-import type { AtlasFundingAndBias } from "../lib/atlas-schema";
+import type { ComponentProps } from "react";
 import { FundingBiasPanel } from "../funding-bias-panel";
+
+type FundingBiasBlock = ComponentProps<typeof FundingBiasPanel>["block"];
+const MBFC_EVIDENCE = {
+  id: "evidence-observation:obs-1",
+  locator: {},
+  source_name: "MBFC outlet record",
+  source_type: "third_party_assessment",
+  source_url: "https://mediabiasfactcheck.com/example",
+};
 
 const A_EMPTY_COUNT = 0,
   A_EVIDENCE_COUNT = 1,
-  EMPTY_BLOCK: AtlasFundingAndBias = {
+  EMPTY_BLOCK: FundingBiasBlock = {
     bias_rating: { claim_ids: [], evidence: [], evidence_count: A_EMPTY_COUNT },
     factual_reporting: { claim_ids: [], evidence: [], evidence_count: A_EMPTY_COUNT },
     funding_type: { claim_ids: [], evidence: [], evidence_count: A_EMPTY_COUNT },
   },
-  LEGACY_BLOCK: AtlasFundingAndBias = {
+  LEGACY_BLOCK: FundingBiasBlock = {
     bias_rating: { claim_ids: [], evidence: [], evidence_count: A_EMPTY_COUNT },
     factual_reporting: { claim_ids: [], evidence: [], evidence_count: A_EMPTY_COUNT },
     funding_type: {
@@ -21,19 +30,11 @@ const A_EMPTY_COUNT = 0,
       value: "commercial",
     },
   },
-  MBFC_BLOCK: AtlasFundingAndBias = {
+  MBFC_BLOCK: FundingBiasBlock = {
     bias_rating: {
       asserted_by: "mbfc",
       claim_ids: ["claim-1"],
-      evidence: [
-        {
-          id: "evidence-observation:obs-1",
-          locator: {},
-          source_name: "MBFC outlet record",
-          source_type: "third_party_assessment",
-          source_url: "https://mediabiasfactcheck.com/example",
-        },
-      ],
+      evidence: [MBFC_EVIDENCE],
       evidence_count: A_EVIDENCE_COUNT,
       origin: "claim",
       source: "mbfc",

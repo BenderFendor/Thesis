@@ -21,6 +21,17 @@ struct RssItemMetadata {
     author_urls: Vec<String>,
 }
 
+/// Article fields used by reporter source verification.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReporterFeedArticle {
+    /// First publisher-supplied feed author, or an empty string when absent.
+    pub author: String,
+    /// Article URL selected from the feed entry.
+    pub link: String,
+    /// Feed title, or an empty string when absent.
+    pub title: String,
+}
+
 fn push_unique_author(value: &str, seen: &mut HashSet<String>, authors: &mut Vec<String>) {
     let cleaned = clean_html(value).trim().to_string();
     if cleaned.is_empty() {
@@ -280,6 +291,65 @@ fn trim_to_feed_document(xml: &str) -> &str {
     xml
 }
 
+/// Count feed entries using the same RSS/Atom parser as ingestion.
+pub fn count_feed_items(xml: &[u8]) -> Result<usize, String> {
+    parser::parse(xml)
+        .map(|feed| feed.entries.len())
+        .map_err(|error| error.to_string())
+}
+
+/// Extract bounded article candidates for reporter source verification.
+pub fn extract_reporter_feed_articles(
+    xml: &[u8],
+    limit: usize,
+) -> Result<Vec<ReporterFeedArticle>, String> {
+    let feed = parser::parse(xml).map_err(|error| error.to_string())?;
+    if limit == 0 {
+        return Ok(Vec::new());
+    }
+
+    let xml_text = String::from_utf8_lossy(xml);
+    let item_metadata = extract_rss_item_metadata(&xml_text);
+    let inspection_limit = limit.saturating_mul(5).max(10);
+    let mut articles = Vec::new();
+
+    for (index, entry) in feed.entries.into_iter().take(inspection_limit).enumerate() {
+        let title = entry
+            .title
+            .as_ref()
+            .map(|value| clean_html(&value.content))
+            .unwrap_or_default();
+        let link = entry
+            .links
+            .iter()
+            .find(|value| {
+                value
+                    .rel
+                    .as_deref()
+                    .is_none_or(|rel| rel.is_empty() || rel == "alternate")
+            })
+            .map(|value| value.href.clone())
+            .unwrap_or_default();
+        if link.is_empty() {
+            continue;
+        }
+
+        let mut authors = find_rss_item_authors(&item_metadata, &link, &title, index).0;
+        if authors.is_empty() {
+            authors = extract_entry_authors(&entry).0;
+        }
+        articles.push(ReporterFeedArticle {
+            author: authors.into_iter().next().unwrap_or_default(),
+            link,
+            title,
+        });
+        if articles.len() >= limit {
+            break;
+        }
+    }
+    Ok(articles)
+}
+
 fn find_rss_item_authors(
     item_metadata: &[RssItemMetadata],
     link: &str,
@@ -411,6 +481,13 @@ fn parse_results(
     (articles, stats)
 }
 
+/// Parse a captured feed with the same article projection used by scheduled ingestion.
+pub fn parse_captured_feed(xml: &str, source_name: &str) -> Result<Vec<ParsedArticle>, String> {
+    let xml = trim_to_feed_document(xml);
+    let feed = parser::parse(xml.as_bytes()).map_err(|error| error.to_string())?;
+    Ok(extract_articles(feed.entries, xml, source_name))
+}
+
 fn append_successful_feed(
     source_name: &str,
     raw: &RawFeed,
@@ -419,10 +496,8 @@ fn append_successful_feed(
     top_status: &mut String,
     errors: &mut Vec<String>,
 ) {
-    match parser::parse(trim_to_feed_document(&raw.xml).as_bytes()) {
-        Ok(feed) => {
-            let parsed_articles =
-                extract_articles(feed.entries, trim_to_feed_document(&raw.xml), source_name);
+    match parse_captured_feed(&raw.xml, source_name) {
+        Ok(parsed_articles) => {
             let count = parsed_articles.len();
             articles.extend(parsed_articles);
             sub_stats.push(SubFeedStat {
@@ -584,9 +659,15 @@ fn pick_description(entry: &feed_rs::model::Entry) -> Option<String> {
 fn pick_image(entry: &feed_rs::model::Entry) -> Option<String> {
     let media_url = entry
         .media
-        .first()
-        .and_then(|media| media.content.first())
-        .and_then(|content| content.url.as_ref());
+        .iter()
+        .flat_map(|media| &media.content)
+        .filter(|content| {
+            content
+                .content_type
+                .as_ref()
+                .is_none_or(|media_type| matches_media_image(Some(media_type.as_str())))
+        })
+        .find_map(|content| content.url.as_ref());
     if let Some(url) = media_url {
         return Some(url.to_string());
     }
@@ -606,7 +687,10 @@ fn matches_media_image(media_type: Option<&str>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_rss_item_metadata, split_author_name, trim_to_feed_document};
+    use super::{
+        count_feed_items, extract_reporter_feed_articles, extract_rss_item_metadata,
+        split_author_name, trim_to_feed_document,
+    };
 
     #[test]
     fn extracts_dc_creator_authors_from_rss_items() {
@@ -807,6 +891,64 @@ mod tests {
     }
 
     #[test]
+    fn reporter_feed_parser_uses_rss_creator_and_counts_items() {
+        let xml = br#"
+        <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <channel>
+            <title>Example News</title>
+            <link>https://example.com</link>
+            <description>Example feed</description>
+            <item>
+              <title>Example story</title>
+              <link>https://example.com/story</link>
+              <dc:creator>Jane Reporter</dc:creator>
+              <author>wrong-priority@example.com</author>
+            </item>
+          </channel>
+        </rss>
+        "#;
+
+        assert_eq!(count_feed_items(xml).unwrap(), 1);
+        assert_eq!(
+            extract_reporter_feed_articles(xml, 5).unwrap(),
+            [super::ReporterFeedArticle {
+                author: "Jane Reporter".to_owned(),
+                link: "https://example.com/story".to_owned(),
+                title: "Example story".to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn reporter_atom_parser_selects_alternate_link_and_respects_limit() {
+        let xml = br#"
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <author><name>Jane Reporter</name></author>
+            <title>First story</title>
+            <link href="https://example.com/feed" rel="self" />
+            <link href="https://example.com/first" rel="alternate" />
+          </entry>
+          <entry>
+            <author><name>John Reporter</name></author>
+            <title>Second story</title>
+            <link href="https://example.com/second" rel="alternate" />
+          </entry>
+        </feed>
+        "#;
+
+        assert_eq!(count_feed_items(xml).unwrap(), 2);
+        assert_eq!(
+            extract_reporter_feed_articles(xml, 1).unwrap(),
+            [super::ReporterFeedArticle {
+                author: "Jane Reporter".to_owned(),
+                link: "https://example.com/first".to_owned(),
+                title: "First story".to_owned(),
+            }]
+        );
+        assert!(extract_reporter_feed_articles(xml, 0).unwrap().is_empty());
+    }
+    #[test]
     fn split_author_name_basic() {
         assert_eq!(split_author_name("Alice, Bob"), vec!["Alice", "Bob"]);
         assert_eq!(split_author_name("Alice and Bob"), vec!["Alice", "Bob"]);
@@ -829,3 +971,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "parser_contract_tests.rs"]
+mod contract_tests;

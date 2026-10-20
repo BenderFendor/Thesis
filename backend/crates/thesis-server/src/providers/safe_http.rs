@@ -29,6 +29,21 @@ pub(crate) struct SafeHttpResponse {
     pub(crate) final_url: String,
 }
 
+/// What to do when a response is longer than the byte limit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Overflow {
+    Reject,
+    Truncate,
+}
+
+#[derive(Clone, Copy)]
+struct Limits {
+    timeout: Duration,
+    max_redirects: u8,
+    max_bytes: usize,
+    overflow: Overflow,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SafeHttpError {
     InvalidUrl,
@@ -95,6 +110,49 @@ impl SafeHttpFetcher {
         allowed_content_types: Option<&[&str]>,
         user_agent: &str,
     ) -> Result<SafeHttpResponse, SafeHttpError> {
+        let limits = Limits {
+            timeout,
+            max_redirects,
+            max_bytes,
+            overflow: Overflow::Reject,
+        };
+        self.fetch_bounded(url, limits, allowed_content_types, user_agent)
+            .await
+    }
+
+    /// Fetch only the first `prefix_bytes` of a response under the same safety policy. A longer
+    /// body is cut at the limit instead of failing, for callers that read a page head.
+    pub(crate) async fn fetch_prefix(
+        &self,
+        url: &str,
+        timeout: Duration,
+        max_redirects: u8,
+        prefix_bytes: usize,
+        allowed_content_types: Option<&[&str]>,
+    ) -> Result<SafeHttpResponse, SafeHttpError> {
+        let limits = Limits {
+            timeout,
+            max_redirects,
+            max_bytes: prefix_bytes,
+            overflow: Overflow::Truncate,
+        };
+        self.fetch_bounded(url, limits, allowed_content_types, DEFAULT_USER_AGENT)
+            .await
+    }
+
+    async fn fetch_bounded(
+        &self,
+        url: &str,
+        limits: Limits,
+        allowed_content_types: Option<&[&str]>,
+        user_agent: &str,
+    ) -> Result<SafeHttpResponse, SafeHttpError> {
+        let Limits {
+            timeout,
+            max_redirects,
+            max_bytes,
+            overflow,
+        } = limits;
         if allowed_content_types.is_some_and(<[&str]>::is_empty) {
             return Err(SafeHttpError::UnsupportedContentType);
         }
@@ -139,15 +197,16 @@ impl SafeHttpFetcher {
             }
 
             validate_content_type(response.headers(), allowed_content_types)?;
-            if response
-                .content_length()
-                .is_some_and(|length| length > max_bytes as u64)
-                || response
-                    .headers()
-                    .get(CONTENT_LENGTH)
-                    .and_then(|value| value.to_str().ok())
-                    .and_then(|value| value.parse::<u64>().ok())
+            if overflow == Overflow::Reject
+                && (response
+                    .content_length()
                     .is_some_and(|length| length > max_bytes as u64)
+                    || response
+                        .headers()
+                        .get(CONTENT_LENGTH)
+                        .and_then(|value| value.to_str().ok())
+                        .and_then(|value| value.parse::<u64>().ok())
+                        .is_some_and(|length| length > max_bytes as u64))
             {
                 return Err(SafeHttpError::BodyTooLarge);
             }
@@ -165,12 +224,13 @@ impl SafeHttpFetcher {
                 .await
                 .map_err(|error| map_reqwest_error(&error))?
             {
-                if body
-                    .len()
-                    .checked_add(chunk.len())
-                    .is_none_or(|length| length > max_bytes)
-                {
-                    return Err(SafeHttpError::BodyTooLarge);
+                let room = max_bytes.saturating_sub(body.len());
+                if chunk.len() > room {
+                    if overflow == Overflow::Reject {
+                        return Err(SafeHttpError::BodyTooLarge);
+                    }
+                    body.extend_from_slice(&chunk[..room]);
+                    break;
                 }
                 body.extend_from_slice(&chunk);
             }

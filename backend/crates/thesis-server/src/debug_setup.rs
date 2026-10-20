@@ -10,7 +10,7 @@ use thesis_search::country_mentions::CountryAliases;
 use crate::catalog;
 use crate::providers::ProviderClients;
 
-const COUNTRY_ALIASES: &str = include_str!("../../../app/data/country_aliases.json");
+const COUNTRY_ALIASES: &str = include_str!("../../../data/country_aliases.json");
 const DEFAULT_DEBUG_LOG_DIR: &str = "/tmp/scoop_debug_logs";
 
 /// Python's `_env_enabled`: anything except `0`, `false`, `False`, or empty is on.

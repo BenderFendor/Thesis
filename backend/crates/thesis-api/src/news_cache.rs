@@ -13,7 +13,7 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::cache_stream::CacheSnapshot;
 use crate::models::{HttpValidationError, ValidationError, ValidationLocation};
-use crate::source_catalog::{configured_catalog, SourceCatalogEntry};
+use crate::source_catalog::{configured_catalog, SourceCatalogEntry, SourceUrlValue};
 use crate::AppState;
 
 const DEFAULT_LIMIT: i64 = 50;
@@ -76,7 +76,9 @@ pub(crate) struct CachedPaginatedNewsResponse {
     pub articles: Vec<Value>,
     pub total: i64,
     pub limit: i64,
+    #[schema(required = false)]
     pub next_cursor: Option<String>,
+    #[schema(required = false)]
     pub prev_cursor: Option<String>,
     #[schema(required = false, default = false)]
     pub has_more: bool,
@@ -147,12 +149,10 @@ pub(crate) struct CachedSourceStats {
     #[serde(default)]
     #[schema(required = false)]
     pub funding_type: Option<String>,
-    #[schema(value_type = String)]
-    pub last_checked: Value,
+    pub last_checked: Option<String>,
     pub name: String,
     pub status: String,
-    #[schema(value_type = String)]
-    pub url: Value,
+    pub url: SourceUrlValue,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -458,10 +458,10 @@ fn cached_source_stats(snapshot: &CacheSnapshot) -> Result<Vec<CachedSourceStats
                 country: source.country.clone(),
                 error_message: None,
                 funding_type: Some(source.funding_type.clone()),
-                last_checked: Value::Null,
+                last_checked: None,
                 name: source.name.clone(),
                 status: "pending".to_owned(),
-                url: serde_json::to_value(&source.url).map_err(|_| ())?,
+                url: source.url.clone(),
             })
         })
         .collect()
@@ -676,12 +676,6 @@ pub(crate) async fn get_source_stats(State(state): State<AppState>) -> Response 
             return (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response();
         }
     };
-    if sources
-        .iter()
-        .any(|source| source.last_checked.as_str().is_none() || source.url.as_str().is_none())
-    {
-        return (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error").into_response();
-    }
 
     Json(CachedSourceStatsList {
         total_sources: sources.len() as i64,

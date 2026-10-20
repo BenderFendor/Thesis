@@ -97,6 +97,18 @@ The command validates all hashes and review gates before it creates a private te
 
 The checked corpus contains primary-source response bodies, request metadata, hashes, normalized records, expectations, and negative assertions for all 20 public cases. Each case remains `review.status=pending`; the public command exits with code 2 only because an independent reviewer has not approved the records and expectations. Automated tests exercise the replay engine under an explicitly non-review test identity without modifying that release gate.
 
+Rust versions now provide the clean-room source scanner and frozen-corpus metadata gate:
+
+```bash
+(cd backend && cargo run --locked -p thesis-evidence --bin thesis-proof-clean-room -- app crates)
+(cd backend && cargo run --locked -p thesis-evidence --bin thesis-proof-corpus)
+```
+
+The scanner is also run by the evidence-spine CI workflow. Rust corpus validation intentionally
+fails closed at the missing independent-review gate. It does not replay the adapters or database
+assertions above; keep `./scripts/scoop evidence replay` as the authoritative end-to-end replay until
+that behavior is ported and verified in Rust.
+
 To refresh corpus captures, run `PYTHONPATH=backend uv run python backend/scripts/capture_evidence_corpus.py`. SEC requests also require `SCOOP_SEC_USER_AGENT` with real contact information, following SEC fair-access guidance. The capture command fails that source explicitly when the value is missing.
 
 The public registry deliberately names benchmark cases and their failure modes but contains no expected ownership path. Fifteen cases can be used during development; five remain hidden for final evaluation.
@@ -105,4 +117,4 @@ The public registry deliberately names benchmark cases and their failure modes b
 
 This implementation does **not** claim that the 20 benchmark bundles or five hidden cases have been independently approved. The public captures and expectations are present; reviewer signatures and independently authored hidden cases remain external release gates.
 
-`app.proof_suite.runner.evaluate_case_against_database` and `./scripts/scoop evidence replay` exercise complementary assertion sets. Release still requires an independent reviewer for the 20 public cases and five hidden cases commissioned from people who did not write the parsers.
+`./scripts/scoop evidence replay` runs the native production replay, measurements and dossier assertions. The retired Python runner remains available in Git history. Release still requires an independent reviewer for the 20 public cases and five hidden cases commissioned from people who did not write the parsers.

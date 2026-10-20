@@ -20,14 +20,12 @@ use std::time::Duration;
 use reqwest::redirect::Policy;
 use reqwest::Client;
 use thesis_api::chroma::{ChromaClient, ChromaConfig};
-use thesis_api::embedding::{EmbeddingClient, EmbeddingConfig};
 
 use crate::queue_digest_provider::QueueDigestHttpProvider;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const DEFAULT_CHROMA_TIMEOUT_SECONDS: u64 = 15;
-const DEFAULT_EMBEDDING_TIMEOUT_SECONDS: u64 = 30;
 const SERVICE_USER_AGENT: &str = "ThesisRustShadow/0.1";
 
 /// One process-owned HTTP client and the typed upstream clients built from its clones.
@@ -35,7 +33,6 @@ const SERVICE_USER_AGENT: &str = "ThesisRustShadow/0.1";
 pub(crate) struct ProviderClients {
     pub(crate) http: Client,
     pub(crate) chroma: ChromaClient,
-    pub(crate) embedding: EmbeddingClient,
     pub(crate) queue_digest: Option<QueueDigestHttpProvider>,
     pub(crate) chat: Option<ChatCompletionClient>,
     pub(crate) safe_http: SafeHttpFetcher,
@@ -46,7 +43,6 @@ pub(crate) struct ProviderClients {
 pub(crate) enum ProviderClientError {
     InvalidChromaPort,
     InvalidChromaConfig,
-    InvalidEmbeddingConfig,
     HttpClient,
 }
 
@@ -55,7 +51,6 @@ impl fmt::Display for ProviderClientError {
         formatter.write_str(match self {
             Self::InvalidChromaPort => "CHROMA_PORT must be a valid TCP port",
             Self::InvalidChromaConfig => "Chroma configuration is invalid",
-            Self::InvalidEmbeddingConfig => "embedding service configuration is invalid",
             Self::HttpClient => "shared HTTP client could not be constructed",
         })
     }
@@ -91,34 +86,14 @@ impl ProviderClients {
         )
         .map_err(|_| ProviderClientError::InvalidChromaConfig)?;
 
-        let embedding_url = env::var("EMBEDDING_SERVICE_URL")
-            .unwrap_or_else(|_| "http://127.0.0.1:8002".to_owned());
-        let embedding_timeout = duration_from_env(
-            "EMBEDDING_SERVICE_TIMEOUT_SECONDS",
-            DEFAULT_EMBEDDING_TIMEOUT_SECONDS,
-        )?;
-        let embedding_config = EmbeddingConfig::new(&embedding_url, embedding_timeout)
-            .map_err(|_| ProviderClientError::InvalidEmbeddingConfig)?;
-
         Ok(Self {
             chroma: ChromaClient::new(client.clone(), chroma_config),
-            embedding: EmbeddingClient::new(client.clone(), embedding_config),
             queue_digest: QueueDigestHttpProvider::from_env(client.clone(), llm_logs.clone()),
             chat: ChatCompletionClient::from_env(client.clone(), llm_logs.clone()),
             safe_http: SafeHttpFetcher::new(),
             llm_logs,
             http: client,
         })
-    }
-
-    pub(crate) async fn probe_dependencies(&self) -> ProviderDependencyHealth {
-        let (chroma, embedding) = tokio::join!(self.chroma.heartbeat(), self.embedding.health());
-        ProviderDependencyHealth {
-            chroma: chroma.is_ok(),
-            embedding: embedding.is_ok_and(|health| health.ok && health.loaded),
-            queue_digest: self.queue_digest.is_some(),
-            chat: self.chat.is_some(),
-        }
     }
 }
 
@@ -132,25 +107,12 @@ fn fixed_upstream_client() -> Result<Client, ProviderClientError> {
         .map_err(|_| ProviderClientError::HttpClient)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct ProviderDependencyHealth {
-    pub(crate) chroma: bool,
-    pub(crate) embedding: bool,
-    pub(crate) queue_digest: bool,
-    pub(crate) chat: bool,
-}
-
 fn duration_from_env(name: &str, default: u64) -> Result<Duration, ProviderClientError> {
-    let error = timeout_error(name);
-    parse_duration_seconds(env::var(name).ok(), default, error)
-}
-
-fn timeout_error(name: &str) -> ProviderClientError {
-    if name == "CHROMA_REQUEST_TIMEOUT_SECONDS" {
-        ProviderClientError::InvalidChromaConfig
-    } else {
-        ProviderClientError::InvalidEmbeddingConfig
-    }
+    parse_duration_seconds(
+        env::var(name).ok(),
+        default,
+        ProviderClientError::InvalidChromaConfig,
+    )
 }
 
 fn parse_duration_seconds(
@@ -176,14 +138,10 @@ mod tests {
     use super::{parse_duration_seconds, ProviderClientError};
 
     #[test]
-    fn service_timeouts_default_to_their_documented_values() {
+    fn service_timeout_defaults_to_the_documented_value() {
         assert_eq!(
             parse_duration_seconds(None, 15, ProviderClientError::InvalidChromaConfig),
             Ok(Duration::from_secs(15))
-        );
-        assert_eq!(
-            parse_duration_seconds(None, 30, ProviderClientError::InvalidEmbeddingConfig),
-            Ok(Duration::from_secs(30))
         );
     }
 

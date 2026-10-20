@@ -13,6 +13,8 @@ import { ActivityTab, ErrorsTab, PerformanceTab } from "./source-intelligence-op
 import { MediaTab } from "./source-intelligence-operations-media";
 import type { OperationsContentProps } from "./source-intelligence-operations-types";
 
+const EMPTY_INDEX_JOBS: NonNullable<WikiIndexStatus["jobs"]> = [];
+
 const OperationsContent = ({ content }: Readonly<{ content: OperationsContentProps }>) => (
   <div className="h-full overflow-y-auto p-4">
     <ActiveOperationsTab content={content} />
@@ -108,6 +110,7 @@ const renderMediaTab = (content: OperationsContentProps) => {
     <MediaTab
       selectedSourceProfile={content.sourceProfile}
       selectedSourceName={content.sourceName}
+      indexingError={content.indexingError}
       indexingSource={content.indexingSource}
       onIndex={handleIndex}
     />
@@ -206,17 +209,59 @@ const cacheAgeLabel = (cacheStatus: CacheStatus | null): string => {
 
 const WikiIndexCard = ({
   wikiIndexStatus,
-}: Readonly<{ wikiIndexStatus: WikiIndexStatus | undefined }>) => (
-  <div className={SURFACE_CLASS}>
-    <PanelTitle>Wiki Index</PanelTitle>
-    <div className="grid grid-cols-2 gap-3">
-      <StatCard label="Entries" value={wikiIndexStatus?.total_entries ?? "—"} />
-      <StatCard label="Indexed" value={wikiIndexStatus?.by_status.indexed ?? 0} />
-      <StatCard label="Sources" value={wikiIndexStatus?.by_type.source ?? 0} />
-      <StatCard label="Organizations" value={wikiIndexStatus?.by_type.organization ?? 0} />
+}: Readonly<{ wikiIndexStatus: WikiIndexStatus | undefined }>) => {
+  const jobs = wikiIndexStatus?.jobs ?? EMPTY_INDEX_JOBS;
+  return (
+    <div className={SURFACE_CLASS}>
+      <PanelTitle>Wiki Index</PanelTitle>
+      <WikiIndexTotals status={wikiIndexStatus} />
+      <WikiIndexStatusRows status={wikiIndexStatus?.by_status} />
+      <RecentWikiIndexJobs jobs={jobs} />
     </div>
-    <WikiIndexStatusRows status={wikiIndexStatus?.by_status} />
+  );
+};
+
+const WikiIndexTotals = ({ status }: Readonly<{ status: WikiIndexStatus | undefined }>) => (
+  <div className="grid grid-cols-2 gap-3">
+    <StatCard label="Entries" value={status?.total_entries ?? "—"} />
+    <StatCard label="Indexed" value={status?.by_status.indexed ?? 0} />
+    <StatCard label="Sources" value={status?.by_type.source ?? 0} />
+    <StatCard label="Organizations" value={status?.by_type.organization ?? 0} />
   </div>
+);
+
+type WikiIndexJob = WikiIndexStatus["jobs"][number];
+
+const WikiIndexJobHeading = ({ job }: Readonly<{ job: WikiIndexJob }>) => (
+  <p className="font-medium">
+    Job #{job.job_id} · {job.job} · <span className="font-mono">{job.status}</span>
+  </p>
+);
+
+const WikiIndexJobRow = ({ job }: Readonly<{ job: WikiIndexJob }>) => (
+  <li className="rounded-lg border border-white/5 bg-black/20 p-3 text-xs">
+    <WikiIndexJobHeading job={job} />
+    {job.detail !== null && <p className="mt-1 text-muted-foreground">{job.detail}</p>}
+    {job.retryable && <p className="mt-1 text-amber-100">Retryable</p>}
+  </li>
+);
+
+const WikiIndexJobList = ({ jobs }: Readonly<{ jobs: readonly WikiIndexJob[] }>) => {
+  if (jobs.length === 0) {
+    return <p className="mt-2 text-xs text-muted-foreground">No recent index jobs are recorded.</p>;
+  }
+  return (
+    <ul className="mt-2 space-y-2">
+      {jobs.slice(0, 5).map((job) => <WikiIndexJobRow key={job.job_id} job={job} />)}
+    </ul>
+  );
+};
+
+const RecentWikiIndexJobs = ({ jobs }: Readonly<{ jobs: readonly WikiIndexJob[] }>) => (
+  <section aria-label="Recent wiki index jobs" className="mt-4 border-t border-white/10 pt-3">
+    <h3 className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Recent index jobs</h3>
+    <WikiIndexJobList jobs={jobs} />
+  </section>
 );
 
 const WikiIndexStatusRows = ({

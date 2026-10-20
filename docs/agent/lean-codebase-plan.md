@@ -1,11 +1,11 @@
 # Lean codebase audit and implementation plan
 
-Current status (2026-09-29): Rust exposes 143/178 HTTP operations:
-106 parity-proven, 37 registered but unverified, and 35 unregistered.
+Current status (2026-09-29): Rust exposes 145/178 HTTP operations:
+118 parity-proven, 27 registered but unverified, and 33 unregistered.
 B04 `/debug/database/articles`, Phase 10 Atlas shadows, and the B16 evidence
 materialization route are registered but unverified; FastAPI remains public,
-and build, tests, runtime, and parity proof remain open. Atlas entity detail and
-evidence proof remain unregistered; browser checks remain open. See
+and build, tests, runtime, and parity proof remain open. Atlas entity detail is registered but
+unverified; evidence proof remains unregistered; browser checks remain open. See
 `.agent/traces/rust-atlas-export-2026-09-27.md`,
 `.agent/traces/rust-atlas-index-2026-09-27.md`, and
 `.agent/traces/rust-atlas-stats-2026-09-29.md`.

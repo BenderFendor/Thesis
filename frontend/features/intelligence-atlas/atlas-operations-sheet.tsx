@@ -1,4 +1,5 @@
 "use client";
+import type { ReactElement } from "react";
 import { hasText } from "@/lib/utils";
 
 import {
@@ -48,13 +49,24 @@ const useAtlasOperationsQueries = (open: boolean, selectedSourceName: string | n
   });
   const indexStatusQuery = useQuery({
     enabled: open,
-    queryFn: fetchWikiIndexStatus,
+    queryFn: () => fetchWikiIndexStatus(),
     queryKey: ["wiki-index-status"],
+    refetchInterval: (query) => {
+      if (query.state.data?.jobs.some((job) => job.status === "queued" || job.status === "running") === true) {
+        return 2000;
+      }
+      return false;
+    },
     retry: 1,
   });
   const sourceProfileQuery = useQuery<WikiSourceProfile>({
-    enabled: open && Boolean(selectedSourceName),
-    queryFn: () => fetchWikiSource(selectedSourceName ?? ""),
+    enabled: open && hasText(selectedSourceName),
+    queryFn: () => {
+      if (!hasText(selectedSourceName)) {
+        throw new Error("A source name is required to fetch its profile.");
+      }
+      return fetchWikiSource(selectedSourceName);
+    },
     queryKey: ["wiki-source-profile", selectedSourceName],
     retry: 1,
   });
@@ -93,7 +105,7 @@ export const AtlasOperationsSheet = ({
   activeTab,
   onTabChange,
   selectedSourceName,
-}: Readonly<AtlasOperationsSheetProps>) => {
+}: Readonly<AtlasOperationsSheetProps>): ReactElement => {
   const { cacheStatusQuery, indexStatusQuery, sourceProfileQuery, sourceStatsQuery } =
     useAtlasOperationsQueries(open, selectedSourceName);
   const { handleRefreshAll, handleSourceProfileRefresh } =

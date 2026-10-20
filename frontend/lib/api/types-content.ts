@@ -115,7 +115,8 @@ type PaginationParams = Pick<
 interface PolicyTransparencySignal {
   id: string;
   label: string;
-  status: "available";
+  status: "mentioned";
+  evidence: { url: string; excerpt: string }[];
   sources: string[];
   matched_terms: string[];
 }

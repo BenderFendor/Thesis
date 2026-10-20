@@ -5,9 +5,7 @@
   "source_scope": {
     "version": "2026-09-01",
     "roots": [
-      "backend/app",
-      "backend/scripts",
-      "backend/tests",
+      "backend/crates",
       "frontend/app",
       "frontend/components",
       "frontend/features",
@@ -20,7 +18,6 @@
       ".js",
       ".jsx",
       ".mjs",
-      ".py",
       ".rs",
       ".ts",
       ".tsx"
@@ -97,19 +94,14 @@
       "timeout_ms": 300000
     },
     "checks": {
-      "backend-mypy": {
-        "command": [
-          "bash",
-          "-lc",
-          "cd backend && MYPYPATH=. .venv/bin/mypy --explicit-package-bases app --strict"
-        ],
-        "label": "backend mypy"
-      },
       "backend-tests": {
         "command": [
-          "bash",
-          "-lc",
-          "cd backend && .venv/bin/pytest tests -m 'not slow'"
+          "cargo",
+          "test",
+          "--locked",
+          "--manifest-path",
+          "backend/Cargo.toml",
+          "--workspace"
         ],
         "label": "backend tests"
       },
@@ -212,7 +204,7 @@
           "frontend",
           "test",
           "--",
-          "--runInBand"
+          "--maxWorkers=4"
         ],
         "label": "frontend tests"
       },
@@ -252,51 +244,41 @@
           "cargo",
           "clippy",
           "--manifest-path",
-          "backend/rss_parser_rust/Cargo.toml",
+          "backend/Cargo.toml",
+          "--locked",
+          "--workspace",
+          "--all-targets",
           "--",
           "-D",
           "warnings"
         ],
         "label": "Rust clippy"
       },
-      "rust-extension": {
+      "rust-build": {
         "command": [
-          "bash",
-          "-lc",
-          "cd backend/rss_parser_rust && uv run maturin develop --release"
+          "cargo",
+          "build",
+          "--locked",
+          "--manifest-path",
+          "backend/Cargo.toml",
+          "-p",
+          "thesis-server",
+          "--features",
+          "local-embeddings"
         ],
-        "label": "Rust extension"
+        "label": "Rust backend build"
       },
       "rust-format": {
         "command": [
           "cargo",
           "fmt",
           "--manifest-path",
-          "backend/rss_parser_rust/Cargo.toml",
+          "backend/Cargo.toml",
           "--all",
           "--",
           "--check"
         ],
         "label": "Rust format"
-      },
-      "ruff": {
-        "command": [
-          "uvx",
-          "ruff@0.15.22",
-          "check",
-          "backend/"
-        ],
-        "label": "Ruff check"
-      },
-      "ruff-format": {
-        "command": [
-          "uvx",
-          "ruff@0.15.22",
-          "format",
-          "--check",
-          "backend/"
-        ],
-        "label": "Ruff format"
       },
       "custom-oxlint-tests": {
         "command": [
@@ -322,6 +304,13 @@
           "scripts/check-file-lines.mjs"
         ],
         "label": "source line limits"
+      },
+      "rust": {
+        "command": [
+          "bash",
+          "scripts/check-rust"
+        ],
+        "label": "Rust workspace, native build and OpenAPI"
       }
     }
   },
@@ -341,6 +330,7 @@
       "cli-schema"
     ],
     "repo": [
+      "rust",
       "file-lines",
       "imports",
       "cycles",
@@ -350,16 +340,8 @@
       "frontend-build",
       "cli-typecheck",
       "cli-tests",
-      "cli-schema",
-      "backend-mypy",
-      "ruff",
-      "ruff-format",
-      "rust-clippy",
-      "rust-format",
-      "rust-extension",
       "frontend-tests",
-      "custom-oxlint-tests",
-      "backend-tests"
+      "custom-oxlint-tests"
     ]
   },
   "ledger": {

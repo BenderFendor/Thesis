@@ -280,6 +280,7 @@ pub struct AtlasReporterDetailRecord {
     pub research_confidence: Option<String>,
     pub match_explanation: Option<String>,
     pub institutional_affiliations: Option<Json<Value>>,
+    pub article_count: Option<i32>,
     pub updated_at: Option<NaiveDateTime>,
     pub last_researched_at: Option<NaiveDateTime>,
 }
@@ -556,7 +557,7 @@ async fn root_ids_by_claim(
     Ok(result)
 }
 
-fn lineage_root_map(lineage: &[AtlasSourceLineageRecord]) -> HashMap<String, String> {
+pub(crate) fn lineage_root_map(lineage: &[AtlasSourceLineageRecord]) -> HashMap<String, String> {
     fn resolve(
         id: &str,
         parents: &BTreeMap<String, BTreeSet<String>>,
@@ -631,7 +632,7 @@ async fn load_projection(
     .await?;
 
     let mut reporter_query = QueryBuilder::<Postgres>::new(
-        "SELECT id, name, canonical_name, article_count, political_leaning, match_status, \
+        "SELECT id::bigint AS id, name, canonical_name, article_count, political_leaning, match_status, \
                 research_confidence, author_page_url, canonical_author_url, wikipedia_url, \
                 wikidata_url, updated_at, last_researched_at, retirement_reason, is_collective, \
                 institutional_affiliations FROM reporters \
@@ -1089,7 +1090,7 @@ async fn resolve_outlet_source(
         "SELECT entities.id, entities.canonical_name \
          FROM entity_external_ids AS external_id \
          JOIN evidence_entities AS entities ON entities.id = external_id.entity_id \
-         WHERE external_id.scheme = 'rss_catalog_key' AND 'outlet:' || external_id.value = $1 \
+         WHERE external_id.scheme = 'rss_catalog_key' AND external_id.value = $1 \
          LIMIT 1",
     )
     .bind(outlet_id)
@@ -1100,6 +1101,7 @@ async fn resolve_outlet_source(
 async fn load_atlas_entity_detail_data(
     pool: &PgPool,
     entity_id: &str,
+    catalog_source_name: Option<&str>,
 ) -> Result<Option<AtlasEntityDetailData>, sqlx::Error> {
     let now = chrono::Utc::now().naive_utc();
     let projection = load_projection(pool, now, now, None).await?;
@@ -1112,6 +1114,8 @@ async fn load_atlas_entity_detail_data(
         {
             evidence_entity_id = Some(id);
             source_name = Some(name);
+        } else {
+            source_name = catalog_source_name.map(str::to_owned);
         }
     } else if let Some(id) = entity_id
         .strip_prefix("organization:")
@@ -1154,7 +1158,7 @@ async fn load_atlas_entity_detail_data(
     };
     let source_claims = if let Some(name) = source_name.as_deref() {
         sqlx::query_as::<_, AtlasSourceClaimRecord>(
-            "SELECT id, source_name, claim_type, claim_value, claim_kind, confidence, valid_from, valid_to \
+            "SELECT id::bigint AS id, source_name, claim_type, claim_value, claim_kind, confidence, valid_from, valid_to \
              FROM source_claims WHERE source_name = $1 AND is_current = TRUE ORDER BY id",
         )
         .bind(name)
@@ -1168,7 +1172,7 @@ async fn load_atlas_entity_detail_data(
         Vec::new()
     } else {
         sqlx::query_as::<_, AtlasSourceClaimEvidenceRecord>(
-            "SELECT claim_id, source_type, source_name, source_url, retrieved_at, raw_excerpt, raw_hash \
+            "SELECT claim_id::bigint AS claim_id, source_type, source_name, source_url, retrieved_at, raw_excerpt, raw_hash \
              FROM source_claim_evidence WHERE claim_id = ANY($1) ORDER BY claim_id, id",
         )
         .bind(&source_claim_ids)
@@ -1189,10 +1193,11 @@ async fn load_atlas_entity_detail_data(
     };
     let reporter = if let Some(id) = reporter_id {
         sqlx::query_as::<_, AtlasReporterDetailRecord>(
-            "SELECT id, name, canonical_name, author_page_url, canonical_author_url, wikipedia_url, \
+            "SELECT id::bigint AS id, name, canonical_name, author_page_url, canonical_author_url, wikipedia_url, \
                     wikidata_url, career_history, topics, education, political_leaning, \
                     leaning_confidence, research_sources, match_status, research_confidence, \
-                    match_explanation, institutional_affiliations, updated_at, last_researched_at \
+                    match_explanation, institutional_affiliations, article_count, updated_at, \
+                    last_researched_at \
              FROM reporters WHERE id = $1",
         )
         .bind(id)
@@ -1217,7 +1222,7 @@ async fn load_atlas_entity_detail_data(
             "SELECT id, subject_entity_id, predicate, object_entity_id, object_value, qualifiers, \
                     valid_from, valid_to, recorded_at, retracted_at, asserted_by, evidence_class, \
                     status, method_version FROM evidence_claims \
-             WHERE subject_entity_id = $1 AND predicate IN ('funding_type', 'political_bias', 'factual_reporting') \
+             WHERE subject_entity_id = $1 AND predicate IN ('funding_type', 'bias_rating', 'factual_reporting', 'revenue_share') \
                AND status = 'accepted' AND retracted_at IS NULL ORDER BY id",
         )
         .bind(id)
@@ -1277,8 +1282,9 @@ impl Database {
     pub async fn load_atlas_entity_detail_data(
         &self,
         entity_id: &str,
+        catalog_source_name: Option<&str>,
     ) -> Result<Option<AtlasEntityDetailData>, sqlx::Error> {
-        load_atlas_entity_detail_data(&self.pool, entity_id).await
+        load_atlas_entity_detail_data(&self.pool, entity_id, catalog_source_name).await
     }
 
     pub async fn persist_calculation_traces(

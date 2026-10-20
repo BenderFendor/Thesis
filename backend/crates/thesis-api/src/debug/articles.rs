@@ -39,9 +39,7 @@ pub(super) fn router(state: DebugState) -> Router {
     ),
     responses(
         (status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
-        (status = 503, description = "Vector store unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError))
 )]
 pub(crate) async fn list_chromadb_articles(
     State(state): State<DebugState>,
@@ -450,14 +448,12 @@ fn database_failed() -> Response {
     params(
         ("sample_limit" = Option<i64>, Query, minimum = 10, maximum = 1000, example = 200),
         ("sample_offset" = Option<i64>, Query, minimum = 0, example = 0),
-        ("source" = Option<String>, Query),
+        ("source" = Option<String>, Query, nullable = true),
         ("sample_preview_limit" = Option<i64>, Query, minimum = 0, maximum = 200, example = 50),
     ),
     responses(
         (status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
-        (status = 503, description = "Database unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError))
 )]
 pub(crate) async fn get_cache_db_delta(
     State(state): State<DebugState>,
@@ -557,9 +553,7 @@ pub(crate) async fn get_cache_db_delta(
     ),
     responses(
         (status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError),
-        (status = 503, description = "Storage provider unavailable", body = inline(super::FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = crate::models::HttpValidationError))
 )]
 pub(crate) async fn get_storage_drift(
     State(state): State<DebugState>,

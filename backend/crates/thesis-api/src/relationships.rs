@@ -168,7 +168,7 @@ fn validation_error(
     }
 }
 
-fn max_length_error(field: &str, value: &str, limit: usize) -> HttpValidationError {
+pub(crate) fn max_length_error(field: &str, value: &str, limit: usize) -> HttpValidationError {
     validation_error(
         Some(field),
         Value::String(value.to_owned()),
@@ -237,7 +237,7 @@ fn parse_query(uri: &Uri) -> Result<RelationshipQuery, HttpValidationError> {
     })
 }
 
-fn parse_optional_datetime(
+pub(crate) fn parse_optional_datetime(
     value: Option<&str>,
     field: &str,
 ) -> Result<Option<NaiveDateTime>, HttpValidationError> {
@@ -282,7 +282,7 @@ fn to_utc_naive(datetime: NaiveDateTime) -> NaiveDateTime {
         .expect("truncated microseconds remain a valid timestamp")
 }
 
-fn effective_timestamp(timestamp: Option<NaiveDateTime>) -> NaiveDateTime {
+pub(crate) fn effective_timestamp(timestamp: Option<NaiveDateTime>) -> NaiveDateTime {
     timestamp.unwrap_or_else(|| Utc::now().naive_utc())
 }
 

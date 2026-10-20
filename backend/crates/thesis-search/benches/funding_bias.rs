@@ -1,4 +1,5 @@
 use std::hint::black_box;
+use std::time::Duration;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use thesis_search::funding_bias::{build_contingency_table, cramers_v};
@@ -26,5 +27,10 @@ fn funding_bias_benchmarks(criterion: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, funding_bias_benchmarks);
+criterion_group! {
+    name = benches;
+    config = Criterion::default().warm_up_time(Duration::from_millis(30))
+        .measurement_time(Duration::from_millis(300)).sample_size(10).without_plots();
+    targets = funding_bias_benchmarks
+}
 criterion_main!(benches);

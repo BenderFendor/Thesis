@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Value};
-use thesis_api::embedding::EmbeddingClient;
 use thesis_api::entity_research::{JsonObject, ReporterProfileRequest, ReporterProfileResponse};
+use thesis_search::vector::Embedder;
 
+use crate::embedder::LocalEmbedder;
 use crate::providers::SafeHttpFetcher;
 
 use super::http::{api_url, get_json};
@@ -70,54 +71,62 @@ struct Candidate {
     total_score: f64,
 }
 
-pub(super) async fn research_reporter(
+enum LookupFailure {
+    Search,
+    NoRecord,
+    NoFacts,
+}
+
+impl LookupFailure {
+    fn into_profile(self, name: &str) -> ReporterProfileResponse {
+        let (explanation, sources) = match self {
+            Self::Search => ("Wikidata search failed.", vec!["wikidata_search"]),
+            Self::NoRecord => (
+                "No public Wikimedia record cleared the search step.",
+                vec!["wikidata_search"],
+            ),
+            Self::NoFacts => (
+                "Candidates were returned, but none exposed usable public facts.",
+                vec!["wikidata_search", "wikidata_entities"],
+            ),
+        };
+        empty_profile(name, explanation, sources)
+    }
+}
+
+async fn lookup_candidates(
     fetcher: &SafeHttpFetcher,
-    embedding: &EmbeddingClient,
-    request: ReporterProfileRequest,
-) -> ReporterProfileResponse {
-    let name = normalize_reporter_name(&request.name);
-    let name_lower = name.to_lowercase();
+    embedding: &LocalEmbedder,
+    name: &str,
+    organization: Option<&str>,
+    article_context: Option<&str>,
+) -> Result<Vec<Candidate>, LookupFailure> {
     let search_url = api_url(
         WIKIDATA_API,
         &[
             ("action", "wbsearchentities"),
-            ("search", &name),
+            ("search", name),
             ("language", "en"),
             ("limit", "8"),
             ("type", "item"),
             ("format", "json"),
         ],
     );
-    let Some(search) = get_json(fetcher, &search_url).await else {
-        return empty_profile(&name, "Wikidata search failed.", vec!["wikidata_search"]);
-    };
-    let Some(search_results) = search.get("search").and_then(Value::as_array) else {
-        return empty_profile(
-            &name,
-            "No public Wikimedia record cleared the search step.",
-            vec!["wikidata_search"],
-        );
-    };
-    if search_results.is_empty() {
-        return empty_profile(
-            &name,
-            "No public Wikimedia record cleared the search step.",
-            vec!["wikidata_search"],
-        );
-    }
-
+    let search = get_json(fetcher, &search_url)
+        .await
+        .ok_or(LookupFailure::Search)?;
+    let search_results = search
+        .get("search")
+        .and_then(Value::as_array)
+        .filter(|results| !results.is_empty())
+        .ok_or(LookupFailure::NoRecord)?;
     let candidate_ids: Vec<String> = search_results
         .iter()
         .filter_map(|item| item.get("id").and_then(Value::as_str).map(str::to_owned))
         .collect();
     if candidate_ids.is_empty() {
-        return empty_profile(
-            &name,
-            "Candidates were returned, but none exposed usable public facts.",
-            vec!["wikidata_search", "wikidata_entities"],
-        );
+        return Err(LookupFailure::NoFacts);
     }
-
     let entities_url = api_url(
         WIKIDATA_API,
         &[
@@ -129,22 +138,13 @@ pub(super) async fn research_reporter(
             ("formatversion", "2"),
         ],
     );
-    let Some(entities_response) = get_json(fetcher, &entities_url).await else {
-        return empty_profile(
-            &name,
-            "Candidates were returned, but none exposed usable public facts.",
-            vec!["wikidata_search", "wikidata_entities"],
-        );
-    };
-    let entities = entity_values_in_order(&entities_response, &candidate_ids);
+    let response = get_json(fetcher, &entities_url)
+        .await
+        .ok_or(LookupFailure::NoFacts)?;
+    let entities = entity_values_in_order(&response, &candidate_ids);
     if entities.is_empty() {
-        return empty_profile(
-            &name,
-            "Candidates were returned, but none exposed usable public facts.",
-            vec!["wikidata_search", "wikidata_entities"],
-        );
+        return Err(LookupFailure::NoFacts);
     }
-
     let label_ids: BTreeSet<String> = entities
         .iter()
         .flat_map(|entity| {
@@ -156,30 +156,40 @@ pub(super) async fn research_reporter(
         })
         .collect();
     let label_map = fetch_labels(fetcher, &label_ids).await;
-
     let mut candidates = Vec::with_capacity(entities.len());
     for entity in &entities {
-        let Some(candidate) =
-            parse_candidate(entity, &label_map, &name, request.organization.as_deref())
-        else {
-            continue;
-        };
-        candidates.push(candidate);
+        if let Some(candidate) = parse_candidate(entity, &label_map, name, organization) {
+            candidates.push(candidate);
+        }
     }
-    apply_context_scores(
-        &mut candidates,
-        request.article_context.as_deref(),
-        embedding,
-    )
-    .await;
+    apply_context_scores(&mut candidates, article_context, embedding).await;
     candidates.sort_by(|left, right| right.total_score.total_cmp(&left.total_score));
     if candidates.is_empty() {
-        return empty_profile(
-            &name,
-            "Candidates were returned, but none exposed usable public facts.",
-            vec!["wikidata_search", "wikidata_entities"],
-        );
+        return Err(LookupFailure::NoFacts);
     }
+    Ok(candidates)
+}
+
+pub(super) async fn research_reporter(
+    database: &thesis_db::Database,
+    fetcher: &SafeHttpFetcher,
+    embedding: &LocalEmbedder,
+    request: ReporterProfileRequest,
+) -> ReporterProfileResponse {
+    let name = normalize_reporter_name(&request.name);
+    let name_lower = name.to_lowercase();
+    let candidates = match lookup_candidates(
+        fetcher,
+        embedding,
+        &name,
+        request.organization.as_deref(),
+        request.article_context.as_deref(),
+    )
+    .await
+    {
+        Ok(candidates) => candidates,
+        Err(failure) => return failure.into_profile(&name),
+    };
 
     let journalist_candidates: Vec<&Candidate> = candidates
         .iter()
@@ -264,7 +274,7 @@ pub(super) async fn research_reporter(
     } else {
         format!("Best candidate was {canonical_name}, but the margin over the next candidate was too small.")
     };
-    let dossier_sections = reporter_sections(
+    let mut dossier_sections = reporter_sections(
         &canonical_name,
         &explanation,
         overview.as_deref(),
@@ -272,6 +282,20 @@ pub(super) async fn research_reporter(
         wikipedia_url.as_deref(),
         wikidata_url.as_deref(),
     );
+    let academic_section = super::openalex::section(
+        database,
+        *fetcher,
+        &canonical_name,
+        matched,
+        &best.occupations,
+    )
+    .await;
+    let research_sources = ["wikidata_search", "wikidata_entities", "wikipedia"]
+        .into_iter()
+        .chain(academic_section.as_ref().map(|_| "openalex"))
+        .map(str::to_owned)
+        .collect();
+    dossier_sections.extend(academic_section);
     let mut search_links = BTreeMap::new();
     search_links.insert(
         "wikipedia".to_owned(),
@@ -330,11 +354,7 @@ pub(super) async fn research_reporter(
         citations: Some(citations),
         search_links: Some(search_links),
         match_explanation: Some(explanation),
-        research_sources: Some(vec![
-            "wikidata_search".to_owned(),
-            "wikidata_entities".to_owned(),
-            "wikipedia".to_owned(),
-        ]),
+        research_sources: Some(research_sources),
         research_confidence: Some(if matched { "high" } else { "medium" }.to_owned()),
         cached: false,
     }
@@ -535,7 +555,7 @@ fn total_score(candidate: &Candidate) -> f64 {
 async fn apply_context_scores(
     candidates: &mut [Candidate],
     article_context: Option<&str>,
-    embedding: &EmbeddingClient,
+    embedding: &LocalEmbedder,
 ) {
     let Some(context) = article_context
         .map(str::trim)
@@ -558,23 +578,19 @@ async fn apply_context_scores(
             .iter()
             .map(|index| candidates[*index].description.clone()),
     );
-    let vectors = embedding
-        .embed(&texts, texts.len())
-        .await
-        .ok()
-        .map(|response| response.embeddings);
+    let vectors = embedding.embed(&texts).await.ok();
     for (offset, index) in candidate_indices.into_iter().enumerate() {
         let score = vectors
             .as_ref()
             .and_then(|vectors| cosine_similarity(vectors.first()?, vectors.get(offset + 1)?))
-            .map(|similarity| ((similarity + 1.0) / 2.0).clamp(0.0, 1.0))
+            .map(|similarity| ((f64::from(similarity) + 1.0) / 2.0).clamp(0.0, 1.0))
             .unwrap_or_else(|| token_overlap(context, &candidates[index].description));
         candidates[index].context_score = score;
         candidates[index].total_score = total_score(&candidates[index]);
     }
 }
 
-fn cosine_similarity(left: &[f64], right: &[f64]) -> Option<f64> {
+fn cosine_similarity(left: &[f32], right: &[f32]) -> Option<f32> {
     if left.len() != right.len() || left.is_empty() {
         return None;
     }
@@ -582,9 +598,9 @@ fn cosine_similarity(left: &[f64], right: &[f64]) -> Option<f64> {
         .iter()
         .zip(right)
         .map(|(left, right)| left * right)
-        .sum::<f64>();
-    let left_norm = left.iter().map(|value| value * value).sum::<f64>().sqrt();
-    let right_norm = right.iter().map(|value| value * value).sum::<f64>().sqrt();
+        .sum::<f32>();
+    let left_norm = left.iter().map(|value| value * value).sum::<f32>().sqrt();
+    let right_norm = right.iter().map(|value| value * value).sum::<f32>().sqrt();
     (left_norm > 0.0 && right_norm > 0.0).then_some(dot / (left_norm * right_norm))
 }
 

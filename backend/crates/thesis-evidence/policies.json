@@ -189,6 +189,22 @@
       "audited_statement",
       "government_record",
       "grantor_record",
+      "own_site",
+      "wikidata_referenced_statement"
+    ],
+    "minimum_independent_roots": 1,
+    "permits_catalog_only": false,
+    "predicate": "funded_by",
+    "requires_complete_path": false,
+    "version": "evidence-policy/2.0"
+  },
+
+  {
+    "allowed_evidence_classes": [
+      "appropriation_record",
+      "audited_statement",
+      "government_record",
+      "grantor_record",
       "own_site"
     ],
     "minimum_independent_roots": 1,
@@ -340,6 +356,20 @@
   },
   {
     "allowed_evidence_classes": [
+      "audited_statement",
+      "government_record",
+      "own_site",
+      "wikidata_referenced_statement"
+    ],
+    "minimum_independent_roots": 1,
+    "permits_catalog_only": false,
+    "predicate": "revenue_share",
+    "requires_complete_path": false,
+    "version": "evidence-policy/2.0"
+  },
+
+  {
+    "allowed_evidence_classes": [
       "registry_filing"
     ],
     "minimum_independent_roots": 1,
@@ -348,6 +378,17 @@
     "requires_complete_path": false,
     "version": "evidence-policy/2.0"
   },
+  {
+    "allowed_evidence_classes": [
+      "wikidata_referenced_statement"
+    ],
+    "minimum_independent_roots": 1,
+    "permits_catalog_only": false,
+    "predicate": "source_of_income",
+    "requires_complete_path": false,
+    "version": "evidence-policy/2.0"
+  },
+
   {
     "allowed_evidence_classes": [
       "sponsorship_disclosure",

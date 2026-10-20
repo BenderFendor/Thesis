@@ -141,6 +141,14 @@ impl ArticleAnalysisSidecar for ArticleAnalysisProvider {
 }
 
 async fn extract_article_url(fetcher: SafeHttpFetcher, url: &str) -> ArticleExtractionPayload {
+    let decoded = match thesis_ingest::google_news::decode_google_news_url(url).await {
+        Ok(decoded) => decoded,
+        Err(error) => {
+            tracing::debug!(%error, "Google News publisher redirect decoding failed");
+            None
+        }
+    };
+    let url = decoded.as_deref().unwrap_or(url);
     let response = match fetcher
         .fetch_with_user_agent(
             url,

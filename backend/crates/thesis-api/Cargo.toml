@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 base64 = "0.22"
+thiserror = "2"
 axum = { version = "0.8", features = ["json", "ws"] }
 regex = "=1.13.1"
 chrono = { version = "0.4", features = ["serde"] }
@@ -15,6 +16,7 @@ thesis-db = { path = "../thesis-db" }
 thesis-evidence = { path = "../thesis-evidence" }
 thesis-ingest = { path = "../thesis-ingest" }
 thesis-search = { path = "../thesis-search" }
+thesis-reporters = { path = "../thesis-reporters" }
 thesis-runtime = { path = "../thesis-runtime" }
 thesis-observe = { path = "../thesis-observe" }
 tracing = "0.1"
@@ -25,5 +27,5 @@ reqwest = { version = "=0.12.28", default-features = false, features = ["json", 
 tokio = { version = "1.39", features = ["macros", "rt", "sync", "time"] }
 zip = { version = "=2.4.2", default-features = false, features = ["deflate"] }
 
-[dev-dependencies]
+sqlx = { version = "0.8", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio-rustls"] }
 tower = { version = "0.5", features = ["util"] }

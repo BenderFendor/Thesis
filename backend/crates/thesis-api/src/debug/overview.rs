@@ -107,7 +107,7 @@ async fn observe_startup(state: &ProfilingState) -> Result<StartupMetricsRespons
     path = "/debug/streams",
     operation_id = "get_stream_status_debug_streams_get",
     tag = "debug",
-    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)), (status = 503, description = "Debug runtime provider is not available", body = inline(super::FreeFormObjectSchema)))
+    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_stream_status(State(state): State<DebugState>) -> Response {
     match state.runtime_snapshot().await {
@@ -127,7 +127,7 @@ pub(crate) async fn get_stream_status(State(state): State<DebugState>) -> Respon
     path = "/debug/metrics/pipeline",
     operation_id = "get_pipeline_metrics_debug_metrics_pipeline_get",
     tag = "debug",
-    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)), (status = 503, description = "Debug runtime provider is not available", body = inline(super::FreeFormObjectSchema)))
+    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_pipeline_metrics(State(state): State<DebugState>) -> Response {
     match state.runtime_snapshot().await {
@@ -164,6 +164,7 @@ pub(crate) async fn get_startup_metrics(State(state): State<ProfilingState>) -> 
 pub(crate) async fn get_system_status(State(state): State<DebugState>) -> Json<Value> {
     let cache = state.cache_stream.snapshot();
     let cache_status = state.cache_stream.status();
+    let cache_update_count = state.cache_stream.update_count();
     let sources_tracked = cache
         .articles
         .iter()
@@ -198,6 +199,21 @@ pub(crate) async fn get_system_status(State(state): State<DebugState>) -> Json<V
         "batch_size": state.config.embedding_batch_size,
         "max_per_minute": state.config.embedding_max_per_minute
     });
+    let database_healthy = if state.config.enable_database {
+        Some(matches!(
+            tokio::time::timeout(std::time::Duration::from_secs(2), state.database.ping()).await,
+            Ok(Ok(()))
+        ))
+    } else {
+        None
+    };
+    let vector_store = pipeline.get("vector_store").cloned().unwrap_or_else(|| {
+        json!({
+            "available": false,
+            "healthy": null,
+            "reason": "Native search diagnostics are not available"
+        })
+    });
     let components = json!({
         "cache": {
             "healthy": true,
@@ -206,18 +222,16 @@ pub(crate) async fn get_system_status(State(state): State<DebugState>) -> Json<V
             "last_updated": cache.last_updated.as_str(),
             "age_seconds": cache.cache_age_seconds,
             "update_in_progress": cache_status.update_in_progress,
-            "update_count": null,
-            "update_count_available": false,
+            "update_count": cache_update_count,
+            "update_count_available": true,
             "incremental_enabled": state.config.enable_incremental_cache,
             "sources_tracked": sources_tracked
         },
         "database": {
-            "healthy": state.config.enable_database,
+            "healthy": database_healthy,
             "enabled": state.config.enable_database
         },
-        "vector_store": {
-            "healthy": state.providers.chroma.is_some()
-        },
+        "vector_store": vector_store,
         "embedding_queue": embedding_queue
     });
     let runtime = json!({
@@ -246,7 +260,7 @@ pub(crate) async fn get_system_status(State(state): State<DebugState>) -> Json<V
     path = "/debug/jobs",
     operation_id = "list_active_jobs_debug_jobs_get",
     tag = "debug",
-    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)), (status = 503, description = "Debug runtime provider is not available", body = inline(super::FreeFormObjectSchema)))
+    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)))
 )]
 pub(crate) async fn list_active_jobs(State(state): State<DebugState>) -> Response {
     match state.runtime_snapshot().await {
@@ -278,7 +292,7 @@ pub(crate) async fn list_active_jobs(State(state): State<DebugState>) -> Respons
     path = "/debug/updates/subscribers",
     operation_id = "get_updates_subscribers_debug_updates_subscribers_get",
     tag = "debug",
-    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)), (status = 503, description = "Debug runtime provider is not available", body = inline(super::FreeFormObjectSchema)))
+    responses((status = 200, description = "Successful Response", body = inline(super::FreeFormObjectSchema)))
 )]
 pub(crate) async fn get_updates_subscribers(State(state): State<DebugState>) -> Response {
     match state.runtime_snapshot().await {

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { AnyArraySchema, AnyObjectSchema, OptionalStringSchema, DossierSectionSchema, SourceDebugHttpStatusSchema, SourceDebugUrlSchema, SourceCredibilityDataQualitySchema, SourceCredibilityDimensionSchema, SourceDebugSubFeedSchema, PolicySignalSchema, SourceResearchCitationSchema, StartupMetricEventSchema, WikiAnalysisCitationSchema, WikiSourceCitationSchema, WikiOwnershipEntrySchema } from "./response-schemas-shared";
+import { ApiJsonValueSchema, AnyArraySchema, AnyObjectSchema, OptionalStringSchema, DossierSectionSchema, SourceDebugHttpStatusSchema, SourceDebugUrlSchema, SourceCredibilityDataQualitySchema, SourceCredibilityDimensionSchema, SourceDebugSubFeedSchema, PolicySignalSchema, SourceResearchCitationSchema, StartupMetricEventSchema, WikiAnalysisCitationSchema, WikiSourceCitationSchema, WikiOwnershipEntrySchema } from "./response-schemas-shared";
+
+const FeedUrlsSchema = z.union([z.string(), z.array(z.string())]);
 
 const SourceCredibilityProfileSchema = z
   .object({
@@ -160,10 +162,10 @@ const SourceStatsSchema = z
     country: z.string(),
     error_message: OptionalStringSchema,
     funding_type: OptionalStringSchema,
-    last_checked: z.string(),
+    last_checked: z.string().nullable(),
     name: z.string(),
     status: z.string(),
-    url: z.string(),
+    url: FeedUrlsSchema,
   })
   .passthrough();
 
@@ -197,16 +199,28 @@ const StorageDriftReportSchema = z
   })
   .passthrough();
 
+const WikiIndexJobStatusSchema = z.object({
+  counts: z.record(z.string(), ApiJsonValueSchema),
+  detail: z.string().nullable(),
+  finished_at: z.string().nullable(),
+  job: z.string(),
+  job_id: z.number().int(),
+  retryable: z.boolean(),
+  started_at: z.string(),
+  status: z.enum(["queued", "running", "success", "partial", "failed", "skipped", "blocked"]),
+});
+
 const WikiIndexStatusSchema = z
   .object({
     by_status: z.record(z.string(), z.number()),
     by_type: z.record(z.string(), z.number()),
+    jobs: z.array(WikiIndexJobStatusSchema),
     total_entries: z.number(),
   })
   .passthrough();
 
 const WikiIndexTriggerResponseSchema = z
-  .object({ message: z.string(), status: z.string() })
+  .object({ job_id: z.number().int(), message: z.string(), status: z.literal("queued") })
   .passthrough();
 
 const WikiReporterCardSchema = z

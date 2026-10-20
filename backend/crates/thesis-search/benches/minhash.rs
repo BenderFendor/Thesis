@@ -1,5 +1,6 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use std::hint::black_box;
+use std::time::Duration;
 use thesis_search::minhash::{
     compute_minhash_signature, deduplicate_article_groups, find_duplicate_pairs,
 };
@@ -32,5 +33,10 @@ fn minhash_benchmarks(criterion: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, minhash_benchmarks);
+criterion_group! {
+    name = benches;
+    config = Criterion::default().warm_up_time(Duration::from_millis(30))
+        .measurement_time(Duration::from_millis(300)).sample_size(10).without_plots();
+    targets = minhash_benchmarks
+}
 criterion_main!(benches);

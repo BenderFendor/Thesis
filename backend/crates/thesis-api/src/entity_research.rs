@@ -30,6 +30,9 @@ use utoipa::{IntoParams, PartialSchema, ToSchema};
 
 use crate::models::{HttpValidationError, ValidationError, ValidationLocation};
 
+/// Shared cache epoch: scoped policy evidence, exact nonprofit identity, and separated ad supply.
+pub const SOURCE_PROFILE_CACHE_SCHEMA_VERSION: u64 = 7;
+
 const PROVIDER_UNAVAILABLE_DETAIL: &str = "Entity research provider is not available";
 const CACHE_UNAVAILABLE_DETAIL: &str = "Entity research cache is not available";
 /// Errors that can safely cross the entity-research boundary.
@@ -406,19 +409,29 @@ impl EntityListParameters {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(as = ReporterProfileResponse)]
 pub struct ReporterProfileResponse {
+    #[schema(required = false)]
     pub id: Option<i64>,
+    #[schema(required = false)]
     pub redirected_from_id: Option<i64>,
     pub name: String,
+    #[schema(required = false)]
     pub normalized_name: Option<String>,
+    #[schema(required = false)]
     pub bio: Option<String>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_array_schema)]
     pub career_history: Option<Vec<JsonObject>>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_string_array_schema)]
     pub topics: Option<Vec<String>>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_array_schema)]
     pub education: Option<Vec<JsonObject>>,
+    #[schema(required = false)]
     pub political_leaning: Option<String>,
+    #[schema(required = false)]
     pub leaning_confidence: Option<String>,
+    #[schema(required = false)]
     pub twitter_handle: Option<String>,
 
     /// Persisted on the Reporter row but intentionally omitted by FastAPI's
@@ -426,22 +439,35 @@ pub struct ReporterProfileResponse {
     #[serde(skip_serializing)]
     #[schema(ignore)]
     pub leaning_sources: Option<Vec<String>>,
+    #[schema(required = false)]
     pub linkedin_url: Option<String>,
+    #[schema(required = false)]
     pub wikipedia_url: Option<String>,
+    #[schema(required = false)]
     pub wikidata_qid: Option<String>,
+    #[schema(required = false)]
     pub wikidata_url: Option<String>,
+    #[schema(required = false)]
     pub canonical_name: Option<String>,
+    #[schema(required = false)]
     pub match_status: Option<String>,
+    #[schema(required = false)]
     pub overview: Option<String>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_array_schema)]
     pub dossier_sections: Option<Vec<JsonObject>>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_string_map_array_schema)]
     pub citations: Option<Vec<StringMap>>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_string_map_schema)]
     pub search_links: Option<StringMap>,
+    #[schema(required = false)]
     pub match_explanation: Option<String>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_string_array_schema)]
     pub research_sources: Option<Vec<String>>,
+    #[schema(required = false)]
     pub research_confidence: Option<String>,
     #[schema(required = false, default = false)]
     pub cached: bool,
@@ -450,24 +476,36 @@ pub struct ReporterProfileResponse {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(as = OrganizationResearchResponse)]
 pub struct OrganizationResearchResponse {
+    #[schema(required = false)]
     pub id: Option<i64>,
     pub name: String,
+    #[schema(required = false)]
     pub normalized_name: Option<String>,
+    #[schema(required = false)]
     pub org_type: Option<String>,
+    #[schema(required = false)]
     pub parent_org: Option<String>,
+    #[schema(required = false)]
     pub ownership_percentage: Option<String>,
+    #[schema(required = false)]
     pub funding_type: Option<String>,
     #[schema(required = false, default = json!([]))]
     pub funding_sources: Vec<String>,
     #[schema(required = false, default = json!([]))]
     pub major_advertisers: Vec<String>,
+    #[schema(required = false)]
     pub ein: Option<String>,
+    #[schema(required = false)]
     pub annual_revenue: Option<String>,
     #[schema(required = false, default = json!([]))]
     pub top_donors: Vec<String>,
+    #[schema(required = false)]
     pub media_bias_rating: Option<String>,
+    #[schema(required = false)]
     pub factual_reporting: Option<String>,
+    #[schema(required = false)]
     pub wikipedia_url: Option<String>,
+    #[schema(required = false)]
     pub website: Option<String>,
     #[schema(required = false, default = json!([]))]
     pub owned_by: Vec<String>,
@@ -479,17 +517,23 @@ pub struct OrganizationResearchResponse {
     pub subsidiaries: Vec<String>,
     #[schema(required = false, default = json!([]))]
     pub headquarters: Vec<String>,
+    #[schema(required = false)]
     pub inception: Option<String>,
+    #[schema(required = false)]
     pub official_website: Option<String>,
+    #[schema(required = false)]
     pub cik: Option<String>,
     #[schema(
         schema_with = default_free_form_object_array_schema,
         required = false,
         default = json!([])
     )]
+    #[schema(required = false)]
     pub conflict_flags: Vec<JsonObject>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_string_array_schema)]
     pub research_sources: Option<Vec<String>>,
+    #[schema(required = false)]
     pub research_confidence: Option<String>,
     #[schema(required = false, default = false)]
     pub cached: bool,
@@ -497,10 +541,13 @@ pub struct OrganizationResearchResponse {
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct SourceResearchValue {
+    #[schema(required = false)]
     pub label: Option<String>,
     pub value: String,
+    #[schema(required = false)]
     #[schema(schema_with = optional_string_array_schema)]
     pub sources: Option<Vec<String>>,
+    #[schema(required = false)]
     pub notes: Option<String>,
 }
 
@@ -514,8 +561,11 @@ pub struct SourceReporterSummary {
 #[schema(as = SourceResearchResponse)]
 pub struct SourceResearchResponse {
     pub name: String,
+    #[schema(required = false)]
     pub canonical_name: Option<String>,
+    #[schema(required = false)]
     pub website: Option<String>,
+    #[schema(required = false)]
     pub fetched_at: Option<String>,
     #[schema(required = false, default = false)]
     pub cached: bool,
@@ -523,22 +573,34 @@ pub struct SourceResearchResponse {
     pub fields: BTreeMap<String, Vec<SourceResearchValue>>,
     #[schema(required = false, default = json!([]))]
     pub key_reporters: Vec<SourceReporterSummary>,
+    #[schema(required = false)]
     pub overview: Option<String>,
+    #[schema(required = false)]
     pub match_status: Option<String>,
+    #[schema(required = false)]
     pub wikipedia_url: Option<String>,
+    #[schema(required = false)]
     pub wikidata_qid: Option<String>,
+    #[schema(required = false)]
     pub wikidata_url: Option<String>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_array_schema)]
     pub dossier_sections: Option<Vec<JsonObject>>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_string_map_array_schema)]
     pub citations: Option<Vec<StringMap>>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_string_map_schema)]
     pub search_links: Option<StringMap>,
+    #[schema(required = false)]
     pub match_explanation: Option<String>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_schema)]
     pub policy_transparency: Option<JsonObject>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_schema)]
     pub ads_txt: Option<JsonObject>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_free_form_object_schema)]
     pub sellers_json: Option<JsonObject>,
 }
@@ -571,10 +633,14 @@ pub struct MaterialContextResponse {
     #[schema(schema_with = free_form_object_schema)]
     pub known_interests: JsonObject,
     pub potential_conflicts: Vec<String>,
+    #[schema(required = false)]
     pub analysis_summary: Option<String>,
+    #[schema(required = false)]
     #[schema(schema_with = optional_string_array_schema)]
     pub reader_warnings: Option<Vec<String>>,
+    #[schema(required = false)]
     pub confidence: Option<String>,
+    #[schema(required = false)]
     pub analyzed_at: Option<String>,
 }
 

@@ -4,25 +4,28 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use thesis_api::entity_research::{
-    EntityResearchProvider, OrganizationResearchRequest, ReporterProfileRequest,
-    ReporterProfileResponse,
+    EntityResearchError, EntityResearchProvider, OrganizationResearchRequest,
+    OrganizationResearchResponse, ReporterProfileRequest, ReporterProfileResponse,
 };
 use thesis_api::wiki::{
-    WikiIndexError, WikiIndexFuture, WikiIndexer, WikiReporterIndexMode, WikiReporterIndexPhase,
-    WikiReporterIndexRequest, WikiReporterIndexResult, WikiSourceIndexConfig,
-    WikiSourceIndexRequest,
+    WikiIndexError, WikiReporterIndexMode, WikiReporterIndexPhase, WikiReporterIndexRequest,
+    WikiReporterIndexResult, WikiSourceIndexConfig, WikiSourceIndexRequest,
 };
 use thesis_db::{
     Database, WikiArticleAuthorLinkInput, WikiOrganizationWriteRecord,
     WikiReporterProfileWriteRecord, WikiSourceAnalysisScoreInput, WikiSourceClaimEvidenceInput,
     WikiSourceClaimInput, WikiUnresolvedAuthorArticle, WikiUnresolvedAuthorCandidate,
 };
-use thesis_ingest::source_url_guard::{hosts_match, normalize_host};
+use thesis_ingest::source_url_guard::{google_news_site_host, hosts_match, normalize_host};
 
 use super::{
     validate_source_scores, WikiSourceOrganizationUpdates, WikiSourceScorer,
     WikiSourceScoringMetadata, WikiSourceScoringRequest,
 };
+
+#[cfg(test)]
+#[path = "indexer_source_guard_tests.rs"]
+mod source_guard_tests;
 
 #[derive(Clone)]
 pub(crate) struct WikiIndexerProvider {
@@ -57,21 +60,28 @@ impl WikiIndexerProvider {
             .map_err(|error| WikiIndexError::Failed(error.to_string()))?;
         let started_at = Instant::now();
         if let Err(error) = self.index_source_work(&request).await {
+            let message = match &error {
+                WikiIndexError::Unavailable => {
+                    "Source research provider is not available".to_owned()
+                }
+                WikiIndexError::Failed(message) => message.clone(),
+                WikiIndexError::QueueFull => "Wiki indexing queue is full".to_owned(),
+            };
             self.database
                 .wiki_upsert_index_status(
                     "source",
                     &request.source_name,
                     "failed",
-                    Some(&error),
+                    Some(&message),
                     None,
                 )
                 .await
                 .map_err(|status_error| {
                     WikiIndexError::Failed(format!(
-                        "{error}; failed to persist failure status: {status_error}"
+                        "{message}; failed to persist failure status: {status_error}"
                     ))
                 })?;
-            return Ok(false);
+            return Err(error);
         }
 
         let duration_ms = i64::try_from(started_at.elapsed().as_millis()).unwrap_or(i64::MAX);
@@ -106,7 +116,10 @@ impl WikiIndexerProvider {
         Ok(true)
     }
 
-    async fn index_source_work(&self, request: &WikiSourceIndexRequest) -> Result<(), String> {
+    async fn index_source_work(
+        &self,
+        request: &WikiSourceIndexRequest,
+    ) -> Result<(), WikiIndexError> {
         let research = self
             .entity_research
             .research_organization(OrganizationResearchRequest {
@@ -114,8 +127,24 @@ impl WikiIndexerProvider {
                 website: None,
             })
             .await
-            .map_err(|error| format!("organization research failed: {error:?}"))?;
-        let mut organization_data = serde_json::to_value(research.value)
+            .map_err(|error| match error {
+                EntityResearchError::Unavailable => WikiIndexError::Unavailable,
+                EntityResearchError::Failed(message) => WikiIndexError::Failed(message),
+                EntityResearchError::NotFound => WikiIndexError::Failed(
+                    "Source research did not find this organization".to_owned(),
+                ),
+            })?;
+        self.persist_source_research(request, research.value)
+            .await
+            .map_err(WikiIndexError::Failed)
+    }
+
+    async fn persist_source_research(
+        &self,
+        request: &WikiSourceIndexRequest,
+        research: OrganizationResearchResponse,
+    ) -> Result<(), String> {
+        let mut organization_data = serde_json::to_value(research)
             .map_err(|error| format!("organization research result was invalid: {error}"))?;
         let Some(organization) = organization_data.as_object_mut() else {
             return Err("organization research result was not an object".to_owned());
@@ -128,11 +157,11 @@ impl WikiIndexerProvider {
         }
         if let Some(config) = request.source_config.as_ref() {
             let funding_type = config.funding_type.trim();
-            let known_data = organization
-                .get("research_sources")
-                .and_then(Value::as_array)
-                .is_some_and(|sources| sources.iter().any(|source| source == "known_data"));
-            if !funding_type.is_empty() && !known_data {
+            let has_funding = organization
+                .get("funding_type")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.trim().is_empty());
+            if !funding_type.is_empty() && !has_funding {
                 organization.insert(
                     "funding_type".to_owned(),
                     Value::String(funding_type.to_lowercase()),
@@ -638,39 +667,12 @@ fn final_domain(value: &str) -> Option<String> {
         .or_else(|_| reqwest::Url::parse(&format!("https://{value}")))
         .ok()?;
     let host = normalize_host(parsed.host_str()?);
-    let host = site_host_from_google_news(&parsed).unwrap_or(host);
+    let host = google_news_site_host(&parsed).unwrap_or(host);
     let host = host
         .strip_prefix("feeds.")
         .or_else(|| host.strip_prefix("rss."))
         .unwrap_or(&host);
     (!host.is_empty()).then(|| host.to_owned())
-}
-
-fn site_host_from_google_news(url: &reqwest::Url) -> Option<String> {
-    if normalize_host(url.host_str()?) != "news.google.com" {
-        return None;
-    }
-    let query = url
-        .query_pairs()
-        .find_map(|(key, value)| (key == "q").then_some(value))?;
-    let query = query.as_ref();
-    let bytes = query.as_bytes();
-    let mut start = 0;
-    while start + 5 <= bytes.len() {
-        if bytes[start..].get(..5)?.eq_ignore_ascii_case(b"site:") {
-            let host_start = start + 5;
-            let host_end = bytes[host_start..]
-                .iter()
-                .position(|byte| !(byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-')))
-                .map_or(bytes.len(), |offset| host_start + offset);
-            if host_end > host_start {
-                let host = std::str::from_utf8(&bytes[host_start..host_end]).ok()?;
-                return Some(normalize_host(host));
-            }
-        }
-        start += 1;
-    }
-    None
 }
 
 fn extract_raw_feed_host(value: &Value) -> Option<String> {
@@ -841,32 +843,14 @@ mod tests {
         );
     }
 }
-const RSS_SOURCE_CATALOG: &str = include_str!("../../../../../app/data/rss_sources.json");
+const RSS_SOURCE_CATALOG: &str = include_str!("../../../../../data/rss_sources.json");
 const WIKIDATA_SPARQL_ENDPOINT: &str = "https://query.wikidata.org/sparql";
 const WIKIMEDIA_USER_AGENT: &str =
     "ScoopNewsBot/1.0 (https://github.com/anomalyco/Thesis; wikipedia:en; User:BenderFendor)";
 const REPORTER_INDEX_DELAY: Duration = Duration::from_millis(300);
 
-impl WikiIndexer for WikiIndexerProvider {
-    fn index_source(
-        &self,
-        request: WikiSourceIndexRequest,
-    ) -> WikiIndexFuture<Result<bool, WikiIndexError>> {
-        let provider = self.clone();
-        Box::pin(async move { provider.index_source(request).await })
-    }
-
-    fn index_reporters(
-        &self,
-        request: WikiReporterIndexRequest,
-    ) -> WikiIndexFuture<Result<WikiReporterIndexResult, WikiIndexError>> {
-        let provider = self.clone();
-        Box::pin(async move { provider.index_reporters_work(request).await })
-    }
-}
-
 impl WikiIndexerProvider {
-    async fn index_reporters_work(
+    pub(crate) async fn index_reporters_work(
         &self,
         request: WikiReporterIndexRequest,
     ) -> Result<WikiReporterIndexResult, WikiIndexError> {

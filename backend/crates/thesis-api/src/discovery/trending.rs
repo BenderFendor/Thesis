@@ -65,15 +65,22 @@ pub struct ClusterArticle {
     pub id: i64,
     pub title: String,
     pub source: String,
+    #[schema(required = false)]
     pub source_id: Option<String>,
     pub url: String,
+    #[schema(required = false)]
     pub image_url: Option<String>,
+    #[schema(required = false)]
     pub published_at: Option<String>,
+    #[schema(required = false)]
     pub summary: Option<String>,
+    #[schema(required = false)]
     pub similarity: Option<f64>,
+    #[schema(required = false)]
     pub author: Option<String>,
     #[schema(required = false)]
     pub authors: Vec<String>,
+    #[schema(required = false)]
     pub gdelt_context: Option<GdeltContext>,
 }
 
@@ -89,9 +96,11 @@ pub struct TrendingCluster {
     pub source_diversity: i64,
     pub trending_score: f64,
     pub velocity: f64,
+    #[schema(required = false)]
     pub representative_article: Option<ClusterArticle>,
     #[schema(required = false)]
     pub articles: Vec<ClusterArticle>,
+    #[schema(required = false)]
     pub gdelt_context: Option<GdeltContext>,
 }
 
@@ -115,9 +124,11 @@ pub struct BreakingCluster {
     pub source_count_3h: i64,
     pub spike_magnitude: f64,
     pub is_new_story: bool,
+    #[schema(required = false)]
     pub representative_article: Option<ClusterArticle>,
     #[schema(required = false)]
     pub articles: Vec<ClusterArticle>,
+    #[schema(required = false)]
     pub gdelt_context: Option<GdeltContext>,
 }
 
@@ -140,9 +151,13 @@ pub struct AllCluster {
     pub article_count: i64,
     pub window_count: i64,
     pub source_diversity: i64,
+    #[schema(required = false)]
     pub representative_article: Option<ClusterArticle>,
     #[schema(required = false)]
     pub articles: Vec<ClusterArticle>,
+    /// Complete story membership; `articles` is only a bounded display preview.
+    pub member_article_ids: Vec<i64>,
+    #[schema(required = false)]
     pub gdelt_context: Option<GdeltContext>,
 }
 
@@ -230,19 +245,26 @@ pub struct ContradictionPanel {
 pub struct LineageStory {
     pub id: i64,
     pub external_cluster_id: i64,
+    #[schema(required = false)]
     pub label: Option<String>,
     #[schema(required = false)]
     pub keywords: Vec<String>,
+    #[schema(required = false)]
     pub first_seen_at: Option<String>,
+    #[schema(required = false)]
     pub last_seen_at: Option<String>,
+    #[schema(required = false)]
     pub earliest_article_id: Option<i64>,
+    #[schema(required = false)]
     pub current_summary: Option<String>,
+    #[schema(required = false)]
     pub confidence: Option<f64>,
 }
 
 /// An article-to-article lineage edge.
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct LineageArticleEdge {
+    #[schema(required = false)]
     pub id: Option<i64>,
     pub from_article_id: i64,
     pub to_article_id: i64,
@@ -251,17 +273,20 @@ pub struct LineageArticleEdge {
     pub relation: String,
     #[schema(required = false, schema_with = free_form_object_schema)]
     pub evidence: BTreeMap<String, Value>,
+    #[schema(required = false)]
     pub confidence: Option<f64>,
 }
 
 /// An extracted claim in a lineage.
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct LineageClaim {
+    #[schema(required = false)]
     pub id: Option<i64>,
     pub article_id: i64,
     pub claim_text: String,
     pub claim_type: String,
     pub checkability: String,
+    #[schema(required = false)]
     pub evidence_span: Option<String>,
     #[schema(required = false)]
     pub numbers: Vec<String>,
@@ -270,12 +295,14 @@ pub struct LineageClaim {
 /// A claim-to-claim lineage edge.
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct LineageClaimEdge {
+    #[schema(required = false)]
     pub id: Option<i64>,
     pub from_claim_id: i64,
     pub to_claim_id: i64,
     pub relation: String,
     #[schema(required = false, schema_with = free_form_object_schema)]
     pub evidence: BTreeMap<String, Value>,
+    #[schema(required = false)]
     pub confidence: Option<f64>,
 }
 
@@ -284,12 +311,16 @@ pub struct LineageClaimEdge {
 pub struct LineageCorrection {
     pub id: i64,
     pub source: String,
+    #[schema(required = false)]
     pub article_id: Option<i64>,
+    #[schema(required = false)]
     pub correction_url: Option<String>,
     pub correction_text: String,
+    #[schema(required = false)]
     pub corrected_claim_id: Option<i64>,
     #[schema(required = false)]
     pub downstream_article_ids: Vec<i64>,
+    #[schema(required = false)]
     pub published_at: Option<String>,
 }
 

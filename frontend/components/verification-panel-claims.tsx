@@ -2,8 +2,6 @@ import { useCallback } from "react";
 import { ChevronDown, ChevronUp, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ConfidenceBar } from "./confidence-badge";
-import { formatConfidence, getConfidenceColor } from "@/lib/verification";
 import type {
   ClaimCardProps,
   ReadonlySourceInfo,
@@ -40,7 +38,7 @@ const VerificationSummaryHeader = ({
   onRunVerification,
 }: Readonly<{ isLoading: boolean; onRunVerification: () => void }>) => (
   <div className="flex items-center justify-between">
-    <span className="text-sm font-medium">Overall Confidence</span>
+    <span className="text-sm font-medium">Source Cross-reference</span>
     <VerificationRefreshButton isLoading={isLoading} onRunVerification={onRunVerification} />
   </div>
 );
@@ -54,18 +52,16 @@ const VerificationSummary = ({
   readonly onRunVerification: () => void;
   readonly result: ReadonlyVerificationResult;
 }>) => {
-  const claimCount = result.verified_claims.length;
   const sourceCount = Object.keys(result.sources).length;
   return (
     <div className="space-y-2">
       <VerificationSummaryHeader isLoading={isLoading} onRunVerification={onRunVerification} />
-      <ConfidenceBar
-        confidence={result.overall_confidence}
-        level={result.overall_confidence_level}
-      />
       <p className="text-xs text-muted-foreground">
-        {claimCount} claim{getPluralSuffix(claimCount)} verified from {sourceCount} source
-        {getPluralSuffix(sourceCount)} in {result.duration_ms}ms
+        {result.total_claims} research claim{getPluralSuffix(result.total_claims)} ·{" "}
+        {result.with_related_sources} with related-source reference
+        {getPluralSuffix(result.with_related_sources)} · {result.without_related_sources} without
+        related-source reference{getPluralSuffix(result.without_related_sources)} · {sourceCount} source
+        record{getPluralSuffix(sourceCount)} · {result.duration_ms}ms
       </p>
     </div>
   );
@@ -140,27 +136,28 @@ const VerificationResults = ({
 
 const ClaimExpansionIcon = ({ isExpanded }: Readonly<{ isExpanded: boolean }>) => {
   if (isExpanded) {
-    return <ChevronUp className="w-4 h-4 text-muted-foreground" />;
+    return <ChevronUp aria-hidden="true" className="w-4 h-4 text-muted-foreground" />;
   }
-  return <ChevronDown className="w-4 h-4 text-muted-foreground" />;
+  return <ChevronDown aria-hidden="true" className="w-4 h-4 text-muted-foreground" />;
 };
 
 const ClaimHeaderText = ({ claim }: Readonly<Pick<ClaimCardProps, "claim">>) => (
-  <div className="flex-1 min-w-0">
-    <p className="text-sm line-clamp-2">{claim.claim_text}</p>
-  </div>
+  <span className="block min-w-0 flex-1 text-left text-sm">
+    {claim.claim_text}
+  </span>
 );
 
-const ClaimHeaderConfidence = ({
+const ClaimHeaderReferences = ({
   claim,
   isExpanded,
 }: Readonly<Pick<ClaimCardProps, "claim" | "isExpanded">>) => (
-  <div className="flex items-center gap-2 flex-shrink-0">
-    <span className={`text-xs font-medium ${getConfidenceColor(claim.confidence_level)}`}>
-      {formatConfidence(claim.confidence)}
+  <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+    <span>
+      {claim.related_sources.length} related source{getPluralSuffix(claim.related_sources.length)}
     </span>
+    {claim.footnotes.length > 0 && <span>Footnotes {claim.footnotes.join(", ")}</span>}
     <ClaimExpansionIcon isExpanded={isExpanded} />
-  </div>
+  </span>
 );
 
 const ClaimCardButton = ({
@@ -173,63 +170,61 @@ const ClaimCardButton = ({
   }, [claim.id, onToggle]);
   return (
     <button
+      type="button"
+      aria-expanded={isExpanded}
       onClick={handleToggle}
-      className="w-full p-3 text-left hover:bg-muted/50 transition-colors"
+      className="w-full rounded-sm p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <div className="flex items-start gap-2">
+      <span className="flex items-start gap-2">
         <ClaimHeaderText claim={claim} />
-        <ClaimHeaderConfidence claim={claim} isExpanded={isExpanded} />
-      </div>
+        <ClaimHeaderReferences claim={claim} isExpanded={isExpanded} />
+      </span>
       <ClaimRecheckMessage claim={claim} />
     </button>
   );
 };
 
 const ClaimRecheckMessage = ({ claim }: Readonly<Pick<ClaimCardProps, "claim">>) => {
-  if (!claim.needs_recheck || claim.recheck_reason === null || claim.recheck_reason === "") {
+  if (!claim.needs_recheck) {
     return null;
   }
+  const reason = claim.recheck_reason?.trim();
+  let suffix = ".";
+  if (reason !== undefined && reason !== "") {
+    suffix = `: ${reason}`;
+  }
   return (
-    <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-1">{claim.recheck_reason}</p>
+    <span className="mt-1 block text-xs text-yellow-600 dark:text-yellow-400">
+      Related-source recheck needed{suffix}
+    </span>
   );
 };
 
+const formatSourceAssessment = (score: number): string => `${Math.round(score * 100)}%`;
+
 const SourceCardMetadata = ({ source }: Readonly<Pick<SourceCardProps, "source">>) => (
-  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
     <span>{source.domain}</span>
-    <span>|</span>
-    <span className={getSupportColor(source.supports_claim)}>
-      {getSupportText(source.supports_claim)}
+    <span>{source.source_type.split("_").join(" ")}</span>
+    {source.published_at !== null && source.published_at !== undefined && (
+      <time dateTime={source.published_at}>Published {source.published_at}</time>
+    )}
+    <span title="This assessment describes the source, not whether it supports the claim.">
+      Source credibility assessment: {formatSourceAssessment(source.credibility_score)}
     </span>
-    <span>|</span>
-    <span>{formatConfidence(source.credibility_score)} credibility</span>
   </div>
 );
 
-const getSupportColor = (supportsClaim: boolean): string => {
-  if (supportsClaim) {
-    return "text-green-600 dark:text-green-400";
-  }
-  return "text-red-600 dark:text-red-400";
-};
-
-const getSupportText = (supportsClaim: boolean): string => {
-  if (supportsClaim) {
-    return "Supports";
-  }
-  return "Contradicts";
-};
-
 const SourceCardSummary = ({ source }: Readonly<Pick<SourceCardProps, "source">>) => {
-  if (source.excerpt === null || source.excerpt === "") {
+  if (source.excerpt === null || source.excerpt === undefined || source.excerpt.trim() === "") {
     return null;
   }
-  return <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{source.excerpt}</p>;
+  return <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{source.excerpt}</p>;
 };
 
 const SourceCardBody = ({ source }: Readonly<Pick<SourceCardProps, "source">>) => (
-  <div className="flex-1 min-w-0">
-    <p className="text-sm font-medium line-clamp-1">{source.title ?? source.domain}</p>
+  <div className="min-w-0 flex-1">
+    <p className="break-words text-sm font-medium">{source.title ?? source.domain}</p>
     <SourceCardMetadata source={source} />
     <SourceCardSummary source={source} />
   </div>
@@ -240,29 +235,38 @@ const SourceCard = ({ source }: Readonly<SourceCardProps>) => (
     href={source.url}
     target="_blank"
     rel="noopener noreferrer"
-    className="block p-2 rounded bg-background hover:bg-muted/50 transition-colors"
+    className="flex items-start gap-2 rounded bg-background p-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
   >
     <SourceCardBody source={source} />
-    <ExternalLink className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+    <ExternalLink aria-hidden="true" className="mt-1 h-3 w-3 shrink-0 text-muted-foreground" />
   </a>
 );
 
 const ClaimSources = ({ claim, sources }: Readonly<Pick<ClaimCardProps, "claim" | "sources">>) => {
-  const sourceIds = [...claim.supporting_sources, ...claim.conflicting_sources];
-  const claimSources = sourceIds
+  const claimSources = claim.related_sources
     .map((sourceId) => sources[sourceId])
-    .filter((source): source is ReadonlySourceInfo => source !== undefined);
-  if (claimSources.length === 0) {
-    return null;
+    .filter((source): source is ReadonlySourceInfo => source !== undefined),
+    missingSourceIds = claim.related_sources.filter((sourceId) => sources[sourceId] === undefined);
+  if (claim.related_sources.length === 0) {
+    return (
+      <div className="border-t bg-muted/30 p-3 text-sm text-muted-foreground">
+        No related source cross-references were returned for this claim.
+      </div>
+    );
   }
   return (
-    <div className="border-t bg-muted/30 p-3 space-y-2">
-      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-        Sources ({claimSources.length})
+    <div className="space-y-2 border-t bg-muted/30 p-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        Related Sources ({claim.related_sources.length})
       </p>
       {claimSources.map((source) => (
         <SourceCard key={source.id} source={source} />
       ))}
+      {missingSourceIds.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Source metadata was not returned for reference IDs: {missingSourceIds.join(", ")}
+        </p>
+      )}
     </div>
   );
 };

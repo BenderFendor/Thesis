@@ -234,7 +234,7 @@ const getSourceById = async (id: string): Promise<NewsSource | undefined> => {
 };
 
 const isSourceStatsStatus = (value: string): value is SourceStats["status"] =>
-  ["success", "warning", "error"].includes(value);
+  ["pending", "success", "warning", "error"].includes(value);
 
 const normalizeSourceStatsStatus = (value: string): SourceStats["status"] => {
   if (isSourceStatsStatus(value)) {
@@ -306,25 +306,25 @@ const fetchCacheStatus = async (): Promise<CacheStatus | null> => {
   }
 };
 
-const consumeCacheRefreshStream = async (
+const consumeCacheRefreshStream = (
   reader: ReadableStreamDefaultReader<Uint8Array>,
   onProgress: ((progress: CacheRefreshProgress) => void) | undefined,
 ): Promise<boolean> => {
   const decoder = new TextDecoder();
-  let pending = "";
-  let failed = false;
-  while (true) {
+  let failed = false, pending = "";
+  const readNext = async (): Promise<boolean> => {
     const { done, value } = await reader.read();
     if (done) {
-      failed = emitCacheRefreshLine(`${pending}${decoder.decode()}`, onProgress) || failed;
-      return !failed;
+      return !emitCacheRefreshLine(`${pending}${decoder.decode()}`, onProgress) && !failed;
     }
     const lines = `${pending}${decoder.decode(value, { stream: true })}`.split("\n");
     pending = lines.pop() ?? "";
     for (const line of lines) {
       failed = emitCacheRefreshLine(line, onProgress) || failed;
     }
-  }
+    return readNext();
+  };
+  return readNext();
 };
 
 const refreshCache = async (

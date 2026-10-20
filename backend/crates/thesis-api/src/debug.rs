@@ -410,10 +410,7 @@ pub(crate) async fn ingest_frontend_debug_report(
     ),
     responses(
         (status = 200, description = "Successful Response", body = inline(FreeFormObjectSchema)),
-        (status = 400, description = "Invalid event type", body = inline(FreeFormObjectSchema)),
-        (status = 422, description = "Validation Error", body = HttpValidationError),
-        (status = 503, description = "Debug runtime provider is not available", body = inline(FreeFormObjectSchema))
-    )
+        (status = 422, description = "Validation Error", body = HttpValidationError))
 )]
 pub(crate) async fn get_debug_events(
     State(state): State<DebugState>,
@@ -1637,10 +1634,11 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(payload["pipeline"]["available"], false);
         assert_eq!(payload["components"]["embedding_queue"]["available"], false);
-        assert_eq!(payload["components"]["vector_store"]["healthy"], false);
+        assert!(payload["components"]["vector_store"]["healthy"].is_null());
         assert_eq!(
             payload["components"]["cache"]["update_count_available"],
-            false
+            true
         );
+        assert_eq!(payload["components"]["cache"]["update_count"], 0);
     }
 }

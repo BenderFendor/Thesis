@@ -455,7 +455,11 @@ pub(crate) async fn load_blindspot_articles(
         "SELECT a.id::bigint AS id, a.title, a.source, a.source_id, a.url, a.image_url, \
             a.published_at, a.summary, a.category, a.bias, a.credibility, a.author, \
             COALESCE(a.authors, ARRAY[]::text[]) AS authors, \
-            a.country, a.paywall_status, sm.country AS source_country, \
+            a.country, \
+            COALESCE(a.paywall_status, CASE lower(sm.paywall_model) \
+                WHEN 'hard' THEN 'hard_paywall' WHEN 'metered' THEN 'metered' \
+                WHEN 'free' THEN 'free' END) AS paywall_status, \
+            sm.country AS source_country, \
             sm.political_bias AS source_bias, sm.factual_rating AS source_factual_reporting \
          FROM articles a \
          LEFT JOIN source_metadata sm ON lower(sm.source_name) = lower(a.source) \
@@ -682,7 +686,8 @@ mod tests {
         .expect("create isolated articles table");
         sqlx::query(
             "CREATE TABLE source_metadata (\
-                source_name TEXT NOT NULL, country TEXT, political_bias TEXT, factual_rating TEXT)",
+                source_name TEXT NOT NULL, country TEXT, political_bias TEXT, factual_rating TEXT, \
+                paywall_model TEXT)",
         )
         .execute(&pool)
         .await

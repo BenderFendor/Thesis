@@ -627,6 +627,56 @@ async fn persist_interest_trace(
 }
 
 impl Database {
+    /// Accept a value claim (an amount, a share) once the same acceptance policy that guards
+    /// relationships passes. Entity-to-entity claims go through `materialize_claim` instead.
+    pub async fn accept_attribute_claim(
+        &self,
+        claim_id: &str,
+        reviewer: &str,
+    ) -> Result<(), MaterializeClaimError> {
+        if reviewer.trim().is_empty() {
+            return Err(MaterializeClaimError::EvidenceSpine(
+                "acceptance requires a non-empty reviewer identity".to_owned(),
+            ));
+        }
+        let mut transaction = self.pool.begin().await?;
+        let claim = sqlx::query_as::<_, MaterializableClaim>(
+            "SELECT id, subject_entity_id, predicate, object_entity_id, object_value, qualifiers, \
+                    valid_from, valid_to, recorded_at, retracted_at, evidence_class, status \
+             FROM evidence_claims WHERE id = $1 FOR UPDATE",
+        )
+        .bind(claim_id)
+        .fetch_optional(&mut *transaction)
+        .await?
+        .ok_or_else(|| {
+            MaterializeClaimError::EvidenceSpine(format!("claim {claim_id} does not exist"))
+        })?;
+        if claim.object_entity_id.is_some() || claim.object_value.is_none() {
+            return Err(MaterializeClaimError::EvidenceSpine(
+                "only claims that carry a value are accepted as attributes".to_owned(),
+            ));
+        }
+        if claim.retracted_at.is_some()
+            || matches!(claim.status.as_str(), "rejected" | "superseded")
+        {
+            return Err(MaterializeClaimError::EvidenceSpine(
+                "retracted or rejected claims cannot be accepted".to_owned(),
+            ));
+        }
+        let decision = evaluate_claim(&mut transaction, &claim, false).await?;
+        if !decision.accepted {
+            return Err(MaterializeClaimError::EvidenceSpine(
+                decision.reasons.join("; "),
+            ));
+        }
+        sqlx::query("UPDATE evidence_claims SET status = 'accepted' WHERE id = $1")
+            .bind(&claim.id)
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
     pub async fn materialize_claim(
         &self,
         claim_id: &str,
@@ -649,7 +699,10 @@ impl Database {
         .fetch_optional(&mut *transaction)
         .await?
         .ok_or_else(|| {
-            MaterializeClaimError::EvidenceSpine(format!("claim {claim_id:?} does not exist"))
+            MaterializeClaimError::EvidenceSpine(format!(
+                "claim {} does not exist",
+                python_str_repr(claim_id)
+            ))
         })?;
         let Some(object_entity_id) = claim.object_entity_id.as_deref() else {
             return Err(MaterializeClaimError::EvidenceSpine(
@@ -759,8 +812,47 @@ impl Database {
     }
 }
 
+/// Python's `repr()` of a `str`, as FastAPI's `{claim_id!r}` messages render it.
+fn python_str_repr(value: &str) -> String {
+    let quote = if value.contains('\'') && !value.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut output = String::with_capacity(value.len() + 2);
+    output.push(quote);
+    for character in value.chars() {
+        match character {
+            '\\' => output.push_str("\\\\"),
+            '\n' => output.push_str("\\n"),
+            '\r' => output.push_str("\\r"),
+            '\t' => output.push_str("\\t"),
+            other if other == quote => {
+                output.push('\\');
+                output.push(other);
+            }
+            other if (other as u32) < 0x20 || other as u32 == 0x7f => {
+                output.push_str(&format!("\\x{:02x}", other as u32));
+            }
+            other => output.push(other),
+        }
+    }
+    output.push(quote);
+    output
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn python_str_repr_matches_python_quoting_and_escapes() {
+        use super::python_str_repr;
+        assert_eq!(python_str_repr("claim_x"), "'claim_x'");
+        assert_eq!(python_str_repr("it's"), "\"it's\"");
+        assert_eq!(python_str_repr("a'b\"c"), "'a\\'b\"c'");
+        assert_eq!(python_str_repr("a\\b\n\t"), "'a\\\\b\\n\\t'");
+        assert_eq!(python_str_repr("\u{1}"), "'\\x01'");
+    }
+
     use super::{compare_relationship, MaterializableClaim, RelationshipCandidate};
     use chrono::NaiveDateTime;
     use serde_json::json;

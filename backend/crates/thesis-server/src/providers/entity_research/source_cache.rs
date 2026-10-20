@@ -8,9 +8,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use thesis_api::entity_research::{
     SourceReporterSummary, SourceResearchResponse, SourceResearchValue,
+    SOURCE_PROFILE_CACHE_SCHEMA_VERSION,
 };
 
-const SOURCE_PROFILE_CACHE_SCHEMA_VERSION: u64 = 4;
 const DEFAULT_SOURCE_CACHE_DIR: &str = "/tmp/thesis_source_research_cache";
 const DEFAULT_SOURCE_CACHE_TTL_HOURS: i64 = 168;
 
@@ -242,14 +242,16 @@ mod tests {
         let cache = SourceProfileFileCache::new(directory.clone(), 168);
         let response = source_response("Reuters");
         cache.save(&response);
-        let cached = cache.load("reuters").expect("schema-4 cache should load");
+        let cached = cache
+            .load("reuters")
+            .expect("current cache schema should load");
         assert!(cached.cached);
         assert_eq!(cached.name, "Reuters");
 
         let path = directory.join("reuters.json");
         let mut value: serde_json::Value =
             serde_json::from_slice(&fs::read(&path).expect("saved cache")).expect("JSON");
-        value["cache_schema_version"] = json!(3);
+        value["cache_schema_version"] = json!(5);
         fs::write(&path, serde_json::to_vec(&value).expect("JSON bytes")).expect("rewrite");
         assert!(cache.load("Reuters").is_none());
         let _ = fs::remove_dir_all(directory);

@@ -98,6 +98,11 @@ pub trait SemanticSearchProvider: Send + Sync {
     fn is_configured(&self) -> bool {
         true
     }
+    /// Why the provider cannot search right now, shown in the 503 response. `None` keeps the
+    /// generic message.
+    fn unavailable_reason(&self) -> Option<String> {
+        None
+    }
 }
 
 /// State needed by the semantic-search route.
@@ -236,13 +241,23 @@ pub(crate) async fn semantic_search(
         Ok(request) => request,
         Err(error) => return error.into_response(),
     };
-    let Some(provider) = state.provider.filter(|provider| provider.is_configured()) else {
-        return (
+    let unavailable = |detail: String| {
+        (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"detail": "Vector store is not available"})),
+            Json(json!({ "detail": detail })),
         )
-            .into_response();
+            .into_response()
     };
+    let Some(provider) = state.provider else {
+        return unavailable("Vector store is not available".to_owned());
+    };
+    if !provider.is_configured() {
+        return unavailable(
+            provider
+                .unavailable_reason()
+                .unwrap_or_else(|| "Vector store is not available".to_owned()),
+        );
+    }
     let query = request.query.clone();
     let snapshot = match provider.search(request).await {
         Ok(snapshot) => snapshot,
@@ -692,6 +707,44 @@ mod tests {
             .expect("response");
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
+    struct LoadingProvider;
+
+    impl SemanticSearchProvider for LoadingProvider {
+        fn search(
+            &self,
+            _request: super::SemanticSearchRequest,
+        ) -> SearchFuture<SemanticSearchSnapshot> {
+            Box::pin(async { Ok(SemanticSearchSnapshot::default()) })
+        }
+
+        fn is_configured(&self) -> bool {
+            false
+        }
+
+        fn unavailable_reason(&self) -> Option<String> {
+            Some("the embedding model is still loading".to_owned())
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unconfigured_provider_can_explain_why_in_the_503() {
+        let router = super::router(state(Some(Arc::new(LoadingProvider))));
+        let response = router
+            .oneshot(
+                Request::get("/api/search/semantic?query=climate")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        let payload: Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(payload["detail"], "the embedding model is still loading");
+    }
+
     #[tokio::test]
     async fn configured_provider_unavailable_error_is_internal_not_503() {
         let router = super::router(state(Some(Arc::new(CapturedProvider {

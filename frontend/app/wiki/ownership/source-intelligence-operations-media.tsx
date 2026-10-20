@@ -7,22 +7,31 @@ import type { DeepReadonly } from "@/lib/deep-readonly";
 const MediaTab = ({
   selectedSourceProfile,
   selectedSourceName,
+  indexingError,
   indexingSource,
   onIndex,
 }: Readonly<{
   selectedSourceProfile: DeepReadonly<WikiSourceProfile> | null;
   selectedSourceName: string | null;
+  indexingError: string | null;
   indexingSource: boolean;
   onIndex: () => void;
 }>) => (
-  <div className="grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
-    <MediaSummaryColumn
-      profile={selectedSourceProfile}
-      selectedSourceName={selectedSourceName}
-      indexingSource={indexingSource}
-      onIndex={onIndex}
-    />
-    <MediaFactsColumn profile={selectedSourceProfile} />
+  <div className="space-y-3">
+    {indexingError !== null && (
+      <p className="rounded-lg border border-red-400/20 bg-red-950/30 p-3 text-sm text-red-100" role="alert">
+        Could not queue source indexing: {indexingError}
+      </p>
+    )}
+    <div className="grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
+      <MediaSummaryColumn
+        profile={selectedSourceProfile}
+        selectedSourceName={selectedSourceName}
+        indexingSource={indexingSource}
+        onIndex={onIndex}
+      />
+      <MediaFactsColumn profile={selectedSourceProfile} />
+    </div>
   </div>
 );
 
@@ -94,9 +103,9 @@ const MediaCardHeader = ({
 
 const indexButtonLabel = (indexingSource: boolean): string => {
   if (indexingSource) {
-    return "Indexing...";
+    return "Queueing…";
   }
-  return "Index source";
+  return "Queue source index";
 };
 
 const DossierSectionsCard = ({

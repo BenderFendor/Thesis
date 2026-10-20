@@ -1,6 +1,5 @@
 use super::super::{
-    router, ConfidenceLevel, VerificationConfig, VerificationFuture, VerificationProvider,
-    VerificationState,
+    router, VerificationConfig, VerificationFuture, VerificationProvider, VerificationState,
 };
 use super::{
     config, fixture_result, FailingCache, LocalExpiredCache, LocalWorkspaceScheduler,
@@ -58,8 +57,6 @@ impl VerificationProvider for TwoClaimProvider {
         let mut second_claim = result.verified_claims[0].clone();
         second_claim.id = "fixture-claim-2".to_owned();
         second_claim.claim_text = "A second court-related claim.".to_owned();
-        second_claim.confidence = 0.6;
-        second_claim.confidence_level = ConfidenceLevel::Medium;
         result.verified_claims.push(second_claim);
         Box::pin(async move { Ok(result) })
     }
@@ -74,8 +71,6 @@ impl VerificationProvider for EmptyProvider {
         _config: VerificationConfig,
     ) -> VerificationFuture<super::super::VerificationResult> {
         let mut result = fixture_result(request.query, "https://reuters.com/story");
-        result.overall_confidence = 0.0;
-        result.overall_confidence_level = ConfidenceLevel::VeryLow;
         result.verified_claims.clear();
         result.sources.clear();
         Box::pin(async move { Ok(result) })
@@ -120,8 +115,10 @@ async fn production_router_serves_result_json_and_expired_cache_operations() {
     let (status, formatted) = super::response_json(response).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(formatted["summary"]["total_claims"], 2);
-    assert_eq!(formatted["summary"]["high_confidence"], 1);
-    assert_eq!(formatted["summary"]["medium_confidence"], 1);
+    assert_eq!(formatted["summary"]["with_related_sources"], 2);
+    assert_eq!(formatted["summary"]["without_related_sources"], 0);
+    assert_eq!(formatted["summary"]["total_sources"], 1);
+    assert!(formatted["claims"][0].get("confidence").is_none());
     assert_eq!(
         formatted["claims"][1]["text"],
         "A second court-related claim."

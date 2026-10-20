@@ -6,7 +6,8 @@ use external_search::{
     is_ddg_challenge, normalize_gdelt_articles, parse_duckduckgo_results, read_limited_body,
 };
 use retrieval::{
-    article_record_to_value, ArticleDeduper, NewsResearchProviderImpl, RetrievalResult,
+    article_record_to_value, internal_search_matches, ArticleDeduper, NewsResearchProviderImpl,
+    RetrievalResult,
 };
 use stream::ProviderStreamState;
 
@@ -16,19 +17,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::{Body, Bytes};
-use chrono::{NaiveDateTime, Utc};
+use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use reqwest::Url;
 use serde_json::{json, Map, Value};
-use thesis_api::chroma::{ChromaInclude, ChromaQueryRequest, ChromaUpsertRequest};
 use thesis_api::news_research::{
     NewsResearchError, NewsResearchFuture, NewsResearchProvider, NewsResearchResponse,
     NewsResearchState, NewsResearchStreamRequest, ResearchAgentInput, ResearchArticleSnapshot,
     ResearchModelCatalog, ResearchModelOption, ThinkingStep,
 };
-use thesis_db::{Database, SearchArticleRecord};
+use thesis_db::{Database, ResearchDocumentWrite};
 use thesis_ingest::article_analysis::extract_article_response;
+use thesis_search::vector::Embedder;
 use tracing::warn;
+
+use crate::embedder::MODEL_NAME;
+use crate::embedding_job::SearchIndex;
 
 use super::chat::{
     ChatCompletion, ChatCompletionRequest, ChatCompletionStream, ChatMessage, ChatRole,
@@ -78,13 +82,18 @@ const NEWS_SEARCH_TOOL_DESCRIPTION: &str =
     "Search GDELT first and fall back to DuckDuckGo news for current stories.";
 const FETCH_ARTICLE_TOOL_DESCRIPTION: &str = "Read an article URL returned by search. Uses stored archive text first. Returns source URL, title and text for citation and comparison. Publisher retrieval is used when no archive text exists; errors mean the article was not read. Compare specific claims and framing, not assumed outlet positions.";
 const RAG_INDEX_TOOL_DESCRIPTION: &str =
-    "Persist fresh documents into the vector store for future internal search.";
+    "Persist cited documents in the native research archive for future internal search.";
 
 pub(crate) fn build_news_research_state(
     database: Database,
     clients: &ProviderClients,
+    search: SearchIndex,
 ) -> NewsResearchState {
-    NewsResearchState::with_provider(NewsResearchProviderImpl::new(database, clients.clone()))
+    NewsResearchState::with_provider(NewsResearchProviderImpl::new(
+        database,
+        clients.clone(),
+        search,
+    ))
 }
 
 impl NewsResearchProvider for NewsResearchProviderImpl {
@@ -156,6 +165,25 @@ fn value_to_string(value: &Value) -> String {
         Value::String(value) => value.clone(),
         _ => value.to_string(),
     }
+}
+fn research_document_string(
+    object: &Map<String, Value>,
+    metadata: &Map<String, Value>,
+    keys: &[&str],
+) -> Option<String> {
+    for key in keys {
+        for fields in [object, metadata] {
+            if let Some(value) = fields
+                .get(*key)
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            {
+                return Some(value.to_owned());
+            }
+        }
+    }
+    None
 }
 
 fn take_chars(value: &str, limit: usize) -> String {
@@ -1158,6 +1186,20 @@ impl ResearchAgent {
             self.internal_search_hits = 0;
             return Ok(Vec::new());
         }
+        let mut matches = match internal_search_matches(
+            &self.provider.database,
+            &self.provider.search,
+            query,
+            top_k,
+        )
+        .await
+        {
+            Ok(matches) => matches,
+            Err(error) => {
+                warn!(%error, "news research native internal search failed; using database and cached retrieval");
+                Vec::new()
+            }
+        };
         let records = match self
             .provider
             .database
@@ -1166,11 +1208,18 @@ impl ResearchAgent {
         {
             Ok(records) => records,
             Err(error) => {
-                warn!(%error, "news research internal DB search failed; using cached retrieval");
+                warn!(%error, "news research internal DB search failed; using native and cached retrieval");
                 Vec::new()
             }
         };
-        let matches = if records.is_empty() {
+        matches.extend(records.iter().map(|record| {
+            let mut article = article_record_to_value(record);
+            if let Some(object) = article.as_object_mut() {
+                object.insert("retrieval_method".to_owned(), json!("keyword_postgres"));
+            }
+            article
+        }));
+        if matches.is_empty() {
             let mut ranked = self
                 .articles
                 .iter()
@@ -1178,32 +1227,16 @@ impl ResearchAgent {
                 .filter(|(score, _)| *score > 0)
                 .collect::<Vec<_>>();
             ranked.sort_by_key(|entry| std::cmp::Reverse(entry.0));
-            let cached = if ranked.is_empty() {
-                self.articles
-                    .iter()
-                    .take(top_k)
-                    .cloned()
-                    .collect::<Vec<_>>()
+            matches = if ranked.is_empty() {
+                self.articles.iter().take(top_k).cloned().collect()
             } else {
                 ranked
                     .into_iter()
                     .take(top_k)
                     .map(|(_, article)| article)
-                    .collect::<Vec<_>>()
+                    .collect()
             };
-            cached
-        } else {
-            records
-                .iter()
-                .map(|record| {
-                    let mut article = article_record_to_value(record);
-                    if let Some(object) = article.as_object_mut() {
-                        object.insert("retrieval_method".to_owned(), json!("keyword_postgres"));
-                    }
-                    article
-                })
-                .collect::<Vec<_>>()
-        };
+        }
         let mut deduper = ArticleDeduper::new(top_k);
         deduper.add_bucket(&matches);
         let matches = deduper.finish();
@@ -1444,86 +1477,115 @@ impl ResearchAgent {
             let Some(object) = document.as_object() else {
                 continue;
             };
-            let content = ["content", "text"]
-                .iter()
-                .find_map(|key| truthy_string(object.get(*key)))
-                .map(|value| take_chars(&value, INTERNAL_ARTICLE_CHARS));
-            let Some(content) = content.filter(|content| !content.trim().is_empty()) else {
-                continue;
-            };
-            let mut metadata = object
+            let metadata_source = object
                 .get("metadata")
                 .and_then(Value::as_object)
                 .cloned()
                 .unwrap_or_default();
+            let mut metadata = metadata_source.clone();
             for (key, value) in object {
-                if !matches!(key.as_str(), "content" | "text" | "metadata")
-                    && matches!(value, Value::String(_) | Value::Number(_) | Value::Bool(_))
-                {
+                if !matches!(key.as_str(), "metadata" | "content" | "text") {
                     metadata.entry(key.clone()).or_insert_with(|| value.clone());
                 }
             }
+            let content = research_document_string(object, &metadata_source, &["content", "text"])
+                .map(|content| take_chars(content.trim(), INTERNAL_ARTICLE_CHARS));
+            let Some(content) = content.filter(|content| !content.is_empty()) else {
+                continue;
+            };
+            let Some(title) = research_document_string(object, &metadata_source, &["title"])
+                .filter(|v| !v.is_empty())
+            else {
+                continue;
+            };
+            let Some(raw_url) =
+                research_document_string(object, &metadata_source, &["url", "link"])
+            else {
+                continue;
+            };
+            let Ok(mut parsed_url) = Url::parse(raw_url.trim()) else {
+                continue;
+            };
+            if !matches!(parsed_url.scheme(), "http" | "https") || parsed_url.host_str().is_none() {
+                continue;
+            }
+            parsed_url.set_fragment(None);
+            let url = parsed_url.to_string().trim_end_matches('/').to_owned();
+            let source = research_document_string(
+                object,
+                &metadata_source,
+                &["source", "publisher", "outlet"],
+            );
+            let published_at = research_document_string(
+                object,
+                &metadata_source,
+                &["published_at", "published", "date"],
+            )
+            .and_then(|value| DateTime::parse_from_rfc3339(&value).ok())
+            .map(|date| date.with_timezone(&Utc));
             metadata
-                .entry("summary".to_owned())
-                .or_insert_with(|| Value::String(take_chars(&content, ARTICLE_SUMMARY_CHARS)));
+                .entry("url".to_owned())
+                .or_insert_with(|| json!(url));
             metadata
                 .entry("title".to_owned())
-                .or_insert_with(|| json!("External Article"));
-            metadata.retain(|_, value| {
-                matches!(value, Value::String(_) | Value::Number(_) | Value::Bool(_))
-            });
-            entries.push((document.clone(), content, metadata));
+                .or_insert_with(|| json!(title));
+            metadata
+                .entry("summary".to_owned())
+                .or_insert_with(|| json!(take_chars(&content, ARTICLE_SUMMARY_CHARS)));
+            entries.push((url, title, content, source, published_at, metadata));
         }
         if entries.is_empty() {
             return Ok(0);
         }
-        let content = entries
-            .iter()
-            .map(|(_, content, _)| content.clone())
-            .collect::<Vec<_>>();
-        let embedded = self
-            .provider
-            .clients
-            .embedding
-            .embed(&content, 32)
-            .await
-            .map_err(|error| error.to_string())?;
-        if embedded.embeddings.len() != entries.len() {
-            return Err("embedding service returned an incomplete batch".to_owned());
+        if let Some(reason) = self.provider.search.embedder.unavailable_reason() {
+            return Err(format!("native embedding model unavailable: {reason}"));
         }
-        let ids = entries
+        let embedding_texts = entries
             .iter()
-            .map(|(document, content, metadata)| {
-                let identity = metadata
-                    .get("url")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-                    .or_else(|| article_url(document))
-                    .unwrap_or_else(|| content.clone());
-                format!("article_{}", numeric_article_id(&identity))
-            })
+            .map(|(_, title, content, _, _, _)| take_chars(&format!("{title}. {content}"), 600))
             .collect::<Vec<_>>();
-        let metadatas = entries
-            .into_iter()
-            .map(|(_, _, metadata)| Some(metadata))
-            .collect::<Vec<_>>();
-        let indexed_count = metadatas.len();
-        let collection = self
+        let vectors = self
             .provider
-            .clients
-            .chroma
-            .get_collection()
+            .search
+            .embedder
+            .embed(&embedding_texts)
             .await
             .map_err(|error| error.to_string())?;
-        collection
-            .upsert(ChromaUpsertRequest {
-                ids,
-                embeddings: embedded.embeddings,
-                metadatas: Some(metadatas),
-                documents: Some(content.into_iter().map(Some).collect()),
-            })
+        if vectors.len() != entries.len() {
+            return Err("native embedder returned an incomplete batch".to_owned());
+        }
+        let writes = entries
+            .into_iter()
+            .zip(vectors)
+            .map(
+                |((url, title, content, source, published_at, metadata), vector)| {
+                    ResearchDocumentWrite {
+                        url,
+                        title,
+                        content,
+                        source,
+                        published_at,
+                        metadata: Value::Object(metadata),
+                        model: MODEL_NAME.to_owned(),
+                        vector,
+                    }
+                },
+            )
+            .collect::<Vec<_>>();
+        let records = self
+            .provider
+            .database
+            .upsert_research_documents(&writes)
             .await
             .map_err(|error| error.to_string())?;
+        let indexed_count = records.len();
+        self.provider
+            .search
+            .index_research_documents(&records)
+            .await
+            .map_err(|error| {
+                format!("documents persisted but in-memory indexing failed: {error}")
+            })?;
         Ok(indexed_count)
     }
 
@@ -2228,18 +2290,6 @@ fn normalize_url(url: &str) -> String {
             parsed.to_string().trim_end_matches('/').to_owned()
         })
         .unwrap_or_else(|_| url.trim().trim_end_matches('/').to_lowercase())
-}
-
-fn stable_hash(value: &str) -> String {
-    let hash = value.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-    });
-    format!("{hash:016x}")
-}
-
-fn numeric_article_id(identity: &str) -> i64 {
-    let value = u64::from_str_radix(&stable_hash(identity), 16).unwrap_or(1);
-    (value & i64::MAX as u64).max(1) as i64
 }
 
 #[cfg(test)]

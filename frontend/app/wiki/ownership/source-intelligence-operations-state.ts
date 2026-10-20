@@ -13,6 +13,7 @@ import {
   runParserTest,
 } from "./source-intelligence-operations-helpers";
 import type {
+  NormalizedErrorEvent,
   OperationsContentProps,
   OperationsPanelProps,
   ParserResult,
@@ -27,7 +28,7 @@ interface OperationsQueryState {
   readonly latencyValues: readonly (number | undefined)[];
   readonly modelSuccessCount: number;
   readonly modelFailureCount: number;
-  readonly recentErrorEvents: ReturnType<typeof buildRecentErrorEvents>;
+  readonly recentErrorEvents: readonly NormalizedErrorEvent[];
 }
 
 interface OperationsHandlerState {
@@ -43,7 +44,26 @@ interface OperationsViewState {
   readonly content: OperationsContentProps;
 }
 
-const useParserState = () => {
+interface ParserState {
+  readonly articleResult: ParserResult | null;
+  readonly articleUrl: string;
+  readonly indexingError: string | null;
+  readonly indexingSource: boolean;
+  readonly rssResult: ParserResult | null;
+  readonly rssUrl: string;
+  readonly setArticleResult: (value: ParserResult | null) => void;
+  readonly setArticleUrl: (value: string) => void;
+  readonly setIndexingError: (value: string | null) => void;
+  readonly setIndexingSource: (value: boolean) => void;
+  readonly setRssResult: (value: ParserResult | null) => void;
+  readonly setRssUrl: (value: string) => void;
+  readonly setTestingArticle: (value: boolean) => void;
+  readonly setTestingFeed: (value: boolean) => void;
+  readonly testingArticle: boolean;
+  readonly testingFeed: boolean;
+}
+
+const useParserState = (): ParserState => {
   const [rssUrl, setRssUrl] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
   const [rssResult, setRssResult] = useState<ParserResult | null>(null);
@@ -51,14 +71,17 @@ const useParserState = () => {
   const [testingFeed, setTestingFeed] = useState(false);
   const [testingArticle, setTestingArticle] = useState(false);
   const [indexingSource, setIndexingSource] = useState(false);
+  const [indexingError, setIndexingError] = useState<string | null>(null);
   return {
     articleResult,
     articleUrl,
+    indexingError,
     indexingSource,
     rssResult,
     rssUrl,
     setArticleResult,
     setArticleUrl,
+    setIndexingError,
     setIndexingSource,
     setRssResult,
     setRssUrl,
@@ -69,7 +92,6 @@ const useParserState = () => {
   };
 };
 
-type ParserState = Readonly<ReturnType<typeof useParserState>>;
 
 const useOperationsQueries = (
   activeTab: WorkspaceTab,
@@ -116,36 +138,35 @@ const useOperationsHandlers = ({
   rssUrl: string;
   parser: Readonly<ParserState>;
 }>): OperationsHandlerState => {
-  const { setArticleResult, setTestingArticle, setRssResult, setTestingFeed, setIndexingSource } =
-    parser;
   const handleIndex = useCallback(() => {
     void indexSource({
       onRefreshAll,
       onSourceProfileRefresh,
-      setIndexing: setIndexingSource,
+      setIndexing: parser.setIndexingSource,
+      setIndexingError: parser.setIndexingError,
       sourceName: selectedSourceName,
     });
-  }, [onRefreshAll, onSourceProfileRefresh, selectedSourceName, setIndexingSource]);
+  }, [onRefreshAll, onSourceProfileRefresh, selectedSourceName, parser.setIndexingError, parser.setIndexingSource]);
   const handleTestArticle = useCallback(() => {
     void runParserTest({
       endpoint: "/debug/parser/test/article",
       failureMessage: "Article test failed",
       parseResponse: parseArticleParserResponse,
-      setResult: setArticleResult,
-      setTesting: setTestingArticle,
+      setResult: parser.setArticleResult,
+      setTesting: parser.setTestingArticle,
       url: articleUrl,
     });
-  }, [articleUrl, setArticleResult, setTestingArticle]);
+  }, [articleUrl, parser.setArticleResult, parser.setTestingArticle]);
   const handleTestFeed = useCallback(() => {
     void runParserTest({
       endpoint: "/debug/parser/test/rss",
       failureMessage: "Feed test failed",
       parseResponse: parseRssParserResponse,
-      setResult: setRssResult,
-      setTesting: setTestingFeed,
+      setResult: parser.setRssResult,
+      setTesting: parser.setTestingFeed,
       url: rssUrl,
     });
-  }, [rssUrl, setRssResult, setTestingFeed]);
+  }, [rssUrl, parser.setRssResult, parser.setTestingFeed]);
   return { handleIndex, handleTestArticle, handleTestFeed };
 };
 
@@ -170,6 +191,7 @@ const useOperationsState = (props: Readonly<OperationsPanelProps>): OperationsVi
       cacheStatus: props.cacheStatus,
       errors: queries.recentErrorEvents,
       failureCount: queries.modelFailureCount,
+      indexingError: parser.indexingError,
       indexingSource: parser.indexingSource,
       latencyValues: queries.latencyValues,
       llmEntries: queries.llmEntries,

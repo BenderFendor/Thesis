@@ -1,4 +1,8 @@
 //! Pure evidence acceptance rules shared by the Rust service and PyO3 bridge.
+pub mod category;
+pub mod clean_room;
+pub mod corpus;
+pub mod mentions;
 pub mod ownership;
 
 use std::sync::OnceLock;
@@ -302,7 +306,7 @@ mod tests {
     #[test]
     fn policy_catalog_is_versioned_and_sorted() {
         let rows = policies();
-        assert_eq!(rows.len(), 34);
+        assert_eq!(rows.len(), 37);
         assert!(rows
             .windows(2)
             .all(|pair| pair[0].predicate < pair[1].predicate));
@@ -321,6 +325,34 @@ mod tests {
         assert!(decision.reasons.contains(
             &"catalog or generated evidence cannot establish an accepted fact".to_owned()
         ));
+    }
+
+    #[test]
+    fn funding_claims_accept_only_documented_evidence_classes() {
+        for predicate in ["funded_by", "revenue_share", "source_of_income"] {
+            let cited = evaluate_acceptance(
+                predicate,
+                &[observation(
+                    "obs-1",
+                    "wikidata_referenced_statement",
+                    "doc-1",
+                )],
+                false,
+            );
+            let assessment = evaluate_acceptance(
+                predicate,
+                &[observation("obs-2", "third_party_assessment", "doc-2")],
+                false,
+            );
+            assert!(
+                cited.accepted,
+                "{predicate} should accept a cited statement"
+            );
+            assert!(
+                !assessment.accepted,
+                "{predicate} must not accept an assessment as proof"
+            );
+        }
     }
 
     #[test]

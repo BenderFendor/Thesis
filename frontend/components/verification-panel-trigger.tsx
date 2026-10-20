@@ -1,7 +1,6 @@
-import { ChevronDown, ChevronUp, Loader2, Shield } from "lucide-react";
+import { ChevronDown, ChevronUp, Link2, Loader2 } from "lucide-react";
 import { CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
-import { ConfidenceBadge } from "./confidence-badge";
 import type { ReadonlyVerificationResult } from "./verification-panel-types";
 
 interface VerificationPanelTriggerProps {
@@ -11,13 +10,12 @@ interface VerificationPanelTriggerProps {
 }
 
 const VerificationResultBadge = ({ result }: Readonly<{ result: ReadonlyVerificationResult }>) => (
-  <ConfidenceBadge
-    confidence={result.overall_confidence}
-    level={result.overall_confidence_level}
-    claimCount={result.verified_claims.length}
-    sourceCount={Object.keys(result.sources).length}
-    size="sm"
-  />
+  <span
+    aria-label={`${result.total_claims} research claims; ${result.with_related_sources} with related sources; ${result.without_related_sources} without related sources`}
+    className="rounded-full border border-white/10 px-2 py-1 text-[10px] text-muted-foreground"
+  >
+    {result.total_claims} claims · {result.with_related_sources} with sources
+  </span>
 );
 
 const VerificationTriggerStatus = ({
@@ -25,18 +23,23 @@ const VerificationTriggerStatus = ({
   result,
 }: Readonly<Pick<VerificationPanelTriggerProps, "isLoading" | "result">>) => (
   <div className="flex items-center gap-2">
-    <Shield className="w-4 h-4" />
-    <span className="font-medium">Verification</span>
+    <Link2 aria-hidden="true" className="h-4 w-4" />
+    <span className="font-medium">Source Cross-reference</span>
     {result !== null && <VerificationResultBadge result={result} />}
-    {isLoading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+    {isLoading && (
+      <span className="inline-flex items-center">
+        <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-muted-foreground" />
+        <span className="sr-only">Cross-referencing sources</span>
+      </span>
+    )}
   </div>
 );
 
 const VerificationChevron = ({ isOpen }: Readonly<{ isOpen: boolean }>) => {
   if (isOpen) {
-    return <ChevronUp className="w-4 h-4" />;
+    return <ChevronUp aria-hidden="true" className="w-4 h-4" />;
   }
-  return <ChevronDown className="w-4 h-4" />;
+  return <ChevronDown aria-hidden="true" className="w-4 h-4" />;
 };
 
 const VerificationTriggerButton = (props: Readonly<VerificationPanelTriggerProps>) => (

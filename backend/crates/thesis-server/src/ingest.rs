@@ -9,9 +9,10 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use thesis_api::cache_stream::{
     CacheRefreshObserver, CacheRefreshProvider, CacheSnapshot, CacheStreamError, CacheStreamState,
-    RefreshResult,
+    RefreshAdmission, RefreshResult,
 };
 use thesis_api::source_catalog::{configured_catalog, SourceCatalogEntry, SourceUrlValue};
+use thesis_db::{Database, JobRunStatus};
 use thesis_ingest::feed::parser::parse_sources;
 use thesis_ingest::feed::types::{ParseResult, ParsedArticle, SourceRequest, SourceStats};
 use thesis_ingest::refresh::{
@@ -20,6 +21,9 @@ use thesis_ingest::refresh::{
     MIN_POLL_INTERVAL_SECONDS,
 };
 use thesis_search::country_mentions::CountryAliases;
+
+use crate::jobs::{JobError, JobReport, JobSpec};
+use crate::persist::persist_cache;
 
 /// Launches detached RSS refresh workers for the cache stream.
 pub(crate) struct RssRefreshProvider {
@@ -64,15 +68,65 @@ pub(crate) fn next_refresh_delay(stats: &[Value]) -> Duration {
     Duration::from_secs(seconds.unsigned_abs())
 }
 
-/// Refresh at startup, then whenever the soonest source is due.
-pub(crate) async fn run_scheduler(state: CacheStreamState) {
-    loop {
-        if let Err(error) = state.trigger_refresh() {
-            tracing::warn!(?error, "scheduled RSS refresh was not admitted");
+/// One supervised RSS refresh: admit it, wait for the provider to finish, and report what the
+/// cache holds. The next run is due when the soonest source is.
+pub(crate) async fn rss_refresh_run(
+    state: CacheStreamState,
+    database: Database,
+) -> Result<JobReport, JobError> {
+    match state.trigger_refresh() {
+        Ok(RefreshAdmission::Started) => {}
+        Ok(RefreshAdmission::AlreadyRunning) => {
+            return Ok(JobReport::skipped("a refresh is already running"));
         }
-        tokio::time::sleep(next_refresh_delay(&state.snapshot().source_stats)).await;
+        Err(error) => {
+            return Err(JobError {
+                message: error.to_string(),
+                retryable: true,
+            });
+        }
     }
+    while state.status().update_in_progress {
+        tokio::time::sleep(REFRESH_POLL).await;
+    }
+    let stored = persist_cache(&state, &database)
+        .await
+        .map_err(|error| JobError {
+            message: format!("could not store refreshed articles: {error}"),
+            retryable: true,
+        })?;
+    let status = state.status();
+    let counts = json!({
+        "persisted": stored.persisted,
+        "byline_observations": stored.observations,
+        "skipped_undated": stored.skipped_undated,
+        "articles": status.total_articles,
+        "sources": status.total_sources,
+        "sources_working": status.sources_working,
+        "sources_with_errors": status.sources_with_errors,
+    });
+    let delay = next_refresh_delay(&state.snapshot().source_stats);
+    let mut report = JobReport::success(counts).next_run_in(delay);
+    if status.sources_with_errors > 0 {
+        report.status = JobRunStatus::Partial;
+        report.detail = Some(format!(
+            "{} sources reported errors",
+            status.sources_with_errors
+        ));
+    }
+    Ok(report)
 }
+
+const REFRESH_POLL: Duration = Duration::from_millis(250);
+
+pub(crate) const RSS_REFRESH_JOB: JobSpec = JobSpec {
+    name: "rss_refresh",
+    start_delay: Duration::ZERO,
+    every: Duration::from_secs(600),
+    timeout: Duration::from_secs(900),
+    backoff_initial: Duration::from_secs(30),
+    backoff_max: Duration::from_secs(600),
+};
 
 async fn refresh_once(
     state: &CacheStreamState,
@@ -143,12 +197,17 @@ fn build_article(
     aliases: &CountryAliases,
 ) -> Value {
     let authors = clean_strings(&item.authors);
-    let category = item
+    // The article category is the catalog's controlled vocabulary. A feed's own `<category>` is
+    // free-form (ids, issue names, topics), so it is kept as a tag instead.
+    let category = source_info.map_or_else(|| "general".to_owned(), |entry| entry.category.clone());
+    let tags = item
         .category
-        .clone()
-        .filter(|category| !category.is_empty())
-        .or_else(|| source_info.map(|entry| entry.category.clone()))
-        .unwrap_or_else(|| "general".to_owned());
+        .as_deref()
+        .map(str::trim)
+        .filter(|tag| !tag.is_empty())
+        .map(str::to_owned)
+        .into_iter()
+        .collect::<Vec<_>>();
     json!({
         "id": null,
         "title": item.title,
@@ -160,6 +219,7 @@ fn build_article(
         "authors": authors,
         "author_urls": clean_strings(&item.author_urls),
         "category": category,
+        "tags": tags,
         "country": source_info.map(|entry| entry.country.as_str()),
         "image": normalize_article_image(item.image.as_deref(), &item.link),
         "mentioned_countries": aliases.extract_article(
@@ -190,7 +250,7 @@ fn articles_by_source(
     grouped
 }
 
-fn parse_published(value: &str) -> Option<DateTime<Utc>> {
+pub(crate) fn parse_published(value: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(value)
         .or_else(|_| DateTime::parse_from_rfc2822(value))
         .ok()

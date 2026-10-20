@@ -7,7 +7,7 @@ use thesis_api::entity_research::{
     SourceResearchValue, StringMap,
 };
 use thesis_db::Database;
-use thesis_ingest::cleaner::clean_html;
+use thesis_ingest::policy_pages::{scan_policy_page, PolicyMention};
 
 use crate::providers::SafeHttpFetcher;
 
@@ -142,6 +142,7 @@ struct OfficialPage {
     label: String,
     url: String,
     summary: String,
+    mentions: Vec<PolicyMention>,
 }
 
 #[derive(Default)]
@@ -217,8 +218,8 @@ async fn fetch_official_pages(fetcher: &SafeHttpFetcher, website: &Url) -> Vec<O
             let Some((html, final_url)) = get_html(fetcher, url.as_str()).await else {
                 continue;
             };
-            let summary = clean_html(&html);
-            if summary.chars().count() < 80
+            let scan = scan_policy_page(&final_url, &html);
+            if scan.text.chars().count() < 80
                 || seen_urls.contains(&final_url)
                 || !is_official_host(&final_url, Some(website.as_str()))
                 || !official_page_url_matches(label, &final_url)
@@ -229,7 +230,8 @@ async fn fetch_official_pages(fetcher: &SafeHttpFetcher, website: &Url) -> Vec<O
             pages.push(OfficialPage {
                 label: (*label).to_owned(),
                 url: final_url,
-                summary: summary.chars().take(420).collect(),
+                summary: scan.text.chars().take(420).collect(),
+                mentions: scan.mentions,
             });
             break;
         }
@@ -577,171 +579,47 @@ fn normalize_supply_domain(value: &str) -> Option<String> {
 }
 
 fn build_policy_summary(pages: &[OfficialPage]) -> Option<Value> {
-    if pages.is_empty() {
-        return None;
-    }
-    const SIGNALS: &[(&str, &str, &[&str])] = &[
-        (
-            "editorial_independence",
-            "Editorial independence",
-            &[
-                "editorial independence",
-                "editorially independent",
-                "independent journalism",
-                "independent newsroom",
-            ],
-        ),
-        (
-            "ethics_standards",
-            "Ethics or standards",
-            &[
-                "ethics",
-                "code of conduct",
-                "standards",
-                "accuracy",
-                "fairness",
-            ],
-        ),
-        (
-            "corrections_process",
-            "Corrections process",
-            &[
-                "correction",
-                "corrections",
-                "correct errors",
-                "clarification",
-                "clarifications",
-                "update",
-                "updated",
-            ],
-        ),
-        (
-            "ownership_disclosure",
-            "Ownership disclosure",
-            &[
-                "ownership",
-                "owned by",
-                "parent company",
-                "parent organization",
-                "subsidiary",
-                "subsidiaries",
-            ],
-        ),
-        (
-            "funding_disclosure",
-            "Funding disclosure",
-            &[
-                "funded by",
-                "funding",
-                "donor",
-                "donors",
-                "grant",
-                "grants",
-                "advertising revenue",
-            ],
-        ),
-        (
-            "staff_or_bylines",
-            "Staff or byline disclosure",
-            &[
-                "masthead",
-                "staff",
-                "author",
-                "authors",
-                "reporter",
-                "reporters",
-                "contact",
-            ],
-        ),
-        (
-            "anonymous_sources_policy",
-            "Anonymous sources policy",
-            &[
-                "anonymous source",
-                "anonymous sources",
-                "unnamed source",
-                "unnamed sources",
-                "confidential sources",
-                "on background",
-            ],
-        ),
-        (
-            "ai_or_synthetic_media_policy",
-            "AI or synthetic media policy",
-            &[
-                "artificial intelligence",
-                "generative ai",
-                "ai-generated",
-                "synthetic media",
-            ],
-        ),
-        (
-            "conflicts_policy",
-            "Conflicts disclosure",
-            &[
-                "conflict of interest",
-                "conflicts of interest",
-                "disclosure",
-                "disclosures",
-                "recusal",
-            ],
-        ),
-    ];
-    let checked_pages: Vec<&OfficialPage> = pages
+    let checked_pages: Vec<_> = pages
         .iter()
         .filter(|page| !page.url.trim().is_empty() && !page.summary.trim().is_empty())
         .collect();
     if checked_pages.is_empty() {
         return None;
     }
-    let signals: Vec<Value> = SIGNALS
-        .iter()
-        .filter_map(|(signal_id, label, terms)| {
-            let mut sources = Vec::new();
-            let mut matched_terms = Vec::new();
-            for page in &checked_pages {
-                let normalized = normalize_text(&page.summary);
-                for term in *terms {
-                    if contains_phrase(&normalized, term) {
-                        if !sources.contains(&page.url) {
-                            sources.push(page.url.clone());
-                        }
-                        if !matched_terms.iter().any(|matched: &String| matched == term) {
-                            matched_terms.push((*term).to_owned());
-                        }
+    let mut signals = BTreeMap::<&str, Value>::new();
+    for page in &checked_pages {
+        for mention in &page.mentions {
+            let signal = signals.entry(mention.id).or_insert_with(|| {
+                json!({
+                    "id": mention.id,
+                    "label": mention.label,
+                    "status": "mentioned",
+                    "sources": [],
+                    "matched_terms": [],
+                    "evidence": [],
+                })
+            });
+            for (field, value) in [
+                ("sources", json!(page.url)),
+                ("matched_terms", json!(mention.matched_term)),
+                (
+                    "evidence",
+                    json!({"url": page.url, "excerpt": mention.excerpt}),
+                ),
+            ] {
+                if let Some(values) = signal[field].as_array_mut() {
+                    if !values.contains(&value) {
+                        values.push(value);
                     }
                 }
             }
-            (!sources.is_empty()).then(|| {
-                json!({
-                    "id": signal_id,
-                    "label": label,
-                    "status": "available",
-                    "sources": sources,
-                    "matched_terms": matched_terms,
-                })
-            })
-        })
-        .collect();
+        }
+    }
     Some(json!({
         "checked_pages": checked_pages.len(),
         "available_signals": signals.len(),
-        "signals": signals,
+        "signals": signals.into_values().collect::<Vec<_>>(),
     }))
-}
-
-fn normalize_text(text: &str) -> String {
-    text.split(|character: char| !character.is_ascii_alphanumeric())
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase()
-}
-
-fn contains_phrase(normalized_text: &str, phrase: &str) -> bool {
-    let padded_text = format!(" {normalized_text} ");
-    let padded_phrase = format!(" {} ", normalize_text(phrase));
-    padded_text.contains(&padded_phrase)
 }
 
 fn title_case_page_label(value: &str) -> String {
@@ -856,28 +734,6 @@ fn build_fields(
             citation_sources,
             None,
         );
-    }
-    if let Some(ads_txt) = &evidence.ads_txt {
-        let count = ads_txt
-            .get("authorized_sellers")
-            .and_then(Value::as_u64)
-            .unwrap_or_default();
-        if count > 0 {
-            let sources = ads_txt
-                .get("url")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .into_iter()
-                .collect::<Vec<_>>();
-            add_field(
-                &mut fields,
-                "funding",
-                "Ad supply evidence",
-                &format!("{count} authorized ad sellers"),
-                &sources,
-                None,
-            );
-        }
     }
     for (label, value) in [
         (
@@ -1490,7 +1346,7 @@ fn search_url(base: &str, query: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        contains_phrase, is_official_host, official_page_url_matches, parse_ads_txt, sellers_url,
+        is_official_host, official_page_url_matches, parse_ads_txt, sellers_url,
         supply_domain_matches, title_case_page_label,
     };
     use serde_json::json;
@@ -1559,11 +1415,22 @@ mod tests {
     }
 
     #[test]
-    fn policy_phrases_use_word_boundaries() {
-        assert!(contains_phrase(
-            "an ethics code of conduct applies",
-            "ethics"
-        ));
-        assert!(!contains_phrase("synthetic media", "ethic"));
+    fn generic_about_copy_does_not_establish_a_corrections_policy() {
+        let url = "https://publisher.example/about";
+        let scan = super::scan_policy_page(url, "<title>About</title><p>Updated hourly. Contact our staff for advertising and customer service.</p>");
+        let pages = [super::OfficialPage {
+            label: "about".to_owned(),
+            url: url.to_owned(),
+            summary: scan.text,
+            mentions: scan.mentions,
+        }];
+        let summary = super::build_policy_summary(&pages).expect("checked official page");
+        let signals = summary["signals"].as_array().expect("signals");
+        assert!(
+            signals
+                .iter()
+                .all(|signal| signal["id"] != "corrections_process"),
+            "generic updated text on an about page is not corrections evidence: {summary}"
+        );
     }
 }

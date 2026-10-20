@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 /// from it.
 #[derive(Clone, Debug, Deserialize)]
 pub struct SourceRequest {
-    /// Human-readable name of the source (e.g. "BBC News").
+    /// Human-readable name of the source (e.g. "BBC News"). clean-room-allow
     pub name: String,
     /// One or more feed URLs belonging to this source.
     pub urls: Vec<String>,

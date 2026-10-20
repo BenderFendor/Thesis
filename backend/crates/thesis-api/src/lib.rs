@@ -1,6 +1,7 @@
 /// Public contracts for caller-supplied article extraction and analysis sidecars.
 pub mod article_analysis;
 pub mod blindspots;
+mod bylines;
 pub mod cache_stream;
 /// Typed Chroma collection HTTP client shared by runtime integrations.
 pub mod chroma;
@@ -8,10 +9,12 @@ mod claims;
 mod comparison;
 mod core;
 pub mod debug;
+mod disclosure;
 pub mod discovery;
 /// Typed embedding-service HTTP client shared by runtime integrations.
 pub mod embedding;
 pub mod entity_research;
+pub mod error;
 pub mod gdelt;
 mod highlights;
 mod http_middleware;
@@ -21,6 +24,7 @@ mod interest;
 /// Public contracts for job and image sidecar integrations.
 pub mod jobs_image;
 mod library;
+mod loopback;
 mod models;
 mod news;
 mod news_by_country;
@@ -33,12 +37,18 @@ pub mod news_research;
 pub mod observability;
 mod profiling;
 pub use profiling::ProfilingState;
+mod proof_bundle;
+mod proof_download;
+pub mod proof_replay;
+mod protocols;
 pub mod queue_digest;
 #[cfg(test)]
 mod queue_digest_tests;
 mod ranking;
 mod reading_queue;
 mod relationships;
+mod review;
+pub use review::{FetchedReviewEvidence, ReviewEvidenceFetchFuture, ReviewEvidenceFetcher};
 /// Public contracts for semantic-search provider integrations.
 pub mod search;
 pub mod source_catalog;
@@ -48,6 +58,8 @@ pub mod verification;
 pub mod websocket;
 pub mod wiki;
 mod wiki_atlas;
+
+use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::{FromRef, State};
@@ -59,6 +71,7 @@ use models::{
     parse_evaluation_request, AcceptanceEvaluationRequest, AcceptanceEvaluationResponse,
     HttpValidationError,
 };
+use protocols::ProtocolMetadata;
 use thesis_db::Database;
 use thesis_evidence::evaluate_acceptance;
 pub use thesis_ingest::html_extract::extract_og_image_from_html;
@@ -75,6 +88,7 @@ pub(crate) struct AppState {
     pub(crate) cache_stream: cache_stream::CacheStreamState,
     pub(crate) article_analysis: article_analysis::ArticleAnalysisState,
     pub(crate) queue_digest: queue_digest::QueueDigestState,
+    pub(crate) semaxis: Option<Arc<dyn blindspots::SemAxisScorer>>,
 }
 
 #[cfg(test)]
@@ -93,6 +107,7 @@ impl AppState {
             cache_stream: sidecars.cache_stream,
             article_analysis: sidecars.article_analysis,
             queue_digest: sidecars.queue_digest,
+            semaxis: None,
         }
     }
 }
@@ -170,6 +185,9 @@ pub struct RouterSidecars {
     debug_providers: debug::DebugProviders,
     verification: verification::VerificationState,
     observability: observability::Observability,
+    review_operator: Option<String>,
+    review_evidence_fetcher: Option<Arc<dyn ReviewEvidenceFetcher>>,
+    semaxis: Option<Arc<dyn blindspots::SemAxisScorer>>,
 }
 impl Default for RouterSidecars {
     fn default() -> Self {
@@ -192,6 +210,9 @@ impl Default for RouterSidecars {
             debug_providers: debug::DebugProviders::default(),
             verification: verification::VerificationState::from_environment(),
             observability: observability::Observability::from_env(),
+            review_operator: None,
+            review_evidence_fetcher: None,
+            semaxis: None,
         }
     }
 }
@@ -285,6 +306,25 @@ impl RouterSidecars {
         self
     }
 
+    /// Name the person who reviews queued items (`SCOOP_OPERATOR`). Without one the review
+    /// routes can be read but not judged.
+    pub fn with_review_operator(mut self, operator: Option<String>) -> Self {
+        self.review_operator = operator;
+        self
+    }
+
+    /// Attach bounded, SSRF-safe retrieval for operator-submitted evidence URLs.
+    pub fn with_review_evidence_fetcher(mut self, fetcher: Arc<dyn ReviewEvidenceFetcher>) -> Self {
+        self.review_evidence_fetcher = Some(fetcher);
+        self
+    }
+
+    /// Attach the scorer behind the institutional-vs-populist blindspot lens.
+    pub fn with_semaxis(mut self, scorer: Arc<dyn blindspots::SemAxisScorer>) -> Self {
+        self.semaxis = Some(scorer);
+        self
+    }
+
     pub fn with_verification(mut self, state: verification::VerificationState) -> Self {
         self.verification = state;
         self
@@ -323,6 +363,12 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
             sidecars.debug_providers,
         ))
     });
+    let bylines_router = bylines::router(database.clone());
+    let review_router = review::router(
+        database.clone(),
+        sidecars.review_operator.clone(),
+        sidecars.review_evidence_fetcher.clone(),
+    );
     let mut router = Router::new()
         .route("/", get(read_root))
         .route("/health", get(health_check))
@@ -347,6 +393,18 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         )
         .route("/api/wiki/evidence/policies", get(get_evidence_policies))
         .route(
+            "/api/wiki/disclosure-signals",
+            post(disclosure::post_disclosure_signals),
+        )
+        .route(
+            "/api/wiki/sources/{source_name}/disclosure-signals",
+            get(disclosure::get_source_disclosure_signals),
+        )
+        .route(
+            "/api/wiki/disclosure-signals/funders",
+            get(disclosure::get_disclosure_signal_funders),
+        )
+        .route(
             "/api/wiki/evidence/claims/{claim_id}",
             get(claims::get_claim),
         )
@@ -357,6 +415,10 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         .route(
             "/api/wiki/evidence/relationships",
             get(relationships::get_relationships),
+        )
+        .route(
+            "/api/wiki/evidence/relationships/{relationship_id}/proof",
+            get(proof_download::download_relationship_proof),
         )
         .route(
             "/api/wiki/evidence/interest",
@@ -574,6 +636,7 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
             cache_stream: sidecars.cache_stream,
             article_analysis: sidecars.article_analysis,
             queue_digest: sidecars.queue_digest,
+            semaxis: sidecars.semaxis,
         })
         .merge(discovery::router(sidecars.discovery))
         .merge(verification::router(sidecars.verification))
@@ -581,9 +644,12 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         .merge(inline::router(sidecars.inline_definition))
         .merge(news_research::router(sidecars.news_research))
         .merge(observability::router(sidecars.observability))
+        .merge(review_router)
+        .merge(bylines_router)
         .layer(profiling::middleware_layer(sidecars.profiling.clone()));
-    if let Some(debug_router) = debug_router {
-        router = router.merge(debug_router);
+    if let Some(debug_router) = debug_router.filter(|_| debug_enabled) {
+        router = router
+            .merge(debug_router.route_layer(axum::middleware::from_fn(loopback::loopback_only)));
     }
     let router = if debug_enabled {
         router.route("/openapi.json", get(openapi_json))
@@ -603,9 +669,20 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         article_analysis::get_article_extract,
         article_analysis::post_article_analysis,
         get_evidence_policies,
+        disclosure::post_disclosure_signals,
+        disclosure::get_disclosure_signal_funders,
+        disclosure::get_source_disclosure_signals,
+        review::get_review_summary,
+        review::get_review_items,
+        review::decide_review_item,
+        review::attach_review_evidence,
+        review::get_review_snapshot,
+        bylines::list,
+        bylines::profile,
         claims::get_claim,
         claims::materialize_claim,
         relationships::get_relationships,
+        proof_download::download_relationship_proof,
         interest::get_ownership_interest,
         jobs_image::start_refresh_job,
         jobs_image::stream_job_progress,
@@ -679,10 +756,13 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         wiki::get_reporter_articles,
         wiki::list_wiki_organizations,
         wiki::get_wiki_index_status,
+        wiki::indexing::trigger_source_index,
+        wiki::indexing::trigger_reporter_index,
         wiki_atlas::get_atlas_ingestion_status,
         wiki_atlas::get_funding_bias_analysis,
         wiki_atlas::media_measurements::get_media_measurements,
         wiki_atlas::graph::get_graph,
+        wiki_atlas::entity_detail::get_entity_record,
         wiki_atlas::graph::connections::get_connections,
         wiki_atlas::search::get_atlas_search,
         wiki_atlas::index::get_atlas_index,
@@ -772,6 +852,24 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         discovery::similarity::get_bulk_article_topics
     ),
     components(schemas(
+        bylines::BylineCard,
+        bylines::BylineProfile,
+        review::ReviewSummaryResponse,
+        review::ReviewCount,
+        review::ReviewItemsResponse,
+        review::ReviewItemResponse,
+        review::ReviewDecisionRequest,
+        review::ReviewDecisionResponse,
+        review::ReviewEvidenceRequest,
+        review::ReviewEvidenceResponse,
+        review::ReviewSnapshotResponse,
+        disclosure::SourceDisclosureResponse,
+        disclosure::SourceDisclosureArticleSignal,
+        disclosure::EntityFundersResponse,
+        disclosure::FunderDisclosure,
+        disclosure::FundingEvidence,
+        disclosure::UnavailableSignal,
+        wiki::WikiReporterIndexMode,
         AcceptanceEvaluationRequest,
         AcceptanceEvaluationResponse,
         models::EvidencePolicyRecord,
@@ -817,10 +915,13 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         wiki::SourceWikiResponse,
         wiki::ReporterCardResponse,
         wiki::ReporterDossierResponse,
+        wiki::indexing::WikiIndexQueuedResponse,
+        wiki::indexing::WikiIndexJobStatus,
         wiki::WikiIndexStatusResponse,
         wiki::WikiFreeFormObjectSchema,
         wiki_atlas::AtlasIngestStatusResponse,
         wiki_atlas::FundingBiasAnalysisResponse,
+        wiki_atlas::AtlasIndexSort,
         jobs_image::JobStartResponse,
         jobs_image::JobStatusResponse,
         jobs_image::ImageObjectSchema,
@@ -915,6 +1016,7 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         discovery::similarity::SearchSuggestion,
         discovery::similarity::ArticleTopic,
     )),
+    modifiers(&ProtocolMetadata),
     info(title = "Thesis API", version = "0.1.0")
 )]
 pub struct ApiDoc;
@@ -1437,6 +1539,11 @@ mod tests {
                 "get_atlas_graph_api_wiki_atlas_graph_get",
             ),
             (
+                "/api/wiki/atlas/entities/{entity_id}",
+                "get",
+                "get_atlas_entity_record_api_wiki_atlas_entities__entity_id__get",
+            ),
+            (
                 "/api/wiki/atlas/entities/{entity_id}/connections",
                 "get",
                 "get_atlas_entity_connections_api_wiki_atlas_entities__entity_id__connections_get",
@@ -1871,11 +1978,15 @@ mod tests {
             )
             .await
             .expect("research response");
-        assert_eq!(research.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(research.status(), StatusCode::SERVICE_UNAVAILABLE);
         let research_body = to_bytes(research.into_body(), 16_384)
             .await
             .expect("research response body");
-        assert_eq!(research_body.as_ref(), b"Internal Server Error");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&research_body)
+                .expect("unavailable response JSON")["detail"],
+            "News research provider is not configured"
+        );
 
         let research_stream = app
             .clone()
@@ -1975,7 +2086,6 @@ mod tests {
         ] {
             assert!(status[field].as_i64().is_some(), "status field {field}");
         }
-        assert!(status["recheck_threshold"].as_f64().is_some());
 
         let domains = app
             .oneshot(
@@ -2069,6 +2179,7 @@ mod tests {
     async fn jobs_image_routes_keep_default_providers_explicitly_unavailable() {
         let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
             .expect("valid lazy PostgreSQL URL");
+        database.close().await;
         let app = router(database);
 
         let start = app

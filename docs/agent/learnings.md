@@ -1,14 +1,55 @@
 # Learnings
 
-Current (2026-09-29): Rust exposes 143/178 HTTP operations (106 parity-proven,
-37 registered but unverified; 35 unregistered). Route presence alone leaves
-parity unverified. B04 `/debug/startup` uses shared `ProfilingState`;
-`/debug/database/articles` is also always mounted with the root `Database`;
-provider-backed Rust debug routes remain optional. B12 mounts 2/6 reads; B13
-preserves top-ten/null ordering; B14 enrichment remains unavailable. B15
-registers Atlas routes; B16 claim materialization is a shadow, while proof ZIP
-remains blocked.
-FastAPI stays public.
+Current: use `docs/plans/rust-rewrite/00-master-plan.md` for Rust-native decisions.
+Working real-data features and explicit unknown states replace exact Python
+parity as the oracle. Historical notes below retain their original evidence.
+FastAPI remains public until the current cutover gates pass.
+
+## 2026-10-18: Test shutdown on the wire, not one client library
+
+Bun reported a clean WebSocket close while Node reported1006 for the same
+native server. A raw masked Close frame showed the server sent no reply.
+Keep the raw protocol regression; a single client's close event is insufficient.
+
+## 2026-10-18: Policy evidence needs topic scope and original offsets
+
+Generic `updated` copy is not corrections-policy evidence. Scan the fetched page,
+not its short profile excerpt; require URL/title/heading topic scope and retain
+a cited excerpt. Label the result `mentioned`, not proof of a policy. Match on
+the original UTF-8 text so byte offsets never come from a transformed string.
+
+## 2026-10-18: Development replay is not independent review
+
+Validate the exact manifest snapshot before touching a database. A disposable
+replay can prove adapters, policy, materialization and API projections without
+granting capture approval; record `release_eligible=false` and keep default
+release mode fail-closed until genuine signoff exists.
+
+## 2026-10-18: Prioritize WebSocket close cancellation
+
+In `write_connection`, dropping the final outbound sender and signalling close
+can become ready in the same `tokio::select!` poll. Unbiased polling may choose
+`outgoing.recv() == None` and return before writing the close frame. Put
+`biased;` before the cancellation branch so protocol shutdown wins this race.
+Repeat the oversized-message test to exercise the scheduling window; one pass
+was insufficient because the failure was intermittent.
+
+## 2026-10-18: Separate self-test quality failure from Rust gates
+
+`scripts/self-test` exits from `verify.sh`'s repository quality preflight before
+Rust and OpenAPI checks. Preserve its measurement ID and inspect its
+`measurement.verification` array to identify the failing analyzers; do not infer
+Rust failure from the wrapper's `verification repo: failed` message. Run the
+documented Cargo gates directly, then keep the repository quality gate open.
+
+## 2026-10-18: Inject Next.js navigation at the consumer boundary
+
+Injecting `useRouter` and `useSearchParams` into a page controller does not
+provide context to a child that separately imports `useRouter` from
+`next/navigation`. Tests must inject navigation into the child `GlobalNavigation`
+consumer through its supported `navigationServices` prop; keep that UI service
+at the page/view boundary instead of coupling it to the data/controller service.
+
 
 ## 2026-09-29: Preserve nullable wiki-status response validation
 
@@ -1125,3 +1166,110 @@ its behavior.
 Scripted signature rewrites (`fn edge(` matched the call pattern and clobbered
 its own definition) are fast but must be followed by a build before the next
 script. Anchor call patterns with a negative look-behind for `fn `.
+
+## 2026-10-01: Run the parity probe against a private Postgres cluster
+
+When the system Postgres is down and privileged `systemctl` is unavailable, run a
+throwaway cluster as the current user: `initdb -D <dir> -U newsuser --auth=trust`, then
+`pg_ctl -D <dir> -o "-p 55433 -c unix_socket_directories= -c listen_addresses=127.0.0.1" start`
+(socket paths under the scratchpad exceed the 107-byte limit, so use TCP only; port 55432 may
+already be taken). Apply the schema with `thesis-server migrate`, not `psql -f` (a manual load
+leaves a partial SQLx state the migrator rejects). Start `thesis-server` with
+`THESIS_RUST_DATABASE_URL`, `THESIS_RUST_BIND`, `THESIS_RUST_INGESTION=0` and FastAPI with
+`DATABASE_URL=postgresql+asyncpg://...`, then run `scripts/rust_parity_probe.py`. FastAPI
+ingestion makes its first requests slow, so `python=0` rows are timeouts, not Rust defects.
+
+## 2026-10-01: Legacy ids are INT4; cast when decoding into i64
+
+The legacy schema declares `id` and `article_id` as INTEGER. A SQLx `FromRow` struct with
+`i64` fails with "mismatched types" on a real database even when the unit-test schema uses
+BIGINT. Cast in SQL (`id::bigint AS id`). 58 other `SELECT id, ...` queries in `thesis-db`
+have not been audited for this.
+
+## 2026-10-01: Python timestamps from `timestamp without time zone` are naive
+
+FastAPI serializes `articles.published_at` as `2026-10-01T20:38:39` (no zone, six digits only
+when microseconds are non-zero). Rust must not emit `Z`; use `python_isoformat` in
+`thesis-server/src/providers/discovery.rs`.
+
+## 2026-10-01: OpenAPI contract fixes for Rust handlers
+
+- `scripts/check_openapi_compat.py` compares normalized operations, so extra declared responses
+  (500, 503, 404), missing 422, `required` lists, defaults, nullability, and `maxLength` all fail it.
+- Response structs: add `#[schema(required = false)]` for every field the FastAPI model gives a default
+  and `#[schema(default = ...)]` for primitive defaults. Enum fields with a default need a
+  `schema_with` function (a `default` on a `$ref` enum becomes a `oneOf` the checker sees as different).
+  A nullable string map must be a real `oneOf [object, null]`; `type: [object, null]` loses
+  `additionalProperties` inside the choice.
+- Inline `params(("name" = T, Query, ...))` tuples accept only `nullable`, bounds, `max_length`,
+  `format`, `example`, and similar; they cannot declare `default`, `value_type`, or `schema_with`.
+  Declaring a default needs an `IntoParams` struct that the handler actually reads, or rustc flags the
+  fields as dead code.
+- `default = Vec::<T>::new()` does not parse inside `#[schema(...)]`.
+- Debug routes that answer 503 do so by design: runtime introspection, jobs, parser tests, image
+  backfill, and log-level control have no Rust provider until the worker and runtime port.
+
+- Wikidata `api.php` rate-limits per process (429 with `retry-after`). Jobs that each pace themselves
+  still exceed it together; use the shared `wikidata_api::Gate` (1 s spacing, holds all callers on a
+  429). Direct `curl` checks from the same IP are throttled while a server is running; wait for the
+  `retry-after` before assuming an endpoint is broken.
+- SEC EDGAR returns 403 ("Undeclared Automated Tool") without a real contact in the User-Agent. The
+  EDGAR job needs `SCOOP_SEC_CONTACT`; never substitute a placeholder or a personal address.
+- Confirm Wikidata class and property ids by label before hard-coding them (`wbgetentities`,
+  `props=labels`); several remembered ids were wrong or absent.
+- Snapshots are content-addressed (`document_snapshots.sha256_raw` is unique). Two documents with
+  identical bytes cannot each own a snapshot; `Database::record_statement` refuses the second rather
+  than judge its evidence by the first document's source class. Give synthetic snapshots content
+  that names their source (record id, statement id).
+
+## 2026-10-18: Keep Google News decoding at the Rust binding boundary
+
+When a Python utility depends on a Rust-backed decoder, export the Rust function through PyO3 and have the Python module import it directly. Keep protocol parsing and HTTP behavior in Rust tests with an offline server. Do not preserve a second Python implementation or an untested fallback.
+## 2026-10-18 — Validate RSS catalog contracts at the Rust boundary
+
+The RSS validator's production catalog has mandatory category, country, funding,
+ownership, factual-reporting, and URL fields. `site_url`, `bias_rating`, and
+`wikidata_qid` are optional in actual rows; `consolidate` is a nullable boolean.
+Keep that catalog shape test separate from live feed checks: it validates every
+entry offline, while a local HTTP test exercises the production feed pipeline.
+Reporter verification now calls PyO3 `count_feed_xml_items` and `extract_reporter_feed_articles`; Python still owns feed HTTP and profile/report logic. After the caller moved, the Python validator's ElementTree helpers had no repository callsites and were removed. Keep broader RSS parser capture and live-catalog checks open.
+
+## 2026-10-18: Fixture replay proves adapters, not workflow parity
+
+The SQLx Rust replay can verify extracted records, immutable capture hashes,
+expected and forbidden claims, and candidate-only persistence without network
+access. That does not replace a Python corpus workflow that also owns reviewer
+signoff, policy acceptance, dossier projection, a release CLI/report, or a
+clean-room scanner. Keep the old workflow authoritative until those observable
+contracts have Rust implementations and tests.
+
+## 2026-10-18: Keep funding decimals exact at the persistence boundary
+
+Normalize source amounts to decimal strings before building evidence qualifiers or structured values. Enable `serde_json` arbitrary precision where numeric JSON tokens must retain their original digits. Convert to the API's existing numeric response type only at the response boundary, and accept legacy numeric qualifiers during coexistence.
+
+
+## 2026-10-18: Keep source parsing and persistence as separate migration gates
+
+Pure GLEIF, Companies House, IRS 990, USAspending, FCC, sellers.json, and
+article-evidence normalization now runs in `thesis-ingest` through PyO3.
+Python still fetches these sources and writes candidate records. Test parser
+shapes at the Rust boundary, preserve source-order behavior when converting
+Rust collections back to Python mappings, and keep database-writer parity as a
+separate acceptance gate.
+
+## 2026-10-18: Capture fallback and parser boundaries before cutover
+
+SEC company facts must retain annual-only selection even when annual rows lack
+period-end dates. Use filing dates within that same set; never fall back to the
+first row of the original quarterly/annual mixture. A streaming XML reader also
+needs document-level root/completion checks, and feed enclosures need MIME
+filtering before they become article images. Check malformed input and fallback
+branches through the rebuilt consumer path, not only parser happy paths.
+
+## 2026-10-18: Preserve language-specific string and query rules
+
+Rust `str::trim` does not include Python's U+001C through U+001F whitespace.
+Category sentinels need the explicit shared predicate. Google News queries may
+repeat `q`; inspect every decoded value and keep the captured site-token grammar,
+including punctuation boundaries. Use regex matches as values, not byte offsets
+into an original string after Unicode case conversion.

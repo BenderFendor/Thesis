@@ -1,7 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "rss_parser_rust",
     "crates/thesis-ingest",
     "crates/thesis-search",
     "crates/thesis-evidence",
@@ -11,6 +10,7 @@ members = [
     "crates/thesis-server",
     "crates/thesis-funding-bias",
     "crates/thesis-observe",
+    "crates/thesis-reporters",
 ]
 
 [profile.dev]

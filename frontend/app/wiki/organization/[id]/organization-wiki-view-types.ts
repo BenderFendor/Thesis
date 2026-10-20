@@ -1,5 +1,8 @@
+import type { EntityFundersResponse } from "@/lib/api";
 import type { fetchAtlasEntity } from "@/features/intelligence-atlas/lib/atlas-api";
 import type {
+  AtlasOwnershipCategory,
+  AtlasRevenueMix,
   parseControls,
   parseFundingAndBias,
   parseOwnershipChain,
@@ -108,8 +111,15 @@ interface ExternalIdentifierValueProps {
 interface FundingAndBiasSectionProps {
   readonly block: AtlasFundingAndBias | undefined;
 }
+interface OrganizationDataProps {
+  readonly data: OrganizationDataView;
+}
+
 interface OrganizationContentProps {
   readonly data: OrganizationDataView;
+  readonly funders: EntityFundersResponse | undefined;
+  readonly fundersError: Error | null;
+  readonly fundersLoading: boolean;
 }
 interface OrganizationLayoutProps {
   readonly children: Readonly<ReactElement> | readonly Readonly<ReactElement>[];
@@ -121,6 +131,11 @@ interface OrganizationMainProps {
   readonly evidence: readonly AtlasEvidenceView[];
   readonly fundingAndBias: AtlasFundingAndBias | undefined;
   readonly entityId: string;
+  readonly funders: EntityFundersResponse | undefined;
+  readonly fundersError: Error | null;
+  readonly fundersLoading: boolean;
+  readonly ownershipCategory: AtlasOwnershipCategory | null;
+  readonly revenueMix: AtlasRevenueMix | null;
 }
 interface OrganizationSidebarProps {
   readonly data: OrganizationDataView;
@@ -166,34 +181,34 @@ const EMPTY_COUNT = 0;
 const RETRY_COUNT = 1;
 const SINGLE_ITEM_COUNT = 1;
 const getErrorMessage = (error: Error | null | undefined): string => {
-    if (error instanceof Error) {
-      return error.message;
-    }
+  if (error instanceof Error) {
+    return error.message;
+  }
 
-    return "Organization not found";
-  };
+  return "Organization not found";
+};
 const getEvidenceSourceLabel = (item: AtlasEvidenceView): string => {
-    const sourceName = getNonEmptyText(item.source_name);
-    if (sourceName !== undefined) {
-      return sourceName;
-    }
+  const sourceName = getNonEmptyText(item.source_name);
+  if (sourceName !== undefined) {
+    return sourceName;
+  }
 
-    return item.source_type;
-  };
+  return item.source_type;
+};
 const getNonEmptyText = (value: string | null | undefined): string | undefined => {
-    const text = value ?? undefined;
-    if (text !== undefined && text.length > EMPTY_COUNT) {
-  return text;
-}
-return void 0;
-  };
-const getStringDetail = (value: DetailValue): string | undefined =>
-    (() => {
-  if (isStringDetail(value)) {
-    return value;
+  const text = value ?? undefined;
+  if (text !== undefined && text.length > EMPTY_COUNT) {
+    return text;
   }
   return void 0;
-})();
+};
+const getStringDetail = (value: DetailValue): string | undefined =>
+  (() => {
+    if (isStringDetail(value)) {
+      return value;
+    }
+    return void 0;
+  })();
 const isStringDetail = (value: DetailValue): value is string => typeof value === "string";
 
 export type {
@@ -218,6 +233,7 @@ export type {
   ExternalIdentifiersCardProps,
   ExternalIdentifierValueProps,
   FundingAndBiasSectionProps,
+  OrganizationDataProps,
   OrganizationContentProps,
   OrganizationLayoutProps,
   OrganizationMainProps,

@@ -9,6 +9,7 @@ import type {
   ReadonlyFundingAndBias,
   ReadonlyOwnershipChain,
   ReadonlySourceProfile,
+  SourceWikiResearch,
 } from "./source-wiki-types";
 
 type SourceWikiContentProps = DeepReadonly<{
@@ -22,6 +23,7 @@ type SourceWikiContentProps = DeepReadonly<{
   onIndex: () => void;
   outletEntityId?: string;
   ownershipChain: ReadonlyOwnershipChain;
+  research: SourceWikiResearch;
 }>;
 
 type SourceWikiReadyProps = DeepReadonly<{
@@ -33,6 +35,7 @@ type SourceWikiReadyProps = DeepReadonly<{
   onIndex: () => void;
   outletEntityId?: string;
   ownershipChain: ReadonlyOwnershipChain;
+  research: SourceWikiResearch;
 }>;
 
 const SourceWikiBackdrop = (): ReactElement => (
@@ -40,10 +43,13 @@ const SourceWikiBackdrop = (): ReactElement => (
 );
 
 const SourceWikiLoadingFrame = (): ReactElement => (
-  <div className="flex-1 overflow-y-auto relative z-10 custom-scrollbar flex items-center justify-center">
+  <output
+    className="flex-1 overflow-y-auto relative z-10 custom-scrollbar flex items-center justify-center"
+    aria-label="Loading source profile"
+  >
     <SourceWikiBackdrop />
-    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-  </div>
+    <Loader2 aria-hidden="true" className="h-6 w-6 animate-spin text-muted-foreground" />
+  </output>
 );
 
 const SourceWikiLoading = (props: DeepReadonly<{ embedded: boolean }>): ReactElement => (
@@ -70,13 +76,13 @@ const SourceWikiErrorContent = (
     {!props.embedded && (
       <Link
         href="/wiki/ownership"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft aria-hidden="true" className="h-4 w-4" />
         <span className="font-mono text-[10px] tracking-widest uppercase">Back to source wiki</span>
       </Link>
     )}
-    <div className="mt-16 text-center text-red-400 font-mono">{props.message}</div>
+    <div className="mt-16 text-center text-red-400 font-mono" role="alert">{props.message}</div>
   </div>
 );
 
@@ -97,9 +103,10 @@ const SourceWikiSidebarFrame = (
     indexing: boolean;
     onIndex: () => void;
     outletEntityId?: string;
+    research: SourceWikiResearch;
   }>,
 ): ReactElement => (
-  <aside className="rounded-2xl bg-black/40 backdrop-blur-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)] ring-1 ring-white/5 p-4">
+  <aside aria-label="Source details" className="rounded-2xl bg-black/40 backdrop-blur-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)] ring-1 ring-white/5 p-4">
     <SourceSidebar
       avgScore={props.avgScore}
       data={props.data}
@@ -107,6 +114,7 @@ const SourceWikiSidebarFrame = (
       indexing={props.indexing}
       onIndex={props.onIndex}
       outletEntityId={props.outletEntityId}
+      research={props.research}
     />
   </aside>
 );
@@ -127,6 +135,7 @@ const SourceWikiMain = (props: SourceWikiReadyProps): ReactElement => (
       indexing={props.indexing}
       onIndex={props.onIndex}
       outletEntityId={props.outletEntityId}
+      research={props.research}
     />
     <section className="space-y-5">
       <SourcePageBody
@@ -134,6 +143,7 @@ const SourceWikiMain = (props: SourceWikiReadyProps): ReactElement => (
         fundingAndBias={props.fundingAndBias}
         outletEntityId={props.outletEntityId}
         ownershipChain={props.ownershipChain}
+        research={props.research}
       />
     </section>
   </main>
@@ -151,6 +161,7 @@ const SourceWikiFrame = (props: SourceWikiReadyProps): ReactElement => (
       onIndex={props.onIndex}
       outletEntityId={props.outletEntityId}
       ownershipChain={props.ownershipChain}
+      research={props.research}
     />
   </div>
 );
@@ -167,6 +178,7 @@ const SourceWikiLayout = (props: SourceWikiReadyProps): ReactElement => (
       onIndex={props.onIndex}
       outletEntityId={props.outletEntityId}
       ownershipChain={props.ownershipChain}
+      research={props.research}
     />
   </div>
 );
@@ -192,6 +204,7 @@ const renderSourceWikiContent = (props: SourceWikiContentProps): ReactElement | 
       onIndex={props.onIndex}
       outletEntityId={props.outletEntityId}
       ownershipChain={props.ownershipChain}
+      research={props.research}
     />
   );
 };

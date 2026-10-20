@@ -251,11 +251,9 @@ async fn source_and_category_routes_project_configured_articles() {
 }
 
 #[tokio::test]
-async fn source_stats_reject_invalid_rows_and_accept_valid_rows() {
+async fn source_stats_preserve_consolidated_feed_urls() {
     let state = populated_cache();
     let app = app_with_cache(state.clone());
-
-    assert_internal_server_error(get(&app, "/news/sources/stats").await).await;
 
     let valid_source_stats: Vec<serde_json::Value> = source_catalog::configured_catalog()
         .iter()
@@ -266,8 +264,8 @@ async fn source_stats_reject_invalid_rows_and_accept_valid_rows() {
                 "country": source.country,
                 "last_checked": TEST_TIMESTAMP,
                 "name": source.name,
-                "status": "working",
-                "url": "https://example.org/feed"
+                "status": "success",
+                "url": source.url
             })
         })
         .collect();
@@ -284,11 +282,12 @@ async fn source_stats_reject_invalid_rows_and_accept_valid_rows() {
     assert_eq!(sources.len(), source_catalog::configured_catalog().len());
     assert!(sources
         .iter()
-        .all(|source| source["last_checked"].is_string() && source["url"].is_string()));
+        .all(|source| source["last_checked"].is_string()
+            && (source["url"].is_string() || source["url"].is_array())));
 }
 
 #[tokio::test]
-async fn default_empty_routes_return_empty_data_and_source_stats_error() {
+async fn default_empty_routes_return_empty_data_and_pending_source_stats() {
     let app = router(test_database());
 
     let page = success_json(get(&app, "/news/page/cached").await).await;
@@ -299,7 +298,12 @@ async fn default_empty_routes_return_empty_data_and_source_stats_error() {
     let source = success_json(get(&app, "/news/source/Reuters").await).await;
     assert_eq!(source, serde_json::json!([]));
 
-    assert_internal_server_error(get(&app, "/news/sources/stats").await).await;
+    let stats = success_json(get(&app, "/news/sources/stats").await).await;
+    assert!(stats["sources"]
+        .as_array()
+        .expect("sources")
+        .iter()
+        .all(|source| source["status"] == "pending" && source["last_checked"].is_null()));
 }
 
 fn cache_with_articles(articles: Vec<serde_json::Value>) -> cache_stream::CacheStreamState {

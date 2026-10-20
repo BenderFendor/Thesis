@@ -8,6 +8,7 @@ import { ResearchChatView, WorkspaceHeader } from "./research-workspace";
 import { ArticleDetailModal } from "@/components/article-detail-modal";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { GlobalNavigation } from "@/components/global-navigation";
+import type { GlobalNavigationServices } from "@/components/global-navigation";
 import { EmptyResearchView } from "./empty-research-view";
 import type { EmptyResearchViewProps } from "./empty-research-view";
 import type { ResearchChatViewProps } from "./research-workspace";
@@ -53,6 +54,7 @@ interface ResearchPageViewProps {
   readonly sidebar: ResearchSidebarModel;
   readonly workspace: ResearchWorkspaceModel;
   readonly articleModal: ResearchArticleModalModel;
+  readonly navigationServices?: GlobalNavigationServices;
 }
 
 const ResearchSidebar = ({ model }: { readonly model: ResearchSidebarModel }) => {
@@ -140,11 +142,11 @@ const ResearchWorkspace = ({ model }: { readonly model: ResearchWorkspaceModel }
   );
 };
 
-const ResearchPageView = ({ articleModal, sidebar, workspace }: ResearchPageViewProps) => {
+const ResearchPageView = ({ articleModal, navigationServices, sidebar, workspace }: ResearchPageViewProps) => {
   const { onClose: handleClose } = articleModal;
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
-      <GlobalNavigation />
+      <GlobalNavigation navigationServices={navigationServices} />
       <div className="relative flex min-w-0 flex-1">
         <ResearchSidebar model={sidebar} />
         <ResearchWorkspace model={workspace} />

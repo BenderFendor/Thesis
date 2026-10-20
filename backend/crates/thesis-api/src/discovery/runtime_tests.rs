@@ -105,6 +105,7 @@ fn all_cluster(cluster_id: i64) -> AllCluster {
         source_diversity: 3,
         representative_article: Some(article(11, "Climate policy update", "North News")),
         articles: vec![article(11, "Climate policy update", "North News")],
+        member_article_ids: vec![11, 12, 13],
         gdelt_context: None,
     }
 }

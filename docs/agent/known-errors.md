@@ -1,13 +1,56 @@
 # Known Errors
 
-Current (2026-09-29): Rust exposes 143/178 HTTP operations: 106 parity-proven,
-37 registered but unverified, 35 unregistered; public cutover remains 0%.
-B04 `GET /debug/database/articles` is registered but remains unverified.
-Rust lineage number extraction retains a Python/Rust Unicode parity gap.
-B16 proof download remains unregistered because `backend/Cargo.lock` has no
-ZIP writer and Cargo resolution/runtime verification are unavailable under the
-hard no-Cargo gate. FastAPI remains public; Atlas/materialization parity and
-runtime proof remain open. Localhost export baseline failed.
+Current: Rust-native migration follows `docs/plans/rust-rewrite/00-master-plan.md`.
+FastAPI remains public; capture, real-data, runtime-smoke and quality gates remain open.
+Historical parity counts and old no-Cargo restrictions below are dated records,
+not current instructions. The native development proof replay now runs.
+
+## 2026-10-18: Release replay requires independent review
+
+`thesis-proof-replay` exits2 before database access because all20 frozen cases
+lack independent reviewer signoff. This is a required release guard, not a
+provider or database failure. Do not invent a reviewer or approve the captures
+from the development run. `--development-replay` passed the production pipeline
+and dossier/measurement checks but always reports `release_eligible=false`.
+
+## 2026-10-18: Peer WebSocket close reply was discarded
+
+A live Node client received the event then closed1006; raw TCP showed no peer-
+close reply. The receiver dropped its guard before the writer flushed the
+protocol's queued response. `FlushPeerClose` now flushes under the existing
+deadline. All seven raw protocol tests pass; rebuilt live Node smoke is pending.
+
+## 2026-10-18: Repository self-test stops at quality gate
+
+Repeated `scripts/self-test` runs during the migration continuation exit 1 at
+the first repository quality-hardening gate, before Cargo and OpenAPI checks.
+The latest completed run took 174.25 seconds and printed `verification repo: failed`;
+it did not provide a fresh measurement ID. The previous detailed
+measurement `7eda99fe74fd2fb8343c270a` reports 11 CCCC violations, 406 Oxlint
+warnings (zero errors), and 161 code-multivitals violations; CRAP reports zero
+violations. Scoped Rust tests, formatting, and strict Clippy passed separately.
+They do not clear the repository quality gate.
+
+## 2026-10-18: Retired obsolete article-contract assertions
+
+The two tests in `backend/tests/test_article_contract.py` required identical
+browse/cache key sets without aliases and model objects from semantic-result
+serialization. Current public code retains differing browse/cache projections
+and returns semantic dictionaries. The tests were retired; serializers were
+not changed. Historical failures listed below remain historical observations.
+The retained ingestion reference run passed 57 tests, and existing frontend
+browse/mapping tests passed 8. See `docs/plans/rust-rewrite/test-triage.md`;
+this scoped retirement does not authorize blanket Python deletion.
+
+## 2026-10-18: Resolved WebSocket close-frame race
+
+The protocol regression `websocket_disconnects_binary_and_oversized_messages`
+occasionally observed early EOF instead of a 1009 close frame. When shutdown
+cancellation and outbound-channel closure became ready together, randomized
+`tokio::select!` polling could choose channel closure and exit before writing the
+close frame. `write_connection` now biases the cancellation branch first.
+Ten repeated runs passed after the fix. This does not establish broader
+WebSocket/FastAPI protocol parity.
 
 ## 2026-09-29: B14 wiki index-status parity remains unverified
 
@@ -997,3 +1040,46 @@ database before claiming a route works.
 `/news/page` and `/news/index` declare `articles: list[dict[str, Any]]`, so the
 response is exactly what `article_record_to_dict` and `_browse_article_to_dict`
 build, with naive ISO timestamps. Mirror those builders, not the ORM model.
+
+## Rust `/trending` returned 500 on a real database
+
+Cause: `DiscoveryArticleRecord.id` (`i64`) decoded an INT4 column. Fix: `::bigint` casts in
+`thesis-db/src/discovery.rs`. Found by `scripts/rust_parity_probe.py`, not by unit tests.
+
+## Trending cluster `keywords` differ between FastAPI and Rust
+
+Not a Rust defect. Python reads cluster members with `SELECT ... WHERE id IN (...)` and no
+`ORDER BY`, so title order into the keyword extractor follows Postgres heap order, and the
+extractor breaks count ties by input order. Rust orders by id. Treat keyword order as
+nondeterministic when judging parity.
+
+## Rust routes with a different operationId than FastAPI
+
+`/debug/logs/streams`, `/debug/logs/llm`, and `/debug/logs/errors` existed in Rust under operation ids that
+differed from FastAPI's (`get_streams_...`, `get_llm_logs_...`, `get_debug_errors_...` versus
+`get_active_debug_streams_...`, `read_llm_calls_...`, `read_error_logs_...`). The contract gate and any
+client keyed on `operationId` could not see them, so the inventory counted them as unregistered. Renamed
+to FastAPI's ids on 2026-10-01. Check for this with: every FastAPI (path, method) that Rust also serves must
+have an identical `operationId`.
+
+## GDELT sync: "row N has 61 fields; expected 58"
+
+The live `lastupdate` export is the GDELT 2.0 layout with 61 columns (an `ADM2Code` column in each
+of the Actor1, Actor2 and Action geo blocks). The parser only knew the 1.0 layout with 58. Fixed
+2026-10-02 in `thesis-api/src/gdelt.rs`, which now accepts both and picks the layout from the first
+row. When a live feed fails parsing, fetch a real sample first and compare the field count before
+changing the parser.
+
+## `backend/scripts/validate_rss_sources.py` fails on `rust_normalize_host`
+
+The script calls `rss_parser_rust.rust_normalize_host`, which the installed PyO3 module no longer
+exports (`AttributeError`). It is part of the Python code scheduled for deletion; the catalog is now
+checked by Rust tests in `thesis-api/src/source_catalog.rs` (category vocabulary) instead. Plan 02
+lists a Rust port of the validator in its capture checklist.
+
+## `thesis-server migrate` failed with `Readiness(MigrationHistoryMismatch)` after adding a migration
+
+The pre-migration check required the applied history to equal the full migration set, so no new
+migration could ever be applied to an existing database. Fixed 2026-10-02 in `thesis-db/src/lib.rs`:
+the pre-check accepts a known prefix, and `MigrationsPending` is reported separately from a real
+mismatch. The server now also migrates at startup. A new migration needs no extra step.
