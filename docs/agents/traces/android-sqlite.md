@@ -20,6 +20,10 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   FTS5 "election" matched 675 articles, as PostgreSQL `to_tsvector` did.
 - App shell (phase 6 scaffold) done early: `app/`, see `app/README.md`.
 - Next: phase 3, the `thesis-db` port.
+- `scripts/self-test` after phase 2: every check passes except source line
+  limits. All 30 over-limit files were already over at `9f22347`; none are new
+  on this branch. Phase 3 rewrites the over-limit `thesis-db` files (`lib.rs`,
+  `wiki.rs`, `atlas.rs`), so split them there.
 
 ## Working-tree note
 
