@@ -1,0 +1,16 @@
+[package]
+name = "pg-to-sqlite"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Copy a Thesis PostgreSQL database into the SQLite schema"
+
+# Standalone: not a member of the backend workspace.
+[workspace]
+
+[dependencies]
+chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+serde_json = "1"
+sqlx = { version = "=0.8.6", default-features = false, features = ["chrono", "migrate", "postgres", "runtime-tokio-rustls", "sqlite"] }
+tokio = { version = "1.39", features = ["macros", "rt-multi-thread"] }

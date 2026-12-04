@@ -1290,3 +1290,25 @@ only has the id.
 `Button asChild` passes its classes to its direct child. If that child is a
 wrapper component that does not forward `className`, the button styling is
 dropped silently. Style links with `buttonVariants(...)` on the anchor itself.
+
+## 2026-12-04: SQLite port facts
+
+`sqlx-sqlite` 0.8.6 binds `$NNN` placeholders by number, so PostgreSQL-style
+`$1` queries need no placeholder rewrite. A placeholder numbered above the bound
+value count binds NULL with no error; cover each ported query with a test.
+
+`sqlx-sqlite` writes `DateTime<Utc>` as RFC 3339 with `+00:00` (`AutoSi`
+fractions) and `NaiveDateTime` as `YYYY-MM-DD HH:MM:SS[.f]`. SQL defaults and
+converted data must use the same text, or equality and ordering against
+app-written values break. The baseline uses
+`strftime('%Y-%m-%dT%H:%M:%f+00:00','now')` and `strftime('%Y-%m-%d %H:%M:%f','now')`.
+
+Turso 0.8.4 MVCC writes faster than SQLite only at saturation; at realistic rates
+it pauses all connections, readers included, for about 230 ms, and under
+saturation it stalled for 20-39 s. Re-run `tools/db-engine-bench` before
+reconsidering it.
+
+Gradle does not run on JDK 27; build the Android app with
+`JAVA_HOME=/usr/lib/jvm/java-21-openjdk`. The root `.gitignore` ignores `*.jar`,
+so `gradle-wrapper.jar` needs `git add -f`.
+

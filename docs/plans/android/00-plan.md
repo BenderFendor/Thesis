@@ -107,7 +107,8 @@ Decision: SQLite through SQLx 0.8 in WAL mode with one writer connection.
 Each phase ends with `scripts/self-test` green for what it touches.
 
 1. Engine decision. Done: `tools/db-engine-bench`, results above.
-2. SQLite schema and converter.
+2. SQLite schema and converter. Done: `migrations-sqlite/202612040001_sqlite_baseline.sql`
+   from `tools/pg-schema-to-sqlite.py`, and `tools/pg-to-sqlite`.
    - Generate the SQLite baseline from the migrated PostgreSQL schema with a
      deterministic translator, review it by hand, and commit it as the new
      migration set.
@@ -123,7 +124,8 @@ Each phase ends with `scripts/self-test` green for what it touches.
    - Job concurrency and parser threads come from a profile (desktop, phone).
 5. Frontend for the app: static export, query-parameter routes for the six
    dynamic pages, 2D map view beside the globe.
-6. Tauri app: desktop first, then Android (`aarch64-linux-android`, NDK 27.2).
+6. Tauri app (scaffold done early in `app/`: splash, wait, navigate; debug APK
+   builds): desktop first, then Android (`aarch64-linux-android`, NDK 27.2).
    The server starts in-process on `127.0.0.1`; Android uses a foreground service
    while open and WorkManager for scheduled RSS refresh. Leave
    `frontend/public/3dmodel/*.blend` and `*.glb` (38 MB, unreferenced) out of the
