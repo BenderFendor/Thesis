@@ -1,0 +1,141 @@
+# Android app and SQLite backend plan
+
+Status: started 2026-12-04 on branch `android-sqlite`. Trace:
+`docs/agents/traces/android-sqlite.md`.
+
+## Goal
+
+One codebase runs as a desktop app (Linux, Windows) and an Android app on a
+Samsung Galaxy S22 Ultra, fully on the device. The Rust server runs inside the
+app process and the Next.js frontend loads in the app's WebView. LLM features are
+not part of the Android build.
+
+## Owner decisions (2026-12-04)
+
+- Shell: Tauri v2 (2.13 at writing) for desktop and Android.
+- Database: move everything to SQLite, desktop included, to keep one code path.
+  The engine choice was left to measurement (below).
+- Data: Android starts from a snapshot built on desktop, then refreshes news
+  itself. Bulk imports (EDGAR, GLEIF, LittleSis, IRS 990, Wikidata) stay on desktop.
+- Map: keep the 3D globe on Android (existing low and medium quality tiers) and
+  add a 2D map view that works on both platforms.
+- Jobs: a performance profile sets how many jobs run at once (desktop: all,
+  phone: 2 to 3) and parser threads.
+- Keep local semantic search (all-MiniLM-L6-v2) on both platforms; drop the LLM
+  providers from the Android build.
+
+## Engine measurement
+
+`tools/db-engine-bench` runs one RSS upsert writer (200 rows per transaction), two
+bulk-import writers (500 rows), a one-row progress writer every 5 ms and a UI
+reader at once, then checks stored row counts. Every run below passed the count
+check. Host: the development workstation, database on the `/home` SSD.
+
+Paced to a realistic rate (`--pace-ms 100`, about 11,000 rows/s, 30 s):
+
+| Engine | Write p99 | Worst write | Read p50 | Worst read |
+|---|---|---|---|---|
+| SQLite, single writer | 35-63 ms | 87 ms | 0.11 ms | 3.6 ms |
+| SQLite, pooled writers | 24-37 ms | 118 ms | 0.11 ms | 6.1 ms |
+| Turso 0.8.4 MVCC | 185-188 ms | 236 ms | 0.16 ms | 229 ms |
+| Turso MVCC via SQLx adapter | 187-201 ms | 239 ms | 0.19 ms | 229 ms |
+
+Saturated (no pacing, 10 to 20 s, three or more runs each):
+
+| Engine | Rows/s written | Write p99 | Worst write |
+|---|---|---|---|
+| SQLite, pooled writers | 40,700-43,600 | up to 2,731 ms | 2,836 ms |
+| SQLite, single writer | 36,000-45,100 | 55-99 ms | 201 ms |
+| Turso 0.8.4 MVCC | 93,700-102,800 | 11-206 ms | 39,098 ms (one stall) |
+| Turso MVCC, passive checkpoint | 69,200 | up to 330 ms; reads fall to ~1,000 rows/s | 11,091 ms |
+
+Decision: SQLite through SQLx 0.8 in WAL mode with one writer connection.
+
+- At realistic rates SQLite has a lower write and read tail than Turso, which
+  pauses every connection, readers included, for about 230 ms.
+- Turso's throughput lead appears only at saturation, where it also stalled for
+  20 to 39 s. Its SQLx adapter is an alpha pinned to turso 0.7.0-pre.3.
+- Bulk imports do saturate. With pooled writers SQLite let one writer starve the
+  others (p99 2.7 s); a single writer connection keeps every writer under 201 ms.
+- The SQL stays in SQLite's dialect, which Turso also accepts. Re-run the
+  benchmark when Turso reaches 1.0 before revisiting.
+
+## Target architecture
+
+- `thesis-db` uses `sqlx` with the `sqlite` feature. `Database` holds a writer pool
+  with one connection and a read-only reader pool. A write routed to the reader
+  pool fails with `SQLITE_READONLY`, so tests catch misrouted writes.
+- Pragmas: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`,
+  `busy_timeout` 30 s.
+- One SQLite migration set replaces the PostgreSQL set. A new baseline equals the
+  current PostgreSQL schema; existing data moves with a one-shot converter.
+- `try_advisory_lease` (PostgreSQL advisory locks) becomes an in-process keyed
+  lock. One process owns the database file.
+- The server becomes a library (`thesis_server::run`) that the existing binary and
+  the Tauri app both call.
+- Frontend builds as a static export for the app. The six dynamic routes move to
+  query parameters (for example `/wiki/person?id=`).
+
+### Dialect rules for the port
+
+| PostgreSQL | SQLite |
+|---|---|
+| `$1` | unchanged: `sqlx-sqlite` 0.8.6 binds `$NNN` by number. A number above the bound-value count binds NULL silently, so tests must cover each query |
+| `= ANY($1)` with an array | `IN (SELECT value FROM json_each(?1))` with a JSON array |
+| `jsonb`, `text[]` | `TEXT` holding JSON; query with `json_extract`, `json_each` |
+| `timestamptz` | `TEXT`, RFC 3339 UTC. Bind times from Rust; no `NOW()` in SQL |
+| `bytea` | `BLOB` (embeddings already decode in Rust) |
+| `boolean` | `INTEGER` 0/1 (SQLx maps `bool`) |
+| `serial`, `bigserial` | `INTEGER PRIMARY KEY` |
+| `to_tsvector`, `ts_rank`, GIN | FTS5 virtual table kept in step by triggers; `bm25()` |
+| `DISTINCT ON` | `ROW_NUMBER() OVER (PARTITION BY ...)` |
+| `ILIKE` | `LIKE` (ASCII case-insensitive) or `lower()` |
+| `pg_try_advisory_xact_lock` | in-process keyed lock |
+
+### Scale of the port
+
+- Queries: 501 in `thesis-db`, 5 in `thesis-api`, 1 in `thesis-server`. 184
+  `FromRow` structs. No compile-time checked macros.
+- PostgreSQL-only constructs in Rust: 57 `ANY($n)`, 46 array or `jsonb` casts, 16
+  full-text calls, 8 `jsonb_*`, 14 `unnest`/`array_agg`/`DISTINCT ON`, 2 `ILIKE`.
+  134 SQL `NOW()` or `CURRENT_TIMESTAMP` uses. 58 explicit transactions.
+- Schema: 30 migrations, 76 tables, 274 indexes, 7 triggers, 2 functions, 3 GIN
+  indexes.
+
+## Phases
+
+Each phase ends with `scripts/self-test` green for what it touches.
+
+1. Engine decision. Done: `tools/db-engine-bench`, results above.
+2. SQLite schema and converter.
+   - Generate the SQLite baseline from the migrated PostgreSQL schema with a
+     deterministic translator, review it by hand, and commit it as the new
+     migration set.
+   - `tools/pg-to-sqlite`: copy an existing database table by table; verify row
+     counts and spot-check values.
+3. `thesis-db` port. Switch the pool type, split reader and writer pools, rewrite
+   queries by the dialect rules, replace advisory locks. Test databases become
+   temporary files; `scripts/with-test-postgres` retires.
+4. Server library, LLM feature gate and performance profile.
+   - `thesis-server` gains `lib.rs` with `run`; `main.rs` stays a thin binary.
+   - Cargo feature `llm` (default on for desktop) gates the `providers/` LLM
+     modules.
+   - Job concurrency and parser threads come from a profile (desktop, phone).
+5. Frontend for the app: static export, query-parameter routes for the six
+   dynamic pages, 2D map view beside the globe.
+6. Tauri app: desktop first, then Android (`aarch64-linux-android`, NDK 27.2).
+   The server starts in-process on `127.0.0.1`; Android uses a foreground service
+   while open and WorkManager for scheduled RSS refresh. Leave
+   `frontend/public/3dmodel/*.blend` and `*.glb` (38 MB, unreferenced) out of the
+   bundle.
+7. Snapshot export on desktop and first-run download and import on Android.
+
+## Risks
+
+- `runlocal.sh` and the self-test gate assume PostgreSQL; both change in phase 3.
+- Evidence replay creates disposable PostgreSQL databases; it moves to temporary
+  SQLite files in phase 3.
+- Benchmarks ran on an x86 workstation. Repeat `tools/db-engine-bench` on the
+  phone once the app builds for Android.
+- Android may stop the in-process server in the background; refresh must run from
+  WorkManager rather than a long-lived loop.
