@@ -130,5 +130,6 @@ const StorageFilterCards = (props: DeepReadonly<StorageFilterCardsProps>) => (
   </>
 );
 
-export { StorageFilterCards };
-export type { StorageFilterCardsProps };
+export {
+  StorageFilterCards,
+};

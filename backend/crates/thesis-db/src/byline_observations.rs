@@ -106,6 +106,22 @@ impl Database {
         .await
     }
 
+    /// The subset of `article_ids` not yet parsed by `parser_version`.
+    pub async fn bylines_needing_parse_among(
+        &self,
+        article_ids: &[i32],
+        parser_version: i32,
+    ) -> Result<Vec<i32>, sqlx::Error> {
+        sqlx::query_scalar(
+            "SELECT id FROM articles WHERE id = ANY($1) \
+             AND (bylines_parsed_version IS NULL OR bylines_parsed_version < $2) ORDER BY id",
+        )
+        .bind(article_ids)
+        .bind(parser_version)
+        .fetch_all(&self.pool)
+        .await
+    }
+
     /// Record that `article_ids` were parsed by `parser_version`, whether or not they held an
     /// author, so they are not picked again until the parser improves.
     pub async fn mark_bylines_parsed(

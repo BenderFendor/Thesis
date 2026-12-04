@@ -21,12 +21,16 @@ The launcher initializes and starts persistent PostgreSQL automatically under
 `~/.local/share/scoop/postgres` (or `SCOOP_DATA_DIR/postgres`). It creates the
 application database on first use and reuses it on later starts. Data survives
 app shutdown and machine restarts. PostgreSQL uses a private local socket and
-stays running when the app stops. An explicitly exported
-`THESIS_RUST_DATABASE_URL` or `DATABASE_URL` selects an existing external database.
+stays running when the app stops. A `THESIS_RUST_DATABASE_URL`,
+`THESIS_DATABASE_URL` or `DATABASE_URL`, exported or set in `backend/.env`,
+selects an existing external database instead.
 
 The launcher builds `thesis-server` with native embeddings, applies SQLx
 migrations, and starts the backend on port 8000 and frontend on port 3000.
-The first embedding-model use may download model files. Use `backend`,
+The first embedding-model use may download model files; a failed download is
+retried. `THESIS_RUST_INGESTION=0` starts the server without RSS refresh or any
+job that fetches outside data. The LittleSis import reads bundled files in
+`backend/data/littlesis/` and downloads them only when ingestion is on. Use `backend`,
 `frontend`, `release`, or `frontend-release` to run individual targets.
 `RUST_PROFILE=release` selects the optimized backend. Export configuration
 before launching to override settings. The native server also reads `backend/.env` for optional API keys.

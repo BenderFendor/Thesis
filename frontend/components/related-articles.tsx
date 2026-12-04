@@ -52,7 +52,7 @@ const RelatedArticleMeta = ({ article }: Readonly<Pick<RelatedArticleCardProps, 
   <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
     <span>{article.source}</span>
     <span>-</span>
-    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+    <Badge variant="outline" className="text-xs px-1.5 py-0">
       {formatScore(article.similarity_score)} match
     </Badge>
   </div>

@@ -62,7 +62,7 @@ const SourceCacheSnapshot = (props: DeepReadonly<Pick<SourcesSectionProps, "cach
     <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">Cache Snapshot</CardTitle>
-        <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+        <CardDescription className="font-mono text-xs uppercase tracking-widest">
           Last update {formatTimestamp(props.cacheStatus?.last_updated)}
         </CardDescription>
       </CardHeader>
@@ -104,7 +104,7 @@ const SourceHealthIdentity = (
       {props.category} · {textOr(props.funding_type, "unknown funding")}
     </div>
     {textOr(props.error_message, "") !== "" && (
-      <div className="text-xs text-red-600 dark:text-red-400">{props.error_message}</div>
+      <div className="text-xs text-status-error">{props.error_message}</div>
     )}
   </div>
 );
@@ -150,7 +150,7 @@ const SourceHealthTable = (props: DeepReadonly<Pick<SourcesSectionProps, "source
       <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
         <CardHeader>
           <CardTitle className="font-serif">Source Health</CardTitle>
-          <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+          <CardDescription className="font-mono text-xs uppercase tracking-widest">
             Current feed status from the ingestion catalog.
           </CardDescription>
         </CardHeader>
@@ -164,7 +164,7 @@ const SourceHealthTable = (props: DeepReadonly<Pick<SourcesSectionProps, "source
     <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">Source Health</CardTitle>
-        <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+        <CardDescription className="font-mono text-xs uppercase tracking-widest">
           Current feed status from the ingestion catalog.
         </CardDescription>
       </CardHeader>
@@ -218,7 +218,7 @@ const SourceMetricCards = (
 
 const refreshNoticeClass = (hasError: boolean): string => {
   if (hasError) {
-    return "border-red-500/30 bg-red-500/10 bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg";
+    return "border-status-error/30 bg-status-error/10 bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg";
   }
   return "border-white/5 bg-black/20 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg";
 };

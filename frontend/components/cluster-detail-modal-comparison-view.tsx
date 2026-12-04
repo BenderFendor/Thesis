@@ -80,7 +80,7 @@ const ComparisonSourceOptionCard = ({
   readonly onSourceChange: (sourceId: string, articleId: string) => void;
 }>) => (
   <div className="space-y-2">
-    <div className="text-xs font-mono uppercase tracking-[0.24em] text-muted-foreground">
+    <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Outlet
     </div>
     <div className="text-sm font-medium text-foreground">{sourceOption.sourceName}</div>
@@ -141,13 +141,13 @@ const ComparisonPairHeader = ({
 const ComparisonSimilarityBadge = ({ value }: Readonly<{ value: number }>) => {
   const color = (() => {
     if (value > 70) {
-      return "text-green-400";
+      return "text-status-ok";
     }
     return (() => {
       if (value > 40) {
-        return "text-yellow-400";
+        return "text-status-warn";
       }
-      return "text-red-400";
+      return "text-status-error";
     })();
   })();
   return (

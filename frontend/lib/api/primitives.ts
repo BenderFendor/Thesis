@@ -32,4 +32,10 @@ interface AgenticResearchResult {
   readonly reasoning?: readonly unknown[];
   readonly citations?: readonly AgenticResearchCitation[];
 }
-export type { ApiJsonValue, ApiOpaqueObject, StreamReader, ApiRequestInit, AgenticResearchCitation, AgenticResearchResult };
+export type {
+  ApiJsonValue,
+  ApiOpaqueObject,
+  StreamReader,
+  ApiRequestInit,
+  AgenticResearchResult,
+};

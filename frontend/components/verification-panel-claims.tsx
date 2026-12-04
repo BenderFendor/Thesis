@@ -194,7 +194,7 @@ const ClaimRecheckMessage = ({ claim }: Readonly<Pick<ClaimCardProps, "claim">>)
     suffix = `: ${reason}`;
   }
   return (
-    <span className="mt-1 block text-xs text-yellow-600 dark:text-yellow-400">
+    <span className="mt-1 block text-xs text-status-warn">
       Related-source recheck needed{suffix}
     </span>
   );

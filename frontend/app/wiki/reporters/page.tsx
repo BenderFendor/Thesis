@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { ChangeEvent } from "react";
-import type { DeepReadonly } from "@/lib/deep-readonly";
 import { useQuery } from "@tanstack/react-query";
 import { GlobalNavigation } from "@/components/global-navigation";
 import { fetchBylines } from "@/lib/api";
 import type { BylineCard } from "@/lib/api";
 import { BYLINE_LIMIT, ReporterDirectoryLayout } from "./reporter-directory-components";
+import type { SearchInputEvent } from "./reporter-directory-components";
 
 const getBylineSearchParams = (search: string) => {
   if (search.length === 0) {
@@ -30,7 +29,7 @@ const ReporterDirectoryPage = () => {
     queryKey: ["bylines", normalizedSearch, BYLINE_LIMIT, offset],
     retry: 1,
   });
-  const handleSearchChange = useCallback((event: DeepReadonly<ChangeEvent<HTMLInputElement>>) => {
+  const handleSearchChange = useCallback((event: SearchInputEvent) => {
     setSearch(event.currentTarget.value);
     setOffset(0);
   }, []);

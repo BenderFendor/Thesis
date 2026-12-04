@@ -27,9 +27,9 @@ const ArticleLikeButton = ({
     onClick={onLike}
     className={(() => {
       if (liked) {
-        return "text-red-400";
+        return "text-status-error";
       }
-      return "text-gray-400";
+      return "text-muted-foreground";
     })()}
   >
     <Heart
@@ -58,7 +58,7 @@ const ArticleQueueButton = ({
   readonly articleInQueue: boolean;
   readonly onQueueToggle: () => void;
 }>) => {
-  let className = "text-gray-400";
+  let className = "text-muted-foreground";
   let label = "Add to Queue";
   if (articleInQueue) {
     className = "text-blue-400";

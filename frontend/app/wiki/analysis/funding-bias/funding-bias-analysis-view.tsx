@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { GlobalNavigation } from "@/components/global-navigation";
 import { fetchFundingBiasAnalysis } from "@/features/intelligence-atlas/lib/atlas-api";
+import type { DeepReadonly } from "@/lib/deep-readonly";
 import type { FundingBiasAnalysisViewData } from "./funding-bias-analysis-display";
 import { AvailableAnalysis, UnavailableAnalysis } from "./funding-bias-analysis-display";
 
@@ -26,7 +27,7 @@ const AnalysisError = (props: Readonly<{ error: Readonly<Error> | null }>): Reac
     message = props.error.message;
   }
   return (
-    <div role="alert" className="rounded-2xl border border-white/5 bg-black/20 p-8 text-center font-mono text-sm text-red-400">
+    <div role="alert" className="rounded-2xl border border-white/5 bg-black/20 p-8 text-center font-mono text-sm text-status-error">
       {message}
     </div>
   );
@@ -34,7 +35,7 @@ const AnalysisError = (props: Readonly<{ error: Readonly<Error> | null }>): Reac
 
 const AnalysisHeaderCopy = () => (
   <div>
-    <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+    <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Analysis
     </div>
     <h1 className="mt-1 font-serif text-3xl">Funding vs. Bias</h1>
@@ -49,7 +50,7 @@ const AnalysisHeader = () => (
   <>
     <Link
       href="/wiki/ownership"
-      className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
     >
       <ChevronLeft className="h-3 w-3" />
       Intelligence Atlas
@@ -65,7 +66,7 @@ const AnalysisLoading = () => (
   </output>
 );
 
-const AnalysisState = (props: Readonly<AnalysisContentProps>) => {
+const AnalysisState = (props: DeepReadonly<AnalysisContentProps>) => {
   if (props.isLoading) {
     return <AnalysisLoading />;
   }
@@ -78,7 +79,7 @@ const AnalysisState = (props: Readonly<AnalysisContentProps>) => {
   return <AvailableAnalysis data={props.data} />;
 };
 
-const AnalysisContentBody = (props: Readonly<AnalysisContentProps>) => (
+const AnalysisContentBody = (props: DeepReadonly<AnalysisContentProps>) => (
   <div className="relative z-10 flex-1 overflow-y-auto custom-scrollbar">
     <AnalysisBackground />
     <main className="mx-auto max-w-[1100px] space-y-5 p-4">
@@ -88,7 +89,7 @@ const AnalysisContentBody = (props: Readonly<AnalysisContentProps>) => (
   </div>
 );
 
-const AnalysisContent = (props: Readonly<AnalysisContentProps>) => (
+const AnalysisContent = (props: DeepReadonly<AnalysisContentProps>) => (
   <div className="flex min-h-screen overflow-hidden bg-background text-foreground">
     <GlobalNavigation />
     <AnalysisContentBody data={props.data} error={props.error} isLoading={props.isLoading} />

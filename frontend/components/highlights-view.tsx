@@ -12,10 +12,10 @@ import { toast } from "sonner";
 
 const COLOR_CLASSES = {
   blue: "bg-blue-200 border-blue-300",
-  green: "bg-green-200 border-green-300",
+  green: "bg-green-200 border-status-ok",
   purple: "bg-purple-200 border-purple-300",
-  red: "bg-red-200 border-red-300",
-  yellow: "bg-yellow-200 border-yellow-300",
+  red: "bg-red-200 border-status-error",
+  yellow: "bg-yellow-200 border-status-warn",
 } as const satisfies Record<Highlight["color"], string>;
 const FILTER_COLORS = ["yellow", "blue", "red"] as const;
 type FilterColor = (typeof FILTER_COLORS)[number];
@@ -74,7 +74,7 @@ interface HighlightDeleteAction {
 }
 
 const HighlightCardSource = ({ highlight }: Readonly<Pick<HighlightCardProps, "highlight">>) => (
-  <p className="text-xs text-gray-500">
+  <p className="text-xs text-muted-foreground">
     From:{" "}
     <a
       href={highlight.article_url}
@@ -89,9 +89,9 @@ const HighlightCardSource = ({ highlight }: Readonly<Pick<HighlightCardProps, "h
 
 const HighlightCardBody = ({ highlight }: Readonly<Pick<HighlightCardProps, "highlight">>) => (
   <div className="min-w-0 flex-1">
-    <p className="mb-2 text-sm italic text-gray-800">&quot;{highlight.highlighted_text}&quot;</p>
+    <p className="mb-2 text-sm italic text-muted-foreground">&quot;{highlight.highlighted_text}&quot;</p>
     {hasText(highlight.note) && (
-      <p className="mb-2 text-xs text-gray-600">
+      <p className="mb-2 text-xs text-muted-foreground">
         <strong>Note:</strong> {highlight.note}
       </p>
     )}
@@ -201,7 +201,7 @@ const HighlightsFilterBar = ({
           placeholder="Search highlights..."
           value={searchTerm}
           onChange={handleSearchChange}
-          className="w-full px-4 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-700"
+          className="w-full px-4 py-2 border rounded-lg dark:bg-muted dark:border-border"
         />
       </div>
     </>
@@ -209,7 +209,7 @@ const HighlightsFilterBar = ({
 };
 
 const HighlightsEmptyState = () => (
-  <div className="text-center py-8 text-gray-600 dark:text-gray-400">
+  <div className="text-center py-8 text-muted-foreground">
     <Highlighter className="w-8 h-8 mx-auto mb-2 opacity-50" />
     <p>No highlights yet</p>
   </div>
@@ -345,7 +345,7 @@ const HighlightsView = () => {
     return (
       <div className="flex items-center justify-center py-8">
         <div className="animate-spin">
-          <Highlighter className="w-8 h-8 text-gray-400" />
+          <Highlighter className="w-8 h-8 text-muted-foreground" />
         </div>
       </div>
     );

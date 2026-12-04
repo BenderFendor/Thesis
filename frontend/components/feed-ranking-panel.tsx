@@ -90,7 +90,7 @@ interface RankingPanelTriggerProps {
 
 const getRankingTriggerClassName = (isOpen: boolean): string => {
   if (isOpen) {
-    return "px-3 py-2 text-[10px] md:text-xs gap-1.5 md:gap-2";
+    return "px-3 py-2 text-xs gap-1.5 md:gap-2";
   }
   return "w-8 h-8 p-0 justify-center md:w-auto md:h-auto md:px-3 md:py-2 md:text-xs md:gap-2 md:justify-start";
 };

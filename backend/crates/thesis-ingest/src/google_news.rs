@@ -11,6 +11,7 @@ use url::Url;
 const GOOGLE_NEWS_HOST: &str = "news.google.com";
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
+const EDITION_QUERY: [(&str, &str); 3] = [("hl", "en-US"), ("gl", "US"), ("ceid", "US:en")];
 
 static SIGNATURE_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"data-n-a-sg="([^"]+)""#).expect("static Google News signature regex")
@@ -93,13 +94,12 @@ async fn fetch_decoding_params(
         for segment in prefix.split('/').chain(std::iter::once(article_id)) {
             endpoint.path_segments_mut().ok()?.push(segment);
         }
+        // Google redirects article pages without an edition to the same page with one, and the
+        // redirect body carries no signature.
+        endpoint.query_pairs_mut().extend_pairs(EDITION_QUERY);
         let response = match client.get(endpoint).timeout(REQUEST_TIMEOUT).send().await {
-            Ok(response) => response,
-            Err(_) => continue,
-        };
-        let response = match response.error_for_status() {
-            Ok(response) => response,
-            Err(_) => continue,
+            Ok(response) if response.status().is_success() => response,
+            _ => continue,
         };
         let Ok(Some(bytes)) = read_limited_body(response).await else {
             continue;
@@ -241,6 +241,14 @@ mod tests {
             for request_number in 0..2 {
                 let (mut stream, _) = listener.accept().expect("accept request");
                 let request = read_request(&mut stream);
+                if request_number == 0 && !request.1.contains("ceid=US%3Aen") {
+                    write_redirect(
+                        &mut stream,
+                        &format!("{}?hl=en-US&gl=US&ceid=US:en", request.1),
+                    );
+                    requests.push(request);
+                    continue;
+                }
                 let (content_type, body) = if request_number == 0 {
                     (
                         "text/html",
@@ -270,7 +278,10 @@ mod tests {
         assert_eq!(result, "https://example.com/story");
         let requests = server.join().expect("test server");
         assert_eq!(requests[0].0, "GET");
-        assert_eq!(requests[0].1, "/articles/article123");
+        assert_eq!(
+            requests[0].1,
+            "/articles/article123?hl=en-US&gl=US&ceid=US%3Aen"
+        );
         assert_eq!(requests[1].0, "POST");
         assert_eq!(requests[1].1, "/_/DotsSplashUi/data/batchexecute");
         assert!(requests[1].2.contains("Fbv4je"));
@@ -301,6 +312,14 @@ mod tests {
             path,
             String::from_utf8(body).expect("UTF-8 form body"),
         )
+    }
+
+    fn write_redirect(stream: &mut TcpStream, location: &str) {
+        write!(
+            stream,
+            "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+        .expect("write redirect");
     }
 
     fn write_response(stream: &mut TcpStream, content_type: &str, body: &[u8]) {

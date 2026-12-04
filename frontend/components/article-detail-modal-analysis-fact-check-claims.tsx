@@ -148,7 +148,7 @@ const FactCheckResearchError = ({ error }: Readonly<{ error: string | undefined 
     return null;
   }
   return (
-    <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+    <div className="mt-3 flex items-start gap-2 rounded-xl border border-status-error/40 bg-status-error/10 p-3 text-xs text-status-error">
       <XCircle className="mt-0.5 h-4 w-4" />
       <span>{error}</span>
     </div>
@@ -190,7 +190,7 @@ const FactCheckLiveResearch = ({
     onRunAgenticSearch(selectedClaim);
   }, [onRunAgenticSearch, selectedClaim]);
   return (
-    <div className="rounded-2xl border border-border/60 bg-slate-950/90 p-5">
+    <div className="rounded-2xl border border-border/60 bg-muted/90 p-5">
       <FactCheckLiveResearchHeader latestHistoryEntry={latestHistoryEntry} />
       <FactCheckResearchControls loading={agenticLoading} onRunSearch={handleRunSearch} />
       <FactCheckResearchError error={agenticError} />

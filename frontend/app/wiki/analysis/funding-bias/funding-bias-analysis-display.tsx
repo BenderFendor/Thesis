@@ -4,9 +4,10 @@ import type {
   FundingBiasStatistic,
 } from "@/features/intelligence-atlas/lib/atlas-schema";
 import { Panel } from "@/features/wiki/ui/wiki-primitives";
+import type { DeepReadonly } from "@/lib/deep-readonly";
 import { formatArticleDate } from "@/lib/date-formatters";
 
-export type FundingBiasAnalysisViewData = FundingBiasAnalysisResponse;
+type FundingBiasAnalysisViewData = FundingBiasAnalysisResponse;
 
 type FundingBiasMergeView = NonNullable<FundingBiasAnalysisViewData["merges"]>[number];
 
@@ -112,9 +113,9 @@ const AdequacyStatus = (props: Readonly<{ value: boolean | null | undefined }>):
   return <span>{status}</span>;
 };
 
-const MergeRecordItem = (props: Readonly<{ merge: FundingBiasMergeView }>) => (
+const MergeRecordItem = (props: DeepReadonly<{ merge: FundingBiasMergeView }>) => (
   <li className="rounded-lg border border-white/5 bg-black/20 p-3 text-sm">
-    <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {props.merge.axis}
     </span>
     <p className="mt-1">{props.merge.from.join(", ")} → {props.merge.into}</p>
@@ -122,7 +123,7 @@ const MergeRecordItem = (props: Readonly<{ merge: FundingBiasMergeView }>) => (
 );
 
 const CategoryMergeSummary = (
-  props: Readonly<{ merges: readonly FundingBiasMergeView[] | null | undefined }>,
+  props: DeepReadonly<{ merges: readonly FundingBiasMergeView[] | null | undefined }>,
 ): ReactNode => {
   if (props.merges === undefined || props.merges === null) {
     return <p className="mt-2 text-sm text-muted-foreground">Category merges were not recorded.</p>;
@@ -144,7 +145,7 @@ const InputTierItem = (props: Readonly<{ count: number; tier: string }>) => (
 );
 
 const InputTierSummary = (
-  props: Readonly<{ inputTiers: FundingBiasAnalysisViewData["input_tiers"] | null }>,
+  props: DeepReadonly<{ inputTiers: FundingBiasAnalysisViewData["input_tiers"] | null }>,
 ): ReactNode => {
   if (props.inputTiers === undefined || props.inputTiers === null) {
     return <p className="mt-2 text-sm text-muted-foreground">Input-tier counts were not recorded.</p>;
@@ -162,7 +163,7 @@ const InputTierSummary = (
 
 const AdequacyField = (props: Readonly<{ adequate: boolean | null | undefined }>) => (
   <div>
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Adequacy</div>
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Adequacy</div>
     <p className="mt-1 text-sm"><AdequacyStatus value={props.adequate} /></p>
   </div>
 );
@@ -173,7 +174,7 @@ const ExcludedOutletField = (props: Readonly<{ count: number | null | undefined 
   }
   return (
     <div>
-      <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+      <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Excluded without ownership category
       </div>
       <p className="mt-1 text-sm">{props.count ?? "Not recorded"}</p>
@@ -190,23 +191,23 @@ const AnalysisProvenanceQuality = (
   </div>
 );
 
-const CategoryMergeField = (props: Readonly<{ merges: AnalysisProvenancePanelProps["merges"] }>) => (
+const CategoryMergeField = (props: DeepReadonly<{ merges: AnalysisProvenancePanelProps["merges"] }>) => (
   <div>
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Category merges</div>
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Category merges</div>
     <CategoryMergeSummary merges={props.merges} />
   </div>
 );
 
-const InputTiersField = (props: Readonly<{ inputTiers: AnalysisProvenancePanelProps["inputTiers"] }>) => (
+const InputTiersField = (props: DeepReadonly<{ inputTiers: AnalysisProvenancePanelProps["inputTiers"] }>) => (
   <div>
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Input evidence tiers
     </div>
     <InputTierSummary inputTiers={props.inputTiers} />
   </div>
 );
 
-const AnalysisProvenanceRows = (props: AnalysisProvenancePanelProps): ReactElement => (
+const AnalysisProvenanceRows = (props: DeepReadonly<AnalysisProvenancePanelProps>): ReactElement => (
   <div className="space-y-4 rounded-xl border border-white/5 bg-black/20 p-4">
     <AnalysisProvenanceQuality
       adequate={props.adequate}
@@ -217,7 +218,7 @@ const AnalysisProvenanceRows = (props: AnalysisProvenancePanelProps): ReactEleme
   </div>
 );
 
-const AnalysisProvenancePanel = (props: AnalysisProvenancePanelProps): ReactElement => (
+const AnalysisProvenancePanel = (props: DeepReadonly<AnalysisProvenancePanelProps>): ReactElement => (
   <Panel title="Adequacy & Evidence Tiers" eyebrow="Trace-level sample quality and category handling">
     <AnalysisProvenanceRows
       adequate={props.adequate}
@@ -291,7 +292,7 @@ const ContingencyTableHeaderRow = (props: Readonly<{ columns: readonly string[] 
   <tr>
     <th
       scope="col"
-      className="p-2 text-left font-mono text-[10px] uppercase tracking-widest text-muted-foreground"
+      className="p-2 text-left font-mono text-xs uppercase tracking-widest text-muted-foreground"
     >
       Funding \ Bias
     </th>
@@ -299,7 +300,7 @@ const ContingencyTableHeaderRow = (props: Readonly<{ columns: readonly string[] 
       <th
         key={column}
         scope="col"
-        className="p-2 text-right font-mono text-[10px] uppercase tracking-widest text-muted-foreground"
+        className="p-2 text-right font-mono text-xs uppercase tracking-widest text-muted-foreground"
       >
         {column}
       </th>
@@ -360,13 +361,10 @@ const LimitationsPanel = (props: Readonly<{ methodology: FundingBiasMethodologyV
 };
 
 const MethodologyField = (props: Readonly<{ label: string; value: string | undefined }>) => {
-  let value = props.value;
-  if (value === undefined) {
-    value = "Not specified";
-  }
+  const value = props.value ?? "Not specified";
   return (
     <div>
-      <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+      <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         {props.label}
       </div>
       <p className="mt-1 text-foreground/90">{value}</p>
@@ -383,7 +381,7 @@ const AlgorithmVersion = (props: Readonly<{ value: string | null | undefined }>)
 };
 
 const MethodologyMetadata = (props: MethodologyMetadataProps) => (
-  <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+  <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-xs uppercase tracking-widest text-muted-foreground">
     <span>Locked {formatArticleDate(props.methodology.locked_at)}</span>
     <span>Preregistration {props.methodology.preregistration_id}</span>
     <AlgorithmVersion value={props.algorithmVersion} />
@@ -415,14 +413,14 @@ const MethodologyPanel = (props: MethodologyPanelProps): ReactNode => {
 
 const StatTile = (props: Readonly<{ label: string; value: string }>) => (
   <div className="rounded-2xl border border-white/5 bg-black/20 p-4">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {props.label}
     </div>
     <div className="mt-2 font-serif text-xl">{props.value}</div>
   </div>
 );
 
-const SecondaryAnalysisContent = (props: Readonly<{ analysis: NonNullable<SecondaryAnalysisPanelProps["analysis"]> }>) => (
+const SecondaryAnalysisContent = (props: DeepReadonly<{ analysis: NonNullable<SecondaryAnalysisPanelProps["analysis"]> }>) => (
   <div className="space-y-4">
     <SecondaryAnalysisStats analysis={props.analysis} />
     <CategoryMergeField merges={props.analysis.merges} />
@@ -431,9 +429,9 @@ const SecondaryAnalysisContent = (props: Readonly<{ analysis: NonNullable<Second
   </div>
 );
 
-const SecondaryAnalysisStats = (props: Readonly<{ analysis: NonNullable<SecondaryAnalysisPanelProps["analysis"]> }>) => (
+const SecondaryAnalysisStats = (props: DeepReadonly<{ analysis: NonNullable<SecondaryAnalysisPanelProps["analysis"]> }>) => (
   <div className="rounded-xl border border-white/5 bg-black/20 p-4">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Adequacy</div>
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Adequacy</div>
     <p className="mt-1 text-sm"><AdequacyStatus value={props.analysis.adequate} /></p>
     <AssociationStats statistic={props.analysis} />
     <StatisticNote note={props.analysis.note} />
@@ -441,7 +439,7 @@ const SecondaryAnalysisStats = (props: Readonly<{ analysis: NonNullable<Secondar
 );
 
 
-const SecondaryAnalysisPanel = (props: SecondaryAnalysisPanelProps): ReactNode => {
+const SecondaryAnalysisPanel = (props: DeepReadonly<SecondaryAnalysisPanelProps>): ReactNode => {
   const analysis = props.analysis;
   if (analysis === undefined || analysis === null) {
     return null;
@@ -459,7 +457,7 @@ const CorrelationCaption = () => (
   </p>
 );
 
-const AvailableAnalysis = (props: Readonly<{ data: FundingBiasAnalysisViewData }>) => (
+const AvailableAnalysis = (props: DeepReadonly<{ data: FundingBiasAnalysisViewData }>) => (
   <>
     <MethodologyPanel
       methodology={props.data.methodology ?? undefined}
@@ -491,3 +489,4 @@ const UnavailableAnalysis = () => (
 );
 
 export { AvailableAnalysis, UnavailableAnalysis };
+export type { FundingBiasAnalysisViewData };

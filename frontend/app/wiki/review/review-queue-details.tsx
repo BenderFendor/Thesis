@@ -56,7 +56,7 @@ type ReviewFieldValue = DeepReadonly<{ label: string; value: ReviewPayloadValue 
 
 const ReviewField = (props: ReviewFieldValue) => (
   <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-    <dt className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{props.label}</dt>
+    <dt className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{props.label}</dt>
     <dd className="mt-1 break-words text-sm">{displayValue(props.value)}</dd>
   </div>
 );
@@ -149,14 +149,14 @@ const ExistingClaimEvidence = (props: DeepReadonly<{ evidence: readonly ReviewRe
   if (props.evidence.length === 0) {
     return (
       <section aria-label="Existing claim evidence">
-        <h3 className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Existing evidence · 0</h3>
+        <h3 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Existing evidence · 0</h3>
         <p className="mt-2 text-sm text-muted-foreground">No evidence records are attached to this queue item.</p>
       </section>
     );
   }
   return (
     <section aria-label="Existing claim evidence">
-      <h3 className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Existing evidence · {props.evidence.length}</h3>
+      <h3 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Existing evidence · {props.evidence.length}</h3>
       <EvidenceRecords evidence={props.evidence} />
     </section>
   );
@@ -220,7 +220,7 @@ const EntityMergeDetails = (props: DeepReadonly<{ payload: ReviewPayloadData }>)
     <section aria-label="Proposed entity merge" className="rounded-lg border border-white/5 bg-black/20 p-4">
       <MergeSides leftName={leftName} payload={props.payload} rightName={rightName} />
       <p className="mt-3 text-xs text-muted-foreground">Proposal: {displayValue(props.payload.proposal)}</p>
-      <h3 className="mt-4 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Recorded identifiers · {identifiers.length}</h3>
+      <h3 className="mt-4 font-mono text-xs uppercase tracking-widest text-muted-foreground">Recorded identifiers · {identifiers.length}</h3>
       <IdentifierList identifiers={identifiers} />
     </section>
   );
@@ -316,13 +316,13 @@ const ReviewPayload = (props: DeepReadonly<{ item: Readonly<ReviewItem> }>) => {
 
 const PolicyGateContent = (props: DeepReadonly<{ item: Readonly<ReviewItem> }>) => {
   if (props.item.policy_failure !== null) {
-    return <p className="mt-2 text-sm text-amber-100">{props.item.policy_failure}</p>;
+    return <p className="mt-2 text-sm text-status-warn">{props.item.policy_failure}</p>;
   }
   if (props.item.failed_gates.length === 0) {
     return <p className="mt-2 text-sm text-muted-foreground">No policy-gate failure was reported for this item.</p>;
   }
   return (
-    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-100">
+    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-status-warn">
       {props.item.failed_gates.map((gate) => <li key={gate}>{gate}</li>)}
     </ul>
   );
@@ -330,7 +330,7 @@ const PolicyGateContent = (props: DeepReadonly<{ item: Readonly<ReviewItem> }>) 
 
 const ReviewPolicyGates = (props: DeepReadonly<{ item: Readonly<ReviewItem> }>) => (
   <section aria-label="Policy gate results" className="rounded-lg border border-white/10 bg-black/20 p-4">
-    <h3 className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Policy gate results</h3>
+    <h3 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Policy gate results</h3>
     <PolicyGateContent item={props.item} />
   </section>
 );

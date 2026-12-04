@@ -70,7 +70,7 @@ const ImageErrorTaxonomyCard = () => (
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Image Error Taxonomy</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         Standardized error labels used by image extraction
       </CardDescription>
     </CardHeader>
@@ -90,9 +90,9 @@ const ImageErrorList = () => (
 
 const parserStatusClass = (success: boolean | undefined): string => {
   if (success === true) {
-    return "text-green-600";
+    return "text-status-ok";
   }
-  return "text-red-600";
+  return "text-status-error";
 };
 
 const parserStatusLabel = (success: boolean | undefined): string => {
@@ -202,7 +202,7 @@ const RssParserError = (props: Readonly<{ result: RssParserTestResult }>) => {
   if (error === "") {
     return null;
   }
-  return <p className="text-sm text-red-600">{error}</p>;
+  return <p className="text-sm text-status-error">{error}</p>;
 };
 
 const RssParserResult = (props: Readonly<{ result: RssParserTestResult | undefined }>) => {
@@ -232,7 +232,7 @@ const RssParserCard = (
     <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">RSS Feed Parser</CardTitle>
-        <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+        <CardDescription className="font-mono text-xs uppercase tracking-widest">
           Test RSS parsing on any feed URL
         </CardDescription>
       </CardHeader>

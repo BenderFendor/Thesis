@@ -106,7 +106,7 @@ const StatementPrimary = ({ statement }: Readonly<{ statement: AtlasDossierState
 );
 
 const StatementMetadata = ({ statement }: Readonly<{ statement: AtlasDossierStatement }>) => (
-  <div className="mt-2 flex flex-wrap gap-2 font-mono text-[9px] uppercase tracking-[0.12em] text-[#77736a]">
+  <div className="mt-2 flex flex-wrap gap-2 font-mono text-xs uppercase tracking-wider text-[#77736a]">
     <span>{humanize(statement.state)}</span>
     {hasText(statement.lifecycle_state) && <span>{humanize(statement.lifecycle_state)}</span>}
     {hasText(statement.predicate) && <span>{statement.predicate}</span>}

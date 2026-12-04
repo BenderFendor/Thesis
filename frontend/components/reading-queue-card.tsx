@@ -2,7 +2,6 @@
 
 import type { CSSProperties, KeyboardEventHandler, MouseEventHandler, ReactElement } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { NewsArticle } from "@/lib/api";
 import { NoveltyBadge } from "@/components/novelty-badge";
@@ -21,7 +20,6 @@ const CARD_INDENT_LIMIT = 16;
 const CARD_INDENT_STEP = 4;
 const CARD_OVERLAP = -8;
 const ZERO = 0;
-const QUEUE_DATA_KEY = "_queueData" as const;
 
 const getCardStyle = (index: number): CSSProperties => ({
   marginLeft: `${Math.min(index * CARD_INDENT_STEP, CARD_INDENT_LIMIT)}px`,
@@ -51,7 +49,6 @@ interface QueueCardHeaderProps {
   readonly isExpanded: boolean;
   readonly readingHistoryIds: readonly number[];
   readonly hasReadTime: boolean;
-  readonly hasPreloadedData: boolean;
 }
 
 interface QueueCardMetaProps {
@@ -59,22 +56,13 @@ interface QueueCardMetaProps {
   readonly estimatedReadTime?: number;
   readonly readingHistoryIds: readonly number[];
   readonly hasReadTime: boolean;
-  readonly hasPreloadedData: boolean;
 }
-
-const QueueCardLoadingBadge = (): ReactElement => (
-  <Badge className="text-xs flex items-center gap-1 animate-pulse">
-    <span className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
-    Loading...
-  </Badge>
-);
 
 const QueueCardMeta = ({
   article,
   estimatedReadTime,
   readingHistoryIds,
   hasReadTime,
-  hasPreloadedData,
 }: QueueCardMetaProps): ReactElement => (
   <div className="flex items-center gap-2 mt-1">
     <p className="text-xs text-muted-foreground">{article.source}</p>
@@ -86,7 +74,6 @@ const QueueCardMeta = ({
     {readingHistoryIds.length > ZERO && (
       <NoveltyBadge articleId={article.id} readingHistory={readingHistoryIds} />
     )}
-    {!hasPreloadedData && <QueueCardLoadingBadge />}
   </div>
 );
 
@@ -117,7 +104,6 @@ const QueueCardHeader = ({
   isExpanded,
   readingHistoryIds,
   hasReadTime,
-  hasPreloadedData,
 }: QueueCardHeaderProps): ReactElement => {
   const headingClass = (() => {
   if (isExpanded) {
@@ -138,7 +124,6 @@ const QueueCardHeader = ({
           estimatedReadTime={estimatedReadTime}
           readingHistoryIds={readingHistoryIds}
           hasReadTime={hasReadTime}
-          hasPreloadedData={hasPreloadedData}
         />
         {isExpanded && (
           <SemanticTags articleId={article.id} maxTags={MAX_SEMANTIC_TAGS} className="mt-2" />
@@ -236,9 +221,6 @@ const QueueCardButton = ({
     [onToggle],
   );
   const hasReadTime = estimatedReadTime !== undefined && estimatedReadTime > ZERO;
-  const queueData = article[QUEUE_DATA_KEY];
-  const hasPreloadedData = queueData?.preloadedAt !== undefined && queueData.preloadedAt !== ZERO;
-
   return (
     <button
       type="button"
@@ -254,7 +236,6 @@ const QueueCardButton = ({
         isExpanded={isExpanded}
         readingHistoryIds={readingHistoryIds}
         hasReadTime={hasReadTime}
-        hasPreloadedData={hasPreloadedData}
       />
       {isExpanded && <QueueCardExpandedContent article={article} />}
     </button>

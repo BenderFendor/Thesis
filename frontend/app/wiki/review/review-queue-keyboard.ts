@@ -29,44 +29,46 @@ type ReviewKeyboardActions = Readonly<{
   setEvidenceOpen: (open: boolean) => void;
 }>;
 
-const handleReviewQueueKeyboardShortcut = (
-  event: ReviewKeyEvent,
-  currentItemKind: string | undefined,
-  loadNext: () => Promise<void>,
-  recordDecision: (status: ReviewStatus) => void,
-  setEvidenceOpen: (open: boolean) => void,
-) => {
-  const key = shortcutKey(event);
-  if (key === null) {
-    return;
-  }
+const runDecisionShortcut = (key: string, actions: ReviewKeyboardActions): boolean => {
   const status = DECISION_SHORTCUTS.find((shortcut) => shortcut.key === key)?.status;
-  if (status !== undefined) {
-    event.preventDefault();
-    recordDecision(status);
-    return;
+  if (status === undefined) {
+    return false;
   }
+  actions.recordDecision(status);
+  return true;
+};
+
+const runNavigationShortcut = (key: string, actions: ReviewKeyboardActions): boolean => {
   if (key === "n") {
-    event.preventDefault();
-    void loadNext();
-    return;
+    void actions.loadNext();
+    return true;
   }
-  if (key === "s" && currentItemKind === "claim") {
+  if (key === "s" && actions.currentItemKind === "claim") {
+    actions.setEvidenceOpen(true);
+    return true;
+  }
+  return false;
+};
+
+const runShortcut = (key: string, actions: ReviewKeyboardActions): boolean =>
+  runDecisionShortcut(key, actions) || runNavigationShortcut(key, actions);
+
+const handleReviewQueueKeyboardShortcut = (event: ReviewKeyEvent, actions: ReviewKeyboardActions) => {
+  const key = shortcutKey(event);
+  if (key !== null && runShortcut(key, actions)) {
     event.preventDefault();
-    setEvidenceOpen(true);
   }
 };
 
 const useReviewQueueKeyboard = (props: ReviewKeyboardActions) => {
   useEffect(() => {
     const handleKeyDown = (event: ReviewKeyEvent) => {
-      handleReviewQueueKeyboardShortcut(
-        event,
-        props.currentItemKind,
-        props.loadNext,
-        props.recordDecision,
-        props.setEvidenceOpen,
-      );
+      handleReviewQueueKeyboardShortcut(event, {
+        currentItemKind: props.currentItemKind,
+        loadNext: props.loadNext,
+        recordDecision: props.recordDecision,
+        setEvidenceOpen: props.setEvidenceOpen,
+      });
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => {

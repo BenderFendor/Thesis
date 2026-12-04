@@ -202,6 +202,8 @@ interface BlindspotLens {
   id: "bias" | "credibility" | "geography" | "institutional_populist";
   label: string;
   description: string;
+  pole_a_label: string;
+  pole_b_label: string;
   available: boolean;
   unavailable_reason?: string | null;
 }

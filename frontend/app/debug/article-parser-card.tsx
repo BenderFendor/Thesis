@@ -31,9 +31,9 @@ interface ArticleParserCardProps {
 
 const resultStatusClass = (success?: boolean): string => {
   if (success === true) {
-    return "text-green-600";
+    return "text-status-ok";
   }
-  return "text-red-600";
+  return "text-status-error";
 };
 
 const resultStatusLabel = (success?: boolean): string => {
@@ -90,7 +90,7 @@ const ArticleParserError = (
     return null;
   }
   return (
-    <p className="text-sm text-red-600">
+    <p className="text-sm text-status-error">
       {props.errorLabel(props.result.error)}: {props.errorDetails(props.result.error_details ?? props.result.error)}
     </p>
   );
@@ -151,7 +151,7 @@ const ArticleParserCard = (props: Readonly<ArticleParserCardProps>) => (
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Article Image Extractor</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         Test og:image extraction from article pages
       </CardDescription>
     </CardHeader>

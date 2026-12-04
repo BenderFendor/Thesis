@@ -27,7 +27,7 @@ const PersonWikiSidebar = (props: DeepReadonly<PersonWikiSidebarProps>): ReactEl
 const PersonSidebarHeading = (): ReactElement => (
   <Link
     href="/wiki/ownership"
-    className="inline-flex items-center gap-2 text-[10px] font-mono tracking-widest uppercase text-muted-foreground hover:text-foreground transition-colors"
+    className="inline-flex items-center gap-2 text-xs font-mono tracking-widest uppercase text-muted-foreground hover:text-foreground transition-colors"
   >
     <ChevronLeft className="h-3 w-3" />
     Intelligence Atlas
@@ -37,12 +37,12 @@ const PersonSidebarHeading = (): ReactElement => (
 const PersonStatusBadges = (props: DeepReadonly<{ data: ReadonlyPersonEntity }>): ReactElement => (
   <div className="mt-3 flex flex-wrap gap-1.5">
     {hasText(props.data.status) && (
-      <Badge variant="outline" className="text-[10px] font-mono tracking-widest uppercase">
+      <Badge variant="outline" className="text-xs font-mono tracking-widest uppercase">
         {props.data.status}
       </Badge>
     )}
     {hasText(props.data.confidence_tier) && (
-      <Badge variant="outline" className="text-[10px] font-mono tracking-widest uppercase">
+      <Badge variant="outline" className="text-xs font-mono tracking-widest uppercase">
         {props.data.confidence_tier}
       </Badge>
     )}
@@ -51,14 +51,14 @@ const PersonStatusBadges = (props: DeepReadonly<{ data: ReadonlyPersonEntity }>)
 
 const PersonIdentity = (props: DeepReadonly<{ data: ReadonlyPersonEntity }>): ReactElement => (
   <div className="mt-5">
-    <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+    <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Person
     </div>
     <h1 className="mt-1 font-serif text-3xl">{props.data.label}</h1>
     <PersonStatusBadges data={props.data} />
     <Link
       href={buildAtlasNeighborhoodHref(props.data.id)}
-      className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
+      className="mt-3 inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
     >
       <Network className="h-3 w-3" />
       Explore neighborhood
@@ -79,7 +79,7 @@ const PersonQuickFacts = (props: DeepReadonly<{ data: ReadonlyPersonEntity }>): 
 );
 
 const RoleBreakdownRow = (props: DeepReadonly<{ role: string; count: number }>): ReactElement => (
-  <div className="flex items-center justify-between text-[10px] font-mono tracking-widest uppercase">
+  <div className="flex items-center justify-between text-xs font-mono tracking-widest uppercase">
     <span className="text-muted-foreground">{props.role.replaceAll("_", " ")}</span>
     <span>{props.count}</span>
   </div>
@@ -128,7 +128,7 @@ const ExternalIdentifierLink = (
     );
   }
   return (
-    <span className="truncate font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+    <span className="truncate font-mono text-xs tracking-widest uppercase text-muted-foreground">
       {label}
     </span>
   );
@@ -147,7 +147,7 @@ const ExternalIdentifierContent = (
 ): ReactElement => {
   if (props.externalIds.length === 0) {
     return (
-      <p className="text-[10px] font-mono tracking-widest uppercase text-muted-foreground">
+      <p className="text-xs font-mono tracking-widest uppercase text-muted-foreground">
         No external identifiers recorded.
       </p>
     );

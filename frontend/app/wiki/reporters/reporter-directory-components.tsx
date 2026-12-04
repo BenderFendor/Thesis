@@ -1,4 +1,3 @@
-import type { ChangeEvent } from "react";
 import Link from "next/link";
 import { ChevronLeft, ExternalLink, Loader2, Search, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +5,11 @@ import { Input } from "@/components/ui/input";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 import type { BylineCard } from "@/lib/api";
 import { ReporterIndexControl } from "./reporter-index-control";
+
+
+interface SearchInputEvent {
+  readonly currentTarget: Readonly<{ value: string }>;
+}
 
 const BYLINE_LIMIT = 50;
 type ReadonlyBylineCard = DeepReadonly<BylineCard>;
@@ -15,7 +19,7 @@ const BylineName = (props: Readonly<{ byline: ReadonlyBylineCard }>) => (
     <h2 className="truncate font-serif text-base font-semibold group-hover:text-white">
       {props.byline.name}
     </h2>
-    <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <p className="mt-1 truncate font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {props.byline.outlet}
     </p>
   </div>
@@ -26,7 +30,7 @@ const ArticleCount = (props: Readonly<{ count: number }>) => {
   if (props.count === 1) {
     unit = "article";
   }
-  return <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{props.count} {unit}</span>;
+  return <span className="shrink-0 font-mono text-xs text-muted-foreground">{props.count} {unit}</span>;
 };
 
 const BylineCardHeading = (props: Readonly<{ byline: ReadonlyBylineCard }>) => (
@@ -52,7 +56,7 @@ const BylineBadges = (props: Readonly<{ byline: ReadonlyBylineCard }>) => (
 
 const BylineCardView = (props: Readonly<{ byline: ReadonlyBylineCard }>) => (
   <Link
-    className="group block rounded-xl border border-white/10 bg-zinc-950/50 p-4 transition-colors hover:bg-zinc-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    className="group block rounded-xl border border-white/10 bg-muted/50 p-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     href={`/wiki/reporter/${props.byline.alias_id}`}
   >
     <BylineCardHeading byline={props.byline} />
@@ -83,7 +87,7 @@ const DirectoryLoading = () => (
 );
 
 const DirectoryError = (props: Readonly<{ error: DeepReadonly<Error> }>) => (
-  <p className="border border-red-800/40 bg-red-950/20 p-4 text-sm text-red-300" role="alert">
+  <p className="border border-status-error/40 bg-status-error/20 p-4 text-sm text-status-error" role="alert">
     Byline directory unavailable: {props.error.message}
   </p>
 );
@@ -119,7 +123,7 @@ const DirectoryHeaderTitle = () => (
     <h1 className="flex items-center gap-2 font-serif text-xl font-semibold">
       <Users className="h-5 w-5" aria-hidden="true" /> Byline Directory
     </h1>
-    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+    <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Outlet-scoped bylines and resolution evidence
     </p>
   </div>
@@ -151,7 +155,7 @@ const DirectoryHeader = (props: Readonly<{ count: number; offset: number }>) => 
   </header>
 );
 
-const DirectorySearchField = (props: Readonly<{ onChange: (event: DeepReadonly<ChangeEvent<HTMLInputElement>>) => void }>) => (
+const DirectorySearchField = (props: Readonly<{ onChange: (event: SearchInputEvent) => void }>) => (
   <div className="max-w-xl">
     <label className="relative block" htmlFor="reporter-search">
       <span className="sr-only">Search byline or outlet</span>
@@ -163,7 +167,7 @@ const DirectorySearchField = (props: Readonly<{ onChange: (event: DeepReadonly<C
         id="reporter-search"
         onChange={props.onChange}
         placeholder="Search byline or outlet…"
-        className="h-10 border-white/10 bg-zinc-900/50 pl-9 text-sm"
+        className="h-10 border-white/10 bg-muted/50 pl-9 text-sm"
       />
     </label>
   </div>
@@ -210,7 +214,7 @@ const DirectoryContent = (
     offset: number;
     onNextPage: () => void;
     onPreviousPage: () => void;
-    onSearchChange: (event: DeepReadonly<ChangeEvent<HTMLInputElement>>) => void;
+    onSearchChange: (event: SearchInputEvent) => void;
   }>,
 ) => (
   <main className="container mx-auto space-y-5 px-4 py-6">
@@ -242,7 +246,7 @@ const ReporterDirectoryLayout = (
     offset: number;
     onNextPage: () => void;
     onPreviousPage: () => void;
-    onSearchChange: (event: DeepReadonly<ChangeEvent<HTMLInputElement>>) => void;
+    onSearchChange: (event: SearchInputEvent) => void;
   }>,
 ) => (
   <>
@@ -261,3 +265,4 @@ const ReporterDirectoryLayout = (
 );
 
 export { BYLINE_LIMIT, ReporterDirectoryLayout };
+export type { SearchInputEvent };

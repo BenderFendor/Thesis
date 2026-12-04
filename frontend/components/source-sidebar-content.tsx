@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { AlertTriangle, BookOpen, ChevronDown, Star } from "lucide-react";
+import { AlertTriangle, ChevronDown, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { NewsSource } from "@/lib/api";
 import Link from "next/link";
@@ -73,7 +73,7 @@ const SourceNameLink = ({
   source,
 }: Readonly<Pick<SourceItemProps, "onClose" | "source">>) => (
   <Link
-    href={`/source/${encodeURIComponent(source.id)}`}
+    href={`/wiki/source/${encodeURIComponent(source.name)}`}
     className="group min-w-0 flex-1"
     onClick={onClose}
   >
@@ -81,20 +81,6 @@ const SourceNameLink = ({
       {source.name}
     </p>
     <p className="truncate text-xs text-muted-foreground">{source.country}</p>
-  </Link>
-);
-
-const SourceWikiLink = ({
-  onClose,
-  source,
-}: Readonly<Pick<SourceItemProps, "onClose" | "source">>) => (
-  <Link
-    href={`/wiki/source/${encodeURIComponent(source.name)}`}
-    className="flex-shrink-0 p-1 text-muted-foreground transition-colors hover:text-primary"
-    onClick={onClose}
-    title="Wiki profile"
-  >
-    <BookOpen className="h-3.5 w-3.5" />
   </Link>
 );
 
@@ -130,7 +116,6 @@ const SourceItem = ({
       className="h-4 w-4 cursor-pointer rounded border-white/20"
     />
     <SourceNameLink onClose={onClose} source={source} />
-    <SourceWikiLink onClose={onClose} source={source} />
     <SourceFavoriteButton favorite={favorite} onToggleFavorite={onToggleFavorite} />
   </div>
 );
@@ -210,7 +195,7 @@ const SectionToggle = ({
       className={`h-4 w-4 transition-transform ${getSectionToggleClassName(expanded)}`}
     />
     {showStar && <Star className="h-4 w-4 text-foreground" />}
-    <span className="text-xs font-mono uppercase tracking-[0.2em] text-foreground">{label}</span>
+    <span className="text-xs font-mono uppercase tracking-widest text-foreground">{label}</span>
   </button>
 );
 
@@ -309,7 +294,7 @@ const SourceSelectionButtons = ({
       variant="outline"
       size="sm"
       onClick={onSelectAll}
-      className="h-8 rounded-md border-white/10 text-[10px] font-mono uppercase tracking-[0.2em]"
+      className="h-8 rounded-md border-white/10 text-xs font-mono uppercase tracking-widest"
     >
       All
     </Button>
@@ -317,7 +302,7 @@ const SourceSelectionButtons = ({
       variant="outline"
       size="sm"
       onClick={onClearAll}
-      className="h-8 rounded-md border-white/10 text-[10px] font-mono uppercase tracking-[0.2em]"
+      className="h-8 rounded-md border-white/10 text-xs font-mono uppercase tracking-widest"
     >
       Clear
     </Button>

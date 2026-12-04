@@ -90,7 +90,7 @@ const SharedOwnerFindingEvidence = ({ finding }: Readonly<{ finding: SharedOwner
   <div className="mt-2">
     <Link
       href={finding.owner.profile_path ?? "#"}
-      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-[10px] tracking-widest text-muted-foreground transition-colors hover:text-white"
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-xs tracking-widest text-muted-foreground transition-colors hover:text-white"
     >
       {finding.evidence_count} evidence · view ownership chain
     </Link>
@@ -115,7 +115,7 @@ const TimelineSourceRow = ({ entry }: Readonly<{ entry: ReporterTimelineEntry }>
     >
       {entry.outlet}
     </Link>
-    <Badge variant="outline" className="shrink-0 text-[9px] font-mono uppercase tracking-widest">
+    <Badge variant="outline" className="shrink-0 text-xs font-mono uppercase tracking-widest">
       {getTimelineEntryLabel(entry.source)}
     </Badge>
   </div>
@@ -126,7 +126,7 @@ const TimelineRole = ({ role }: Readonly<{ role?: string | null }>) => {
     return null;
   }
   return (
-    <div className="mt-0.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="mt-0.5 font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {role}
     </div>
   );
@@ -137,7 +137,7 @@ const TimelineArticleCount = ({ entry }: Readonly<{ entry: ReporterTimelineEntry
     return null;
   }
   return (
-    <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-[10px] tracking-widest text-muted-foreground">
+    <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-xs tracking-widest text-muted-foreground">
       {entry.article_count} articles
     </span>
   );
@@ -152,7 +152,7 @@ const TimelineEvidenceLink = ({ entry }: Readonly<{ entry: ReporterTimelineEntry
       href={entry.evidence_url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-[10px] tracking-widest text-muted-foreground transition-colors hover:text-white"
+      className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-xs tracking-widest text-muted-foreground transition-colors hover:text-white"
     >
       <ExternalLink className="h-3 w-3" />
       Evidence
@@ -165,7 +165,7 @@ const TimelineEntryDetails = ({
   range,
 }: Readonly<{ entry: ReporterTimelineEntry; range: string }>) => (
   <div className="min-w-0">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-primary/80">{range}</div>
+    <div className="font-mono text-xs uppercase tracking-widest text-primary/80">{range}</div>
     <TimelineSourceRow entry={entry} />
     <TimelineRole role={entry.role} />
   </div>

@@ -115,8 +115,8 @@ const fetchNoveltyScore = (
   articleId: number,
   readingHistory: readonly number[],
 ): Promise<NoveltyScoreResponse> =>
-  api("/api/similarity/novelty-score", NoveltyScoreResponseSchema, {
-    body: JSON.stringify({ article_id: articleId, reading_history: readingHistory }),
+  api(`/api/similarity/novelty-score${query({ article_id: articleId })}`, NoveltyScoreResponseSchema, {
+    body: JSON.stringify(readingHistory),
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });

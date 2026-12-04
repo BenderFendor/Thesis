@@ -9,10 +9,10 @@ import { toast } from "sonner";
 
 const HIGHLIGHT_COLOR_CLASSES = {
   blue: "bg-sky-200/80 text-sky-900",
-  green: "bg-emerald-200/80 text-emerald-900",
+  green: "bg-status-ok/80 text-status-ok",
   purple: "bg-purple-200/80 text-purple-900",
-  red: "bg-rose-200/80 text-rose-900",
-  yellow: "bg-amber-200/80 text-amber-900",
+  red: "bg-status-error/80 text-status-error",
+  yellow: "bg-status-warn/80 text-status-warn",
 } satisfies Record<Highlight["color"], string>;
 
 const HIGHLIGHT_STATUS_LABELS = {

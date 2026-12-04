@@ -40,7 +40,7 @@ const ExpandedFocusSources = (
       <Badge
         variant="outline"
         key={source.name}
-        className="rounded-full border-primary/25 bg-primary/10 px-2 py-0.5 text-[9px] uppercase tracking-wider text-primary"
+        className="rounded-full border-primary/25 bg-primary/10 px-2 py-0.5 text-xs uppercase tracking-wider text-primary"
       >
         {source.name} · {source.count}
       </Badge>
@@ -48,7 +48,7 @@ const ExpandedFocusSources = (
     {props.sourceCount > TOP_SOURCE_LIMIT && (
       <Badge
         variant="outline"
-        className="rounded-full border-white/10 bg-white/5 px-2 py-0.5 text-[9px] uppercase tracking-wider text-muted-foreground"
+        className="rounded-full border-white/10 bg-white/5 px-2 py-0.5 text-xs uppercase tracking-wider text-muted-foreground"
       >
         + {props.sourceCount - TOP_SOURCE_LIMIT} More
       </Badge>
@@ -70,11 +70,11 @@ const ExpandedFocusSection = (
   >,
 ) => (
   <div className="border-b border-white/10 p-6">
-    <h3 className="mb-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <h3 className="mb-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Focus
     </h3>
     <h2 className="mb-2 font-serif text-3xl text-foreground">{props.focusLabel}</h2>
-    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       <span>{props.articleCount} articles</span>
       <span>·</span>
       <span>{props.sourceCount} sources</span>
@@ -82,7 +82,7 @@ const ExpandedFocusSection = (
       <span>{props.selectedCountryCoverage} coverage heat</span>
     </div>
     {hasText(props.selectedCountryMeta?.latest_article) && (
-      <div className="mt-3 text-[9px] uppercase tracking-widest text-muted-foreground/60">
+      <div className="mt-3 text-xs uppercase tracking-widest text-muted-foreground/60">
         Latest: {formatArticleDateTime(props.selectedCountryMeta.latest_article)}
       </div>
     )}
@@ -120,7 +120,7 @@ const ExpandedViewButtons = (
         type="button"
         onClick={onInternal}
         className={cn(
-          "flex w-full items-center gap-2.5 whitespace-nowrap border-b border-white/10 px-3 py-3 text-left text-[9px] uppercase tracking-[0.14em] transition-colors",
+          "flex w-full items-center gap-2.5 whitespace-nowrap border-b border-white/10 px-3 py-3 text-left text-xs uppercase tracking-wider transition-colors",
           expandedViewClassName(viewMode === "internal"),
         )}
       >
@@ -131,7 +131,7 @@ const ExpandedViewButtons = (
         type="button"
         onClick={onExternal}
         className={cn(
-          "flex w-full items-center gap-2.5 whitespace-nowrap px-3 py-3 text-left text-[9px] uppercase tracking-[0.14em] transition-colors",
+          "flex w-full items-center gap-2.5 whitespace-nowrap px-3 py-3 text-left text-xs uppercase tracking-wider transition-colors",
           expandedViewClassName(viewMode === "external"),
         )}
       >
@@ -146,7 +146,7 @@ const ExpandedViewsSection = (
   props: Readonly<Pick<ExpandedLeftSidebarProps, "onViewModeChange" | "viewMode">>,
 ) => (
   <div className="border-b border-white/10 p-6">
-    <h3 className="mb-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <h3 className="mb-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Views
     </h3>
     <ExpandedViewButtons onViewModeChange={props.onViewModeChange} viewMode={props.viewMode} />
@@ -240,7 +240,7 @@ const ExpandedQuickNavItems = (props: ExpandedQuickNavProps) => (
 
 const ExpandedQuickNavSection = (props: ExpandedQuickNavProps) => (
   <div className="border-b border-white/10 p-6">
-    <h3 className="mb-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <h3 className="mb-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Quick Nav
     </h3>
     <ExpandedQuickNavItems
@@ -256,7 +256,7 @@ const ExpandedQuickNavSection = (props: ExpandedQuickNavProps) => (
 );
 
 const ExpandedAboutHeader = () => (
-  <h3 className="mb-3 flex items-center gap-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+  <h3 className="mb-3 flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
     <Globe2 size={ICON_SIZE - 2} /> About Globe View
   </h3>
 );
@@ -348,7 +348,7 @@ const ExpandedTopNavLink = (props: Readonly<ExpandedTopNavLinkProps>) => {
       type="button"
       onClick={handleClick}
       className={cn(
-        "h-full border-b-2 text-[10px] font-medium uppercase tracking-[0.2em] transition-colors",
+        "h-full border-b-2 text-xs font-medium uppercase tracking-widest transition-colors",
         expandedTopNavClassName(props.active),
       )}
     >

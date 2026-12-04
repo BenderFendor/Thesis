@@ -621,6 +621,15 @@ pub(crate) struct AtlasIndexResponse {
     next_cursor: Option<String>,
     #[schema(required = false)]
     facets: BTreeMap<String, BTreeMap<String, i64>>,
+    /// Photo and description of the page's entities that have a profile, by node id.
+    #[schema(required = false)]
+    profiles: BTreeMap<String, AtlasIndexProfile>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub(crate) struct AtlasIndexProfile {
+    thumb_url: Option<String>,
+    description: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema)]
@@ -649,6 +658,8 @@ pub(crate) struct AtlasExportRequest {
 pub(crate) enum AtlasIndexSort {
     Name,
     MostConnected,
+    /// Most ownership links: what an owner holds, or how many owners an outlet has.
+    MostOwned,
     MostArticles,
     RecentlyIndexed,
     LowestConfidence,
@@ -1413,6 +1424,7 @@ fn query_index_sort(
     match values.get("sort").map(String::as_str) {
         None | Some("name") => Ok(AtlasIndexSort::Name),
         Some("most_connected") => Ok(AtlasIndexSort::MostConnected),
+        Some("most_owned") => Ok(AtlasIndexSort::MostOwned),
         Some("most_articles") => Ok(AtlasIndexSort::MostArticles),
         Some("recently_indexed") => Ok(AtlasIndexSort::RecentlyIndexed),
         Some("lowest_confidence") => Ok(AtlasIndexSort::LowestConfidence),
@@ -1421,10 +1433,10 @@ fn query_index_sort(
             "sort",
             Value::String(raw.to_owned()),
             "literal_error",
-            "Input should be 'name', 'most_connected', 'most_articles', 'recently_indexed' or 'lowest_confidence'",
+            "Input should be 'name', 'most_connected', 'most_owned', 'most_articles', 'recently_indexed' or 'lowest_confidence'",
             Some(Map::from_iter([(
                 "expected".to_owned(),
-                Value::String("'name', 'most_connected', 'most_articles', 'recently_indexed' or 'lowest_confidence'".to_owned()),
+                Value::String("'name', 'most_connected', 'most_owned', 'most_articles', 'recently_indexed' or 'lowest_confidence'".to_owned()),
             )])),
         )),
     }

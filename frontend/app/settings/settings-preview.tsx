@@ -16,7 +16,7 @@ const PreviewSwatch = ({ field, value }: Readonly<{ field: ColorField; value: st
       className="h-6 w-full rounded-sm border border-border"
       style={getPreviewSwatchStyle(value)}
     />
-    <span className="block truncate font-mono text-[9px] uppercase tracking-wide text-muted-foreground">
+    <span className="block truncate font-mono text-xs uppercase tracking-wide text-muted-foreground">
       {field.label}
     </span>
   </div>
@@ -36,7 +36,7 @@ const PreviewSwatches = ({ settings }: Readonly<{ settings: Readonly<AppearanceS
 
 const PreviewCardContent = () => (
   <div className="space-y-3 p-4">
-    <Badge className="font-mono text-[10px] uppercase tracking-widest">Breaking</Badge>
+    <Badge className="font-mono text-xs uppercase tracking-widest">Breaking</Badge>
     <h3 className="font-serif text-xl font-semibold leading-snug text-foreground">
       Senate report questions coverage of funding vote
     </h3>

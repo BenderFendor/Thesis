@@ -220,7 +220,7 @@ pub(crate) async fn get_system_status(State(state): State<DebugState>) -> Json<V
             "article_count": cache.articles.len(),
             "source_count": cache.source_stats.len(),
             "last_updated": cache.last_updated.as_str(),
-            "age_seconds": cache.cache_age_seconds,
+            "age_seconds": cache_status.cache_age_seconds,
             "update_in_progress": cache_status.update_in_progress,
             "update_count": cache_update_count,
             "update_count_available": true,

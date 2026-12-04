@@ -8,8 +8,8 @@ import type { ControllerProps } from "@/app/saved/saved-workspace-types";
 
 const LoadIssuesContent = (props: Readonly<{ issues: readonly string[] }>): ReactElement => (
   <div>
-    <h2 className="font-semibold text-amber-100">Some saved data is unavailable</h2>
-    <p className="mt-1 text-sm text-amber-50/80">{props.issues.join(" ")}</p>
+    <h2 className="font-semibold text-status-warn">Some saved data is unavailable</h2>
+    <p className="mt-1 text-sm text-status-warn/80">{props.issues.join(" ")}</p>
   </div>
 );
 
@@ -28,7 +28,7 @@ const LoadIssuesCard = (props: Readonly<ControllerProps>): ReactElement | null =
     return null;
   }
   return (
-    <Card className="mb-6 border-amber-500/30 bg-amber-500/10">
+    <Card className="mb-6 border-status-warn/30 bg-status-warn/10">
       <CardContent className="flex items-start justify-between gap-4 p-4">
         <LoadIssuesContent issues={controller.loadIssues} />
         <RetryButton onClick={handleRetry} />

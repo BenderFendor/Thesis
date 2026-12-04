@@ -1,43 +1,59 @@
 "use client";
 
-import { use } from "react";
-import { getWebsiteHostname } from "./source-page-helpers";
-import { useSourcePageController } from "./source-page-controller";
-import { SourcePageError, SourcePageLayout, SourcePageLoading } from "./source-page-shell";
-import type { SourcePageProps } from "./source-page-types";
+import { use, useEffect } from "react";
+import type { ReactElement } from "react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
+import { getSourceById } from "@/lib/api";
 
-const SourcePage = (props: Readonly<SourcePageProps>) => {
-  const params = use(props.params);
-  const sourceId = decodeURIComponent(params.sourceId);
-  const controller = useSourcePageController(sourceId);
+interface RedirectRouter {
+  readonly replace: (href: string) => void;
+}
 
-  if (controller.sourceLoading) {
-    return <SourcePageLoading />;
-  }
-  if (controller.sourceError || controller.source === undefined) {
-    return (
-      <SourcePageError
-        hasError={controller.sourceError !== null && controller.sourceError !== undefined}
-        onBack={controller.handleBack}
-      />
-    );
+interface SourceRedirectProps {
+  readonly params: Promise<{ sourceId: string }>;
+}
+
+const SourceRedirectStatus = ({ missing }: Readonly<{ missing: boolean }>): ReactElement => {
+  if (!missing) {
+    return <p className="p-8 font-mono text-xs uppercase tracking-widest text-muted-foreground">Opening source</p>;
   }
   return (
-    <SourcePageLayout
-      source={controller.source}
-      websiteHostname={getWebsiteHostname(controller.source.url)}
-      debugMode={controller.debugMode}
-      isFavorite={controller.isFavorite}
-      toggleFavorite={controller.toggleFavorite}
-      onBack={controller.handleBack}
-      articles={controller.articles}
-      articlesLoading={controller.articlesLoading}
-      selectedArticle={controller.selectedArticle}
-      modalOpen={controller.modalOpen}
-      onArticleClick={controller.handleArticleClick}
-      onCloseModal={controller.handleCloseModal}
-    />
+    <div className="space-y-3 p-8">
+      <p className="font-serif text-xl">Source not found</p>
+      <p className="text-sm text-muted-foreground">No catalog source has this id.</p>
+      <Link href="/" className="text-sm text-primary underline-offset-4 hover:underline">
+        Return to the news feed
+      </Link>
+    </div>
   );
 };
 
-export default SourcePage;
+/**
+ * Legacy id route: resolves a catalog source id and replaces the URL with its profile page.
+ * @param {SourceRedirectProps} props Route params with the catalog source id.
+ * @returns {ReactElement} A short status while resolving, or a not-found message.
+ */
+const SourceRedirectPage = (props: SourceRedirectProps): ReactElement => {
+  const { sourceId } = use(props.params);
+  const router: RedirectRouter = useRouter();
+  const { replace } = router;
+  const { data, isFetched } = useQuery({
+    queryFn: async () => (await getSourceById(decodeURIComponent(sourceId))) ?? null,
+    queryKey: ["source", sourceId],
+  });
+  useEffect(() => {
+    if (data !== undefined && data !== null) {
+      replace(`/wiki/source/${encodeURIComponent(data.name)}`);
+    }
+  }, [data, replace]);
+  return (
+    <AppShell>
+      <SourceRedirectStatus missing={isFetched && data === null} />
+    </AppShell>
+  );
+};
+
+export default SourceRedirectPage;

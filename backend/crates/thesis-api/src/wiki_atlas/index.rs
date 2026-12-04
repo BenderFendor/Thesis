@@ -12,14 +12,15 @@ use crate::{wiki, AppState};
 
 use super::graph::{build_response, casefold, project};
 use super::{
-    AtlasConfidenceTier, AtlasEntityType, AtlasGraphFiltersInput, AtlasIndexQuery,
-    AtlasIndexResponse, AtlasIndexSort, AtlasNodeResponse,
+    AtlasConfidenceTier, AtlasEntityType, AtlasGraphFiltersInput, AtlasIndexProfile,
+    AtlasIndexQuery, AtlasIndexResponse, AtlasIndexSort, AtlasNodeResponse,
 };
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum IndexSortKey {
     Name(String),
     Connections(Reverse<i64>, String),
+    Owned(Reverse<i64>, Reverse<i64>, String),
     Articles(Reverse<i64>, String),
     RecentlyIndexed(Reverse<NaiveDateTime>, String),
     Confidence(i8, String),
@@ -47,6 +48,11 @@ fn sort_index_items(items: &mut [AtlasNodeResponse], sort: AtlasIndexSort) {
             AtlasIndexSort::MostConnected => {
                 IndexSortKey::Connections(Reverse(node.connection_count), label)
             }
+            AtlasIndexSort::MostOwned => IndexSortKey::Owned(
+                Reverse(node.ownership_connection_count),
+                Reverse(node.connection_count),
+                label,
+            ),
             AtlasIndexSort::MostArticles => {
                 IndexSortKey::Articles(Reverse(node.article_count), label)
             }
@@ -128,8 +134,13 @@ fn index_response(
     cursor: Option<&str>,
     limit: i64,
 ) -> AtlasIndexResponse {
+    // An outlet's subtitle is its topic; other entities carry their type there, which the type
+    // tabs already filter, so only outlets feed the topic facet.
     let mut kind_facet = BTreeMap::new();
-    for item in &items {
+    for item in items
+        .iter()
+        .filter(|item| matches!(item.entity_type, AtlasEntityType::Outlet))
+    {
         increment_facet(&mut kind_facet, item.subtitle.as_deref());
     }
 
@@ -163,6 +174,68 @@ fn index_response(
         total: i64::try_from(total).expect("Atlas index item count fits in i64"),
         next_cursor,
         facets,
+        profiles: BTreeMap::new(),
+    }
+}
+
+/// Where a node's profile is found: its evidence entity id, or for an outlet its catalog name.
+enum ProfileKey<'a> {
+    Entity(&'a str),
+    Source(&'a str),
+}
+
+fn profile_key(node: &AtlasNodeResponse) -> Option<ProfileKey<'_>> {
+    match node.entity_type {
+        AtlasEntityType::Outlet => Some(ProfileKey::Source(&node.label)),
+        AtlasEntityType::Organization | AtlasEntityType::Person => node
+            .id
+            .split_once(':')
+            .map(|(_, id)| id)
+            .filter(|id| id.starts_with("ent_"))
+            .map(ProfileKey::Entity),
+        AtlasEntityType::Reporter => None,
+    }
+}
+
+/// Attach the profiles of the page's entities. A failed lookup leaves the page without photos.
+async fn attach_profiles(database: &thesis_db::Database, response: &mut AtlasIndexResponse) {
+    let mut entity_ids = Vec::new();
+    let mut source_names = Vec::new();
+    for node in &response.items {
+        match profile_key(node) {
+            Some(ProfileKey::Entity(id)) => entity_ids.push(id.to_owned()),
+            Some(ProfileKey::Source(name)) => source_names.push(name.to_owned()),
+            None => {}
+        }
+    }
+    let summaries = match database.profile_summaries(&entity_ids, &source_names).await {
+        Ok(summaries) => summaries,
+        Err(error) => {
+            tracing::warn!(%error, "atlas index profiles unavailable");
+            return;
+        }
+    };
+    let by_key: BTreeMap<String, AtlasIndexProfile> = summaries
+        .into_iter()
+        .map(|row| {
+            (
+                row.key,
+                AtlasIndexProfile {
+                    thumb_url: row.thumb_url,
+                    description: row.description,
+                },
+            )
+        })
+        .collect();
+    for node in &response.items {
+        let key = match profile_key(node) {
+            Some(ProfileKey::Entity(id)) => id,
+            Some(ProfileKey::Source(name)) => name,
+            None => continue,
+        };
+        if let Some(profile) = by_key.get(key) {
+            response.profiles.insert(node.id.clone(), profile.clone());
+        }
     }
 }
 
@@ -355,8 +428,9 @@ pub(crate) async fn get_atlas_index(State(state): State<AppState>, uri: Uri) -> 
         filters,
         generated_at,
     );
-    let items = graph.nodes;
-    Json(index_response(items, &kind, sort, cursor.as_deref(), limit)).into_response()
+    let mut response = index_response(graph.nodes, &kind, sort, cursor.as_deref(), limit);
+    attach_profiles(&state.database, &mut response).await;
+    Json(response).into_response()
 }
 
 #[cfg(test)]

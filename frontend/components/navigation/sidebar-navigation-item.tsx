@@ -101,14 +101,14 @@ const DEFAULT_BADGE_COUNT = 0,
       >
         <Icon className="h-5 w-5" strokeWidth={1.6} />
         {badge > DEFAULT_BADGE_COUNT && (
-          <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[8px] font-bold text-primary-foreground">
+          <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
             {formatBadgeCount(badge)}
           </span>
         )}
       </span>
       <span className={getExpandedLabelClassName(expanded)}>
         <span className="block truncate">{label}</span>
-        <span className="mt-0.5 block truncate font-sans text-[11px] normal-case tracking-normal text-muted-foreground">
+        <span className="mt-0.5 block truncate font-sans text-xs normal-case tracking-normal text-muted-foreground">
           {description}
         </span>
       </span>
@@ -207,7 +207,7 @@ const DEFAULT_BADGE_COUNT = 0,
     return "min-w-0 whitespace-nowrap transition-[width,opacity,transform] duration-200 pointer-events-none w-0 flex-none -translate-x-1 opacity-0";
   },
   itemClassName =
-    "group/item relative flex min-h-11 w-full items-center overflow-hidden rounded-lg border border-transparent text-left text-xs font-mono uppercase tracking-[0.16em] transition-[background-color,border-color,color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--news-bg-secondary)]",
+    "group/item relative flex min-h-11 w-full items-center overflow-hidden rounded-lg border border-transparent text-left text-xs font-mono uppercase tracking-widest transition-[background-color,border-color,color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--news-bg-secondary)]",
   sidebarItemClassName = (active: boolean, expanded: boolean): string => {
     const expansionClassName = getExpandedItemClassName(expanded);
     if (active) {

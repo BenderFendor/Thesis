@@ -5,7 +5,6 @@ import { NEWS_LENSES, filterArticlesByLens, getLensSourceIds } from "@/lib/news-
 import { useNewsIndex } from "@/hooks/use-news-index";
 import {
   getSharedArticleCount,
-  getSharedSourceCount,
   getSharedViewArticles,
   getSharedViewLoading,
 } from "@/lib/news-view-state";
@@ -238,25 +237,21 @@ interface NewsPageViewData extends NewsPageSortedData {
   readonly dismissOne: (notificationId: string) => void;
   readonly dismissAll: () => void;
   readonly actionableNotificationCount: number;
-  readonly leadArticle: NewsPageSortedData["activeViewArticles"][number] | null;
   readonly articleCount: number;
-  readonly sourceCount: number;
 }
 
 const getNewsPageSummary = (
   queries: Readonly<NewsPageViewQueriesInput>,
   sorted: Readonly<NewsPageSortedData>,
   loading: boolean,
-): Readonly<Pick<NewsPageViewData, "articleCount" | "leadArticle" | "sourceCount">> => {
-  const leadArticle = sorted.activeViewArticles[0] ?? null;
+): Readonly<Pick<NewsPageViewData, "articleCount">> => {
   const articleCount = getSharedArticleCount(
     queries.cacheStatus,
     queries.browseIndexTotalCount,
     sorted.browseArticles,
     loading,
   );
-  const sourceCount = getSharedSourceCount(queries.cacheStatus, sorted.browseArticles, loading);
-  return { articleCount, leadArticle, sourceCount };
+  return { articleCount };
 };
 
 const useNewsPageNotifications = (

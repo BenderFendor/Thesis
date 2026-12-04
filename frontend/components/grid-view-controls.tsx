@@ -89,7 +89,7 @@ const getModeButtonClass = (viewMode: GridViewMode, mode: GridViewMode): string 
 
 const getModeButtonClasses = (viewMode: GridViewMode, mode: GridViewMode): string =>
   cn(
-    "flex-1 sm:flex-none h-7 rounded-md px-2 sm:px-3 text-[10px] sm:text-xs uppercase tracking-widest transition-all",
+    "flex-1 sm:flex-none h-7 rounded-md px-2 sm:px-3 text-xs uppercase tracking-widest transition-all",
     getModeButtonClass(viewMode, mode),
   );
 

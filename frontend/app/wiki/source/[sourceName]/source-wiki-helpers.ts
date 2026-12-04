@@ -1,6 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { triggerWikiIndex } from "@/lib/api";
-import type { DeepReadonly } from "@/lib/deep-readonly";
 import { hasText as textValueIsPresent } from "@/lib/utils";
 import {
   parseFundingAndBias,
@@ -74,24 +72,6 @@ const getOwnershipChain = (entity: AtlasEntityDetails | undefined): ReadonlyOwne
   return parseOwnershipChain(entity.details);
 };
 
-const runWikiIndex = async ({
-  sourceName,
-  setIndexing,
-  refetch,
-}: DeepReadonly<{
-  sourceName: string;
-  setIndexing: (value: boolean) => void;
-  refetch: () => Promise<void>;
-}>): Promise<void> => {
-  setIndexing(true);
-  try {
-    await triggerWikiIndex(sourceName);
-    await refetch();
-  } finally {
-    setIndexing(false);
-  }
-};
-
 const formatLedgerValue = (value: number, unit: string): string => {
   if (unit === "share") {
     return `${Math.round(value * 100)}%`;
@@ -112,7 +92,6 @@ export {
   getFundingAndBias,
   getOwnershipChain,
   hasText,
-  runWikiIndex,
   scoreStyleFor,
   useEmbeddedFlag,
 };

@@ -166,6 +166,8 @@ const BlindspotLensSchema = z
     description: z.string(),
     id: z.enum(["bias", "credibility", "geography", "institutional_populist"]),
     label: z.string(),
+    pole_a_label: z.string(),
+    pole_b_label: z.string(),
     unavailable_reason: OptionalStringSchema,
   })
   .passthrough();
@@ -392,7 +394,6 @@ export {
   AddRssResponseSchema,
   AgenticResearchResponseSchema,
   ArticleAnalysisResponseSchema,
-  ArticleTopicSchema,
   ArticleTopicsResponseSchema,
   BulkArticleTopicsResponseSchema,
   BlindspotViewerResponseSchema,

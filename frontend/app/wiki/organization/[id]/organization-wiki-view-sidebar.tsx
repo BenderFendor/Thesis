@@ -16,7 +16,8 @@ import type {
   VerifiedDateFactProps,
 } from "./organization-wiki-view-types";
 import { EMPTY_COUNT, getNonEmptyText, getStringDetail } from "./organization-wiki-view-types";
-import { AtlasBackLink, ExternalIdentifiersCard } from "./organization-wiki-view-parts";
+import { AtlasBackLink } from "./organization-wiki-shell";
+import { ExternalIdentifiersCard } from "./organization-wiki-view-parts";
 
 const BadgeValue = ({ value }: BadgeProps) => {
   const text = getNonEmptyText(value);
@@ -25,7 +26,7 @@ const BadgeValue = ({ value }: BadgeProps) => {
   }
 
   return (
-    <Badge variant="outline" className="text-[10px] font-mono tracking-widest uppercase">
+    <Badge variant="outline" className="text-xs font-mono tracking-widest uppercase">
       {text}
     </Badge>
   );
@@ -33,7 +34,7 @@ const BadgeValue = ({ value }: BadgeProps) => {
 const NeighborhoodLink = ({ entityId }: { readonly entityId: string }) => (
   <Link
     href={buildAtlasNeighborhoodHref(entityId)}
-    className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
+    className="mt-3 inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
   >
     <Network className="h-3 w-3" />
     Explore neighborhood
@@ -52,7 +53,7 @@ const OrganizationIdentity = ({ data }: OrganizationDataProps) => (
   <>
     <AtlasBackLink />
     <div className="mt-5">
-      <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+      <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Organization
       </div>
       <h1 className="mt-1 font-serif text-3xl">{data.label}</h1>
@@ -87,7 +88,7 @@ const OrganizationBadges = ({ data }: OrganizationDataProps) => (
   </div>
 );
 const RoleBreakdownEntry = ({ count, role }: RoleBreakdownEntryProps) => (
-  <div className="flex items-center justify-between text-[10px] font-mono tracking-widest uppercase">
+  <div className="flex items-center justify-between text-xs font-mono tracking-widest uppercase">
     <span className="text-muted-foreground">{role.replaceAll("_", " ")}</span>
     <span>{count}</span>
   </div>

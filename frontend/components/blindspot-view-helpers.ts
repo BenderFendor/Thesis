@@ -7,6 +7,7 @@ import type {
   LeadStoryMeta,
   ReadonlyBlindspotCard,
   ReadonlyBlindspotLane,
+  ReadonlyBlindspotLens,
   SortMode,
 } from "@/components/blindspot-view-types";
 
@@ -98,23 +99,21 @@ const paywallLabel = (card: ReadonlyBlindspotCard): string | null => {
   return `${Math.round(paywall.paywall_share * 100)}% paywalled`;
 };
 
-const displayPoleLabel = (label: string): string =>
-  label.replace(/^For the\s+/iu, "the ").replace(/^For\s+/iu, "");
-
 const getLeadStoryMeta = (
   card: ReadonlyBlindspotCard,
   laneId: ReadonlyBlindspotLane["id"],
   poleLabels: BlindspotPoleLabels,
 ): LeadStoryMeta => {
-  const isLackingPoleA = laneId === "pole_b";
-  const isLackingPoleB = laneId === "pole_a";
+  // The backend puts a story in a pole's lane when that pole's outlets covered it least.
+  const isLackingPoleA = laneId === "pole_a";
+  const isLackingPoleB = laneId === "pole_b";
   let blindspotLabel = "Asymmetric";
   let blindspotValue = Math.round(card.coverage_shares.pole_b * 100);
   if (isLackingPoleA) {
-    blindspotLabel = `Missed by ${poleLabels.pole_a}`;
+    blindspotLabel = `${poleLabels.pole_a} coverage`;
     blindspotValue = Math.round(card.coverage_shares.pole_a * 100);
   } else if (isLackingPoleB) {
-    blindspotLabel = `Missed by ${poleLabels.pole_b}`;
+    blindspotLabel = `${poleLabels.pole_b} coverage`;
   }
   return {
     blindspotLabel,
@@ -144,19 +143,10 @@ const createLaneMap = (
   return grouped;
 };
 
-const getPoleLabels = (
-  lanes: readonly ReadonlyBlindspotLane[] | undefined,
-): BlindspotPoleLabels => {
-  if (lanes === undefined) {
-    return { pole_a: "Pole A", pole_b: "Pole B" };
-  }
-  const laneA = lanes.find((lane) => lane.id === "pole_a");
-  const laneB = lanes.find((lane) => lane.id === "pole_b");
-  return {
-    pole_a: laneA?.label ?? "Pole A",
-    pole_b: laneB?.label ?? "Pole B",
-  };
-};
+const getPoleLabels = (lens: ReadonlyBlindspotLens | undefined): BlindspotPoleLabels => ({
+  pole_a: lens?.pole_a_label ?? "Pole A",
+  pole_b: lens?.pole_b_label ?? "Pole B",
+});
 
 export {
   CARDS_PER_LANE,
@@ -171,7 +161,6 @@ export {
   articleSourceSummary,
   cardToCluster,
   createLaneMap,
-  displayPoleLabel,
   getLeadStoryMeta,
   getPoleLabels,
   paywallLabel,

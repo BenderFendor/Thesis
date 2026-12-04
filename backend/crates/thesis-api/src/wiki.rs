@@ -166,6 +166,10 @@ pub(crate) struct SourceWikiResponse {
     wikidata_qid: Option<String>,
     #[schema(required = false)]
     wikidata_url: Option<String>,
+    /// Evidence entity for this outlet, keyed by its catalog key; absent until the publication
+    /// entities job has created it. Funders, ownership and Atlas details are looked up by it.
+    #[schema(required = false)]
+    outlet_entity_id: Option<String>,
     #[schema(required = false, default = json!([]), value_type = Vec<WikiFreeFormObjectSchema>)]
     dossier_sections: Vec<Value>,
     #[schema(required = false, default = json!([]))]
@@ -1529,6 +1533,16 @@ pub(crate) async fn get_source_wiki(
         Ok(value) => value,
         Err(()) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
+    let catalog_key =
+        thesis_search::entity_id::stable_source_id(canonical_source_name(&config.name));
+    let outlet_entity_id = match state
+        .database
+        .publication_entity_for_catalog_key(&catalog_key)
+        .await
+    {
+        Ok(entity_id) => entity_id,
+        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    };
     Json(SourceWikiResponse {
         name: source_name,
         website,
@@ -1553,6 +1567,7 @@ pub(crate) async fn get_source_wiki(
         wikipedia_url,
         wikidata_qid,
         wikidata_url,
+        outlet_entity_id,
         dossier_sections,
         citations,
         search_links,

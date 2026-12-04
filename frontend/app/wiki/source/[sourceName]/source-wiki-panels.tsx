@@ -130,7 +130,7 @@ const SourceBylineArticleCount = (props: DeepReadonly<{ count: number }>) => {
   if (props.count === 1) {
     label = "article";
   }
-  return <span className="font-mono text-[10px] text-muted-foreground">{props.count} {label}</span>;
+  return <span className="font-mono text-xs text-muted-foreground">{props.count} {label}</span>;
 };
 
 const SourceBylineHeading = (props: DeepReadonly<{ byline: SourceByline }>) => (
@@ -177,7 +177,7 @@ const ReporterPanelContent = (props: DeepReadonly<{ research: SourceWikiResearch
   }
   if (props.research.bylinesError !== null) {
     return (
-      <output className="text-sm text-amber-200">
+      <output className="text-sm text-status-warn">
         Byline records unavailable: {props.research.bylinesError.message}
       </output>
     );
@@ -218,7 +218,7 @@ const OverviewMatchMethod = (
   props: DeepReadonly<{ data: ReadonlySourceProfile }>,
 ): ReactElement => (
   <div className="rounded-2xl bg-black/20 border border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg p-5">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Match method
     </div>
     <p className="mt-2 text-sm leading-7 text-muted-foreground">
@@ -254,12 +254,12 @@ const LedgerMetricHeader = (
 ): ReactElement => (
   <div className="flex items-start justify-between gap-3">
     <div>
-      <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+      <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         {props.metric.label}
       </div>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{props.metric.description}</p>
     </div>
-    <Badge variant="outline" className="font-mono text-[10px] tracking-widest">
+    <Badge variant="outline" className="font-mono text-xs tracking-widest">
       {props.metric.status}
     </Badge>
   </div>
@@ -278,7 +278,7 @@ const LedgerMetricCard = (
 
 const LedgerFact = (props: DeepReadonly<{ label: string; value: string }>): ReactElement => (
   <div className="rounded-2xl bg-black/20 border border-white/5 p-4">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {props.label}
     </div>
     <div className="mt-2 font-mono text-sm">{props.value}</div>
@@ -302,7 +302,7 @@ type EvidenceItem = EvidenceSection["items"][number];
 
 const EvidenceItemRow = (props: DeepReadonly<{ item: EvidenceItem }>): ReactElement => (
   <div>
-    <div className="font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+    <div className="font-mono text-xs tracking-widest uppercase text-muted-foreground">
       {props.item.label ?? "Record"}
     </div>
     <div className="mt-1 text-sm leading-6 text-foreground/90">{props.item.value}</div>
@@ -312,7 +312,7 @@ const EvidenceItemRow = (props: DeepReadonly<{ item: EvidenceItem }>): ReactElem
 const EvidenceSectionItems = (props: DeepReadonly<{ section: EvidenceSection }>): ReactElement => {
   if (props.section.items.length === 0) {
     return (
-      <p className="mt-3 text-sm text-muted-foreground font-mono text-[10px] tracking-widest uppercase">
+      <p className="mt-3 text-sm text-muted-foreground font-mono text-xs tracking-widest uppercase">
         No public record found.
       </p>
     );
@@ -331,7 +331,7 @@ const EvidenceSectionItems = (props: DeepReadonly<{ section: EvidenceSection }>)
 
 const EvidenceSectionCard = (props: DeepReadonly<{ section: EvidenceSection }>): ReactElement => (
   <div className="rounded-2xl bg-black/20 border border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg p-4">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {props.section.title}
     </div>
     <EvidenceSectionItems section={props.section} />
@@ -388,7 +388,7 @@ const OrganizationOwnership = (
   props: DeepReadonly<{ ownershipChain: ReadonlySourceProfile["ownership_chain"] }>,
 ): ReactElement => (
   <div className="rounded-2xl bg-black/20 border border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg p-5">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Ownership chain
     </div>
     <OrganizationOwnershipContent ownershipChain={props.ownershipChain} />
@@ -396,7 +396,7 @@ const OrganizationOwnership = (
       href="/wiki/ownership"
       className="mt-4 inline-flex items-center gap-2 text-sm text-[#b8d7ff] hover:text-white group transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <span className="font-mono text-[10px] tracking-widest uppercase">
+      <span className="font-mono text-xs tracking-widest uppercase">
         Open ownership explorer
       </span>
       <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 group-hover:opacity-100" />
@@ -409,7 +409,7 @@ const OrganizationOwnershipContent = (
 ): ReactElement => {
   if (props.ownershipChain.length === 0) {
     return (
-      <p className="mt-3 text-sm text-muted-foreground font-mono text-[10px] tracking-widest uppercase">
+      <p className="mt-3 text-sm text-muted-foreground font-mono text-xs tracking-widest uppercase">
         No ownership chain recorded.
       </p>
     );
@@ -459,7 +459,7 @@ const AnalysisAxisHeader = (props: DeepReadonly<{ score: ReadonlyAnalysisAxis }>
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
-        <div className="font-mono text-[10px] uppercase tracking-widest">{meta.label}</div>
+        <div className="font-mono text-xs uppercase tracking-widest">{meta.label}</div>
         <p className="mt-1 text-sm text-muted-foreground">{meta.description}</p>
       </div>
       <AnalysisAxisScore score={props.score} />
@@ -473,7 +473,7 @@ const AnalysisAxisScore = (props: DeepReadonly<{ score: ReadonlyAnalysisAxis }>)
       {props.score.score}/5
     </div>
     {hasText(props.score.confidence) && (
-      <div className="mt-1 font-mono text-[10px] tracking-widest text-muted-foreground">
+      <div className="mt-1 font-mono text-xs tracking-widest text-muted-foreground">
         {props.score.confidence}
       </div>
     )}

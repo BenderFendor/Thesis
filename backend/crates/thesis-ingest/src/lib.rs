@@ -26,6 +26,10 @@ pub mod head_metadata;
 pub mod html_extract;
 /// IRS Form 990 XML field extraction.
 pub mod irs_990;
+/// IRS Form 990-PF filer and paid-grant extraction.
+pub mod irs_990pf;
+/// LittleSis bulk entities, bridge identifiers and candidate relationship claims.
+pub mod littlesis;
 /// Topic-scoped, cited mentions on official publisher policy pages.
 pub mod policy_pages;
 /// Normalization for captured GLEIF, USAspending, and FCC API records.

@@ -64,7 +64,7 @@ const BackendEventsCard = (props: Readonly<BackendEventsCardProps>) => (
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Recent Backend Events</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         Last 100 debug events from the backend
       </CardDescription>
     </CardHeader>
@@ -127,7 +127,7 @@ const CacheDeltaCard = (props: Readonly<CacheDeltaCardProps>) => (
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Cache vs database delta</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         Compares the current cache window against Postgres
       </CardDescription>
     </CardHeader>

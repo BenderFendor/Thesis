@@ -2,9 +2,15 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import type { InfiniteData, InfiniteQueryObserverResult } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchAtlasIndex } from "./lib/atlas-api";
-import type { AtlasEntityType, AtlasIndexResponse, AtlasNode } from "./lib/atlas-schema";
+import type {
+  AtlasEntityType,
+  AtlasIndexProfile,
+  AtlasIndexResponse,
+  AtlasNode,
+} from "./lib/atlas-schema";
 
-type EntityTypeTab = "all" | AtlasEntityType;
+type EntityTypeTab = "all" | "outlet" | "owner" | "reporter";
+type IndexProfiles = Readonly<Record<string, AtlasIndexProfile>>;
 
 interface AtlasEntityListStateOptions {
   readonly active: boolean;
@@ -27,6 +33,7 @@ interface AtlasEntityListState {
   readonly items: readonly AtlasNode[];
   readonly kind: readonly string[];
   readonly kindOptions: readonly string[];
+  readonly profiles: IndexProfiles;
   readonly query: string;
   readonly setQuery: (value: string) => void;
   readonly setSort: (value: string) => void;
@@ -72,6 +79,7 @@ interface EntityListQueryState {
   readonly isLoading: boolean;
   readonly items: readonly AtlasNode[];
   readonly kindOptions: readonly string[];
+  readonly profiles: IndexProfiles;
   readonly total: number;
   readonly fetchNextPage: () => AtlasIndexFetchResult;
 }
@@ -97,13 +105,12 @@ type AtlasIndexFetchResult = Promise<
 const INITIAL_CURSOR: string | null = null,
   LOAD_AHEAD_ROWS = 8,
   PAGE_SIZE = 80,
-  ROW_ESTIMATE = 66,
+  ROW_ESTIMATE = 74,
   SEARCH_QUERY_KEY = "q",
   TYPE_TABS: readonly Readonly<{ key: EntityTypeTab; label: string; types: readonly AtlasEntityType[] }>[] = [
     { key: "all", label: "All", types: [] },
     { key: "outlet", label: "Outlets", types: ["outlet"] },
-    { key: "organization", label: "Organizations", types: ["organization"] },
-    { key: "person", label: "People", types: ["person", "reporter"] },
+    { key: "owner", label: "Owners", types: ["organization", "person"] },
     { key: "reporter", label: "Reporters", types: ["reporter"] },
   ],
   VIRTUAL_OVERSCAN = 8;
@@ -136,6 +143,9 @@ const useEntityListFilters = (entityTypes: readonly AtlasEntityType[]): EntityLi
   const changeType = useCallback((nextType: EntityTypeTab) => {
     setType(nextType);
     setKind([]);
+    if (nextType === "owner") {
+      setSort("most_owned");
+    }
   }, []);
   const clearKinds = useCallback(() => {
     setKind([]);
@@ -199,6 +209,11 @@ const useEntityListQuery = (options: EntityListQueryOptions): EntityListQuerySta
     () => indexQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [indexQuery.data],
   );
+  const profiles = useMemo(
+    (): IndexProfiles =>
+      Object.fromEntries(indexQuery.data?.pages.flatMap((page) => Object.entries(page.profiles)) ?? []),
+    [indexQuery.data],
+  );
   const firstPage = indexQuery.data?.pages[0];
   const facets = firstPage?.facets;
   const kindOptions = useMemo(() => Object.keys(facets?.kind ?? {}).toSorted(), [facets]);
@@ -216,6 +231,7 @@ const useEntityListQuery = (options: EntityListQueryOptions): EntityListQuerySta
     isLoading: indexQuery.isLoading,
     items,
     kindOptions,
+    profiles,
     total: firstPage?.total ?? 0,
   };
 };
@@ -312,4 +328,4 @@ const useAtlasEntityListState = ({
 };
 
 export { TYPE_TABS, useAtlasEntityListState };
-export type { AtlasEntityListState, EntityTypeTab };
+export type { AtlasEntityListState, EntityTypeTab, IndexProfiles };

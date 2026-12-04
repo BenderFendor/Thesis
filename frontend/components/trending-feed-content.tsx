@@ -31,7 +31,7 @@ interface TrendingFeedContentProps {
 }
 
 const BreakingCount = ({ count }: Readonly<{ count: number }>) => (
-  <span className="flex items-center gap-1.5 border border-red-500/20 bg-red-500/10 px-2 py-1 text-[8px] font-mono text-red-500 uppercase tracking-widest animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.2)] sm:gap-2 sm:px-3 sm:text-[10px]">
+  <span className="flex items-center gap-1.5 border border-status-error/20 bg-status-error/10 px-2 py-1 text-xs font-mono text-status-error uppercase tracking-widest animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.2)] sm:gap-2 sm:px-3">
     <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
     {count} Breaking
   </span>
@@ -49,7 +49,7 @@ const TrendingFeedTitle = ({ breakingCount }: Readonly<{ breakingCount: number }
 
 const TrendingSelectTrigger = () => (
   <SelectTrigger
-    className="h-6 border-none bg-transparent px-2 text-[9px] font-mono uppercase tracking-widest text-muted-foreground/80 focus:ring-0"
+    className="h-6 border-none bg-transparent px-2 text-xs font-mono uppercase tracking-widest text-muted-foreground/80 focus:ring-0"
     title="Filter by time"
   >
     <SelectValue placeholder="Window" />
@@ -58,13 +58,13 @@ const TrendingSelectTrigger = () => (
 
 const TrendingSelectContent = () => (
   <SelectContent className="bg-[var(--card)] border-white/10">
-    <SelectItem value="1d" className="text-[9px] font-mono uppercase tracking-widest">
+    <SelectItem value="1d" className="text-xs font-mono uppercase tracking-widest">
       Last 24h
     </SelectItem>
-    <SelectItem value="1w" className="text-[9px] font-mono uppercase tracking-widest">
+    <SelectItem value="1w" className="text-xs font-mono uppercase tracking-widest">
       Last 7d
     </SelectItem>
-    <SelectItem value="1m" className="text-[9px] font-mono uppercase tracking-widest">
+    <SelectItem value="1m" className="text-xs font-mono uppercase tracking-widest">
       Last 30d
     </SelectItem>
   </SelectContent>
@@ -95,7 +95,7 @@ const TrendingFeedControls = ({
 >) => (
   <div className="flex items-center justify-between gap-2 sm:justify-end sm:gap-3">
     <TrendingWindowSelect trendingWindow={trendingWindow} onWindowChange={onWindowChange} />
-    <span className="text-[10px] font-mono text-muted-foreground/40 uppercase tracking-widest">
+    <span className="text-xs font-mono text-muted-foreground/40 uppercase tracking-widest">
       {trendingCount + breakingCount} updates
     </span>
   </div>

@@ -12,7 +12,7 @@ const getArticleMatchLabel = (similarity: number | null | undefined): string => 
 };
 
 const ArticleMatchBadge = ({ similarity }: Readonly<{ similarity: number | null | undefined }>) => (
-  <Badge variant="outline" className="text-[9px]">
+  <Badge variant="outline" className="text-xs">
     {getArticleMatchLabel(similarity)}
   </Badge>
 );

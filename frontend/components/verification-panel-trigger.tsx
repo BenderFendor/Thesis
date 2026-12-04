@@ -12,7 +12,7 @@ interface VerificationPanelTriggerProps {
 const VerificationResultBadge = ({ result }: Readonly<{ result: ReadonlyVerificationResult }>) => (
   <span
     aria-label={`${result.total_claims} research claims; ${result.with_related_sources} with related sources; ${result.without_related_sources} without related sources`}
-    className="rounded-full border border-white/10 px-2 py-1 text-[10px] text-muted-foreground"
+    className="rounded-full border border-white/10 px-2 py-1 text-xs text-muted-foreground"
   >
     {result.total_claims} claims · {result.with_related_sources} with sources
   </span>

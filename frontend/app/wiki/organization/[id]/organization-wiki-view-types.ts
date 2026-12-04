@@ -134,6 +134,7 @@ interface OrganizationMainProps {
   readonly funders: EntityFundersResponse | undefined;
   readonly fundersError: Error | null;
   readonly fundersLoading: boolean;
+  readonly name: string;
   readonly ownershipCategory: AtlasOwnershipCategory | null;
   readonly revenueMix: AtlasRevenueMix | null;
 }
@@ -143,7 +144,10 @@ interface OrganizationSidebarProps {
   readonly roleBreakdown: Readonly<Record<string, number>>;
 }
 interface OrganizationWikiViewProps {
+  /** Atlas id (`organization:<evidence id>`). */
   readonly entityId: string;
+  /** Evidence-spine id, which disclosure endpoints expect. */
+  readonly evidenceEntityId: string;
 }
 interface OwnershipPanelProps {
   readonly chain: readonly AtlasOwnershipChainHop[];
@@ -155,7 +159,6 @@ interface PageShellProps {
 }
 interface PanelEmptyMessageProps {
   readonly children: string;
-  readonly icon?: boolean;
 }
 interface PercentageProps {
   readonly value: number | null | undefined;

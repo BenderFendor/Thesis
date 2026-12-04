@@ -50,13 +50,13 @@ const EvidenceUrlField = ({ onChange: handleChange, value }: Readonly<{
   return (
     <div>
       <label className="mb-1 block text-xs text-muted-foreground" htmlFor="review-evidence-url">Evidence URL</label>
-      <input ref={inputRef} autoComplete="url" className="h-10 w-full rounded-md border border-white/15 bg-zinc-950 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-evidence-url" onChange={handleChange} required type="url" value={value} />
+      <input ref={inputRef} autoComplete="url" className="h-10 w-full rounded-md border border-white/15 bg-muted px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-evidence-url" onChange={handleChange} required type="url" value={value} />
     </div>
   );
 };
 
 const EvidenceSourceClassSelect = (props: Readonly<{ onChange: (event: ValueChangeEvent) => void; value: ReviewEvidenceSourceClass }>) => (
-  <select className="h-10 w-full rounded-md border border-white/15 bg-zinc-950 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-evidence-class" onChange={props.onChange} value={props.value}>
+  <select className="h-10 w-full rounded-md border border-white/15 bg-muted px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-evidence-class" onChange={props.onChange} value={props.value}>
     <EvidenceSourceClassOptions />
   </select>
 );
@@ -71,19 +71,19 @@ const EvidenceSourceClassField = (props: Readonly<{ onChange: (event: ValueChang
 const EvidenceExcerptField = (props: Readonly<{ onChange: (event: ValueChangeEvent) => void; value: string }>) => (
   <div>
     <label className="mb-1 block text-xs text-muted-foreground" htmlFor="review-evidence-excerpt">Exact excerpt from fetched page</label>
-    <textarea className="min-h-28 w-full rounded-md border border-white/15 bg-zinc-950 p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-evidence-excerpt" maxLength={4000} onChange={props.onChange} required value={props.value} />
+    <textarea className="min-h-28 w-full rounded-md border border-white/15 bg-muted p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-evidence-excerpt" maxLength={4000} onChange={props.onChange} required value={props.value} />
     <p className="mt-1 text-right text-xs text-muted-foreground">{props.value.length}/4000 characters</p>
   </div>
 );
 
 const AttachmentSuccess = (props: DeepReadonly<{ result: Readonly<EvidenceAttachment> }>) => (
-  <output className="block rounded-md border border-emerald-400/20 bg-emerald-950/20 p-3 text-sm">
+  <output className="block rounded-md border border-status-ok/20 bg-status-ok/20 p-3 text-sm">
     <p>Evidence was captured and linked to claim {props.result.claim_id}; it remains subject to review and policy gates.</p>
     <p className="mt-1 break-all text-xs text-muted-foreground">{props.result.source_url} → {props.result.final_url}</p>
     <p className="mt-1 break-all text-xs text-muted-foreground">
       {props.result.source_class} · snapshot {props.result.snapshot_id} · SHA-256 {props.result.sha256} · observation {props.result.observation_id}
     </p>
-    {props.result.policy_failure !== null && <p className="mt-1 text-amber-100">Policy gate: {props.result.policy_failure}</p>}
+    {props.result.policy_failure !== null && <p className="mt-1 text-status-warn">Policy gate: {props.result.policy_failure}</p>}
   </output>
 );
 
@@ -233,7 +233,7 @@ const EvidenceAttachmentForm = (props: EvidenceAttachmentFormProps) => {
 
 const CurrentReviewItemMetadata = (props: DeepReadonly<{ item: Readonly<ReviewItem> }>) => (
   <div>
-    <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{props.item.kind.replaceAll("_", " ")} · item {props.item.id}</p>
+    <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{props.item.kind.replaceAll("_", " ")} · item {props.item.id}</p>
     <h2 id="current-review-title" className="mt-1 break-words font-serif text-xl">{props.item.subject_key}</h2>
     <p className="mt-1 text-xs text-muted-foreground">Impact: {props.item.impact}</p>
   </div>
@@ -242,7 +242,7 @@ const CurrentReviewItemMetadata = (props: DeepReadonly<{ item: Readonly<ReviewIt
 const CurrentReviewItemHeader = (props: DeepReadonly<{ item: Readonly<ReviewItem>; index: number; total: number }>) => (
   <header className="flex flex-wrap items-start justify-between gap-3">
     <CurrentReviewItemMetadata item={props.item} />
-    <span className="rounded-full border border-white/10 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{props.index + 1} of {props.total}</span>
+    <span className="rounded-full border border-white/10 px-3 py-1 font-mono text-xs uppercase tracking-widest text-muted-foreground">{props.index + 1} of {props.total}</span>
   </header>
 );
 
@@ -256,7 +256,7 @@ const QidOptionItems = (props: DeepReadonly<{ qids: readonly string[] }>) => (
 const QidCandidateSelect = (props: Readonly<{ onChange: (event: ValueChangeEvent) => void; qids: readonly string[]; selectedQid: string }>) => (
   <>
     <label className="mb-1 block text-xs text-muted-foreground" htmlFor="review-qid-choice">Choose a candidate QID to accept</label>
-    <select className="h-10 w-full rounded-md border border-white/15 bg-zinc-950 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-qid-choice" onChange={props.onChange} value={props.selectedQid}>
+    <select className="h-10 w-full rounded-md border border-white/15 bg-muted px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="review-qid-choice" onChange={props.onChange} value={props.selectedQid}>
       <QidOptionItems qids={props.qids} />
     </select>
   </>
@@ -264,7 +264,7 @@ const QidCandidateSelect = (props: Readonly<{ onChange: (event: ValueChangeEvent
 
 const QidChoice = (props: Readonly<{ qids: readonly string[]; selectedQid: string; onChange: (event: ValueChangeEvent) => void }>) => {
   if (props.qids.length === 0) {
-    return <output className="block text-sm text-amber-100">No candidate QIDs were returned; acceptance is unavailable for this item.</output>;
+    return <output className="block text-sm text-status-warn">No candidate QIDs were returned; acceptance is unavailable for this item.</output>;
   }
   return (
     <div>
@@ -289,7 +289,7 @@ const DecisionButtons = (props: DeepReadonly<{ disabled: boolean; onDecision: (s
       <button aria-keyshortcuts="A" className="inline-flex h-10 items-center gap-2 rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50" disabled={props.disabled || props.acceptDisabled} onClick={accept} type="button">
         <Check aria-hidden="true" className="h-4 w-4" /> Accept <kbd className="ml-1 text-xs opacity-75">A</kbd>
       </button>
-      <button aria-keyshortcuts="R" className="inline-flex h-10 items-center gap-2 rounded-md border border-red-400/30 px-4 text-sm font-medium text-red-200 hover:bg-red-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50" disabled={props.disabled} onClick={reject} type="button">
+      <button aria-keyshortcuts="R" className="inline-flex h-10 items-center gap-2 rounded-md border border-status-error/30 px-4 text-sm font-medium text-status-error hover:bg-status-error/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50" disabled={props.disabled} onClick={reject} type="button">
         <X aria-hidden="true" className="h-4 w-4" /> Reject <kbd className="ml-1 text-xs opacity-75">R</kbd>
       </button>
       <button aria-keyshortcuts="U" className="inline-flex h-10 items-center gap-2 rounded-md border border-white/15 px-4 text-sm hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50" disabled={props.disabled} onClick={unsure} type="button">
@@ -323,7 +323,7 @@ const DecisionFeedback = (props: DeepReadonly<{ message: string | null }>) => {
   if (props.message === null) {
     return null;
   }
-  return <output className="block rounded-md border border-emerald-400/20 bg-emerald-950/20 p-3 text-sm">{props.message}</output>;
+  return <output className="block rounded-md border border-status-ok/20 bg-status-ok/20 p-3 text-sm">{props.message}</output>;
 };
 
 type CurrentReviewItemProps = DeepReadonly<{

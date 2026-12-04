@@ -55,7 +55,7 @@ const getActionClassName = (active: boolean, activeClass: string): string => {
   if (active) {
     return activeClass;
   }
-  return "text-gray-400";
+  return "text-muted-foreground";
 };
 
 const getActionIconClassName = (active: boolean): string => {
@@ -92,7 +92,7 @@ const AnalysisActionButton = ({
     size="sm"
     onClick={onClick}
     disabled={!canRequestAiAnalysis || aiAnalysisLoading}
-    className={getActionClassName(active && !aiHasError, "text-emerald-400")}
+    className={getActionClassName(active && !aiHasError, "text-status-ok")}
     title="AI analysis is opt-in to reduce API calls"
   >
     <AnalysisActionIcon loading={aiAnalysisLoading} />
@@ -119,7 +119,7 @@ const BookmarkActionButton = ({
     variant="ghost"
     size="sm"
     onClick={onClick}
-    className={getActionClassName(active, "text-yellow-400")}
+    className={getActionClassName(active, "text-status-warn")}
     disabled={loading || !canPersist}
     title={getBookmarkTitle(canPersist)}
   >
@@ -143,7 +143,7 @@ const FavoriteActionButton = ({
     variant="ghost"
     size="sm"
     onClick={onClick}
-    className={getActionClassName(active, "text-yellow-400")}
+    className={getActionClassName(active, "text-status-warn")}
     title={getFavoriteTitle(active)}
   >
     <FavoriteActionIcon active={active} />
@@ -168,7 +168,7 @@ const LikeActionButton = ({
     variant="ghost"
     size="sm"
     onClick={onClick}
-    className={getActionClassName(active, "text-red-400")}
+    className={getActionClassName(active, "text-status-error")}
     disabled={!canPersist}
     title={getLikeTitle(canPersist)}
   >

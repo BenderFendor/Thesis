@@ -47,7 +47,7 @@ const ExternalRecordLink = (props: Readonly<{ href: string; label: string }>) =>
 
 const BylineProfileHeaderIdentity = (props: Readonly<{ data: ReadonlyBylineProfile }>) => (
   <div className="mt-5 border-l-2 border-primary/60 pl-5">
-    <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Outlet-scoped byline record
     </p>
     <h1 className="mt-1 font-serif text-3xl font-semibold">{props.data.name}</h1>
@@ -78,7 +78,7 @@ const BylineProfileHeader = (props: Readonly<{ data: ReadonlyBylineProfile }>) =
 
 const ProfileFact = (props: Readonly<{ label: string; value: string }>) => (
   <div className="rounded-xl border border-white/5 bg-black/20 p-4">
-    <dt className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{props.label}</dt>
+    <dt className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{props.label}</dt>
     <dd className="mt-2 text-sm">{props.value}</dd>
   </div>
 );
@@ -133,7 +133,7 @@ const LinkedAliasContent = (props: Readonly<{ aliases: readonly ReadonlyBylineAl
 
 const LinkedAliasGroup = (props: Readonly<{ aliases: readonly ReadonlyBylineAlias[] }>) => (
   <section aria-labelledby="linked-aliases-heading">
-    <h2 id="linked-aliases-heading" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <h2 id="linked-aliases-heading" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Linked aliases
     </h2>
     <LinkedAliasContent aliases={props.aliases} />
@@ -172,7 +172,7 @@ const CoAuthorContent = (props: Readonly<{ coauthors: readonly ReadonlyCoAuthor[
 
 const CoAuthorGroup = (props: Readonly<{ coauthors: readonly ReadonlyCoAuthor[] }>) => (
   <section aria-labelledby="coauthors-heading">
-    <h2 id="coauthors-heading" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <h2 id="coauthors-heading" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Co-authors in the corpus
     </h2>
     <CoAuthorContent coauthors={props.coauthors} />
@@ -342,7 +342,7 @@ const ReporterLoading = () => (
 );
 
 const ReporterErrorContent = (props: Readonly<{ message: string }>) => (
-  <div className="mx-auto max-w-xl rounded-xl border border-red-800/40 bg-red-950/20 p-5 text-sm text-red-200" role="alert">
+  <div className="mx-auto max-w-xl rounded-xl border border-status-error/40 bg-status-error/20 p-5 text-sm text-status-error" role="alert">
     <Link href="/wiki/reporters" className="text-muted-foreground underline-offset-2 hover:underline">
       Back to byline directory
     </Link>

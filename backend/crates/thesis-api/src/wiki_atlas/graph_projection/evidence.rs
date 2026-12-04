@@ -135,6 +135,9 @@ fn entity_node_ids(
 struct Claim<'a> {
     evidence_class: &'a str,
     status: &'a str,
+    subject_entity_id: &'a str,
+    predicate: &'a str,
+    object_entity_id: Option<&'a str>,
 }
 
 #[derive(Clone, Copy)]
@@ -155,6 +158,7 @@ struct Snapshot<'a> {
 #[derive(Clone, Copy)]
 struct Document<'a> {
     source_url: &'a str,
+    document_type: &'a str,
     title: Option<&'a str>,
     source_class: &'a str,
 }
@@ -169,6 +173,7 @@ struct ProjectionView {
 
 struct EvidenceContext<'a> {
     claims: HashMap<&'a str, Claim<'a>>,
+    entity_names: HashMap<&'a str, &'a str>,
     observation_ids_by_claim: HashMap<&'a str, Vec<&'a str>>,
     observations: HashMap<&'a str, Observation<'a>>,
     snapshots: HashMap<&'a str, Snapshot<'a>>,
@@ -190,6 +195,9 @@ impl<'a> EvidenceContext<'a> {
                     Claim {
                         evidence_class: &row.evidence_class,
                         status: &row.status,
+                        subject_entity_id: &row.subject_entity_id,
+                        predicate: &row.predicate,
+                        object_entity_id: row.object_entity_id.as_deref(),
                     },
                 )
             })
@@ -241,6 +249,7 @@ impl<'a> EvidenceContext<'a> {
                     row.id.as_str(),
                     Document {
                         source_url: &row.source_url,
+                        document_type: &row.document_type,
                         title: row.title.as_deref(),
                         source_class: &row.source_class,
                     },
@@ -278,8 +287,14 @@ impl<'a> EvidenceContext<'a> {
                     .map(|relationship_id| (relationship_id, &trace.result.0))
             })
             .collect();
+        let entity_names = data
+            .entities
+            .iter()
+            .map(|row| (row.id.as_str(), row.canonical_name.as_str()))
+            .collect();
         Self {
             claims,
+            entity_names,
             observation_ids_by_claim,
             observations,
             snapshots,
@@ -289,6 +304,29 @@ impl<'a> EvidenceContext<'a> {
             claim_ids_by_relationship,
             ownership_traces,
         }
+    }
+}
+
+/// How a claim reads to a person. A Wikidata statement's stored title names item, property and
+/// statement ids; readers get the sentence it supports, such as "Wikidata: Fox News is owned by
+/// Fox Corporation". Other documents keep their title.
+fn source_name(
+    document: &Document<'_>,
+    claim: &Claim<'_>,
+    names: &HashMap<&str, &str>,
+) -> Option<String> {
+    let verb = match claim.predicate {
+        "directly_owns" => Some("is owned by"),
+        "founded_by" => Some("was founded by"),
+        _ => None,
+    };
+    let subject = names.get(claim.subject_entity_id);
+    let object = claim.object_entity_id.and_then(|id| names.get(id));
+    match (document.document_type, verb, subject, object) {
+        ("wikidata_statement", Some(verb), Some(subject), Some(object)) => {
+            Some(format!("Wikidata: {subject} {verb} {object}"))
+        }
+        _ => document.title.map(str::to_owned),
     }
 }
 
@@ -322,7 +360,8 @@ fn evidence_refs_for_claim(
                     || "snapshot".to_owned(),
                     |document| document.source_class.to_owned(),
                 ),
-                source_name: document.and_then(|document| document.title.map(str::to_owned)),
+                source_name: document
+                    .and_then(|document| source_name(document, claim, &context.entity_names)),
                 source_url: document.map(|document| document.source_url.to_owned()),
                 retrieved_at: snapshot.map(|snapshot| snapshot.retrieved_at),
                 excerpt: observation.quoted_text.map(str::to_owned),
@@ -893,5 +932,50 @@ mod ladder_tests {
             ]),
             AtlasConfidenceTier::Strong
         ));
+    }
+}
+
+#[cfg(test)]
+mod source_name_tests {
+    use std::collections::HashMap;
+
+    use super::{source_name, Claim, Document};
+
+    fn document(document_type: &'static str) -> Document<'static> {
+        Document {
+            source_url: "https://www.wikidata.org/wiki/Q1#Q1$A",
+            document_type,
+            title: Some("Wikidata item Q1, property P127, statement Q1$A"),
+            source_class: "wikidata_referenced_statement",
+        }
+    }
+
+    #[test]
+    fn wikidata_statements_read_as_sentences_and_other_documents_keep_their_title() {
+        let names = HashMap::from([("ent_a", "Fox News"), ("ent_b", "Fox Corporation")]);
+        let claim = Claim {
+            evidence_class: "wikidata_referenced_statement",
+            status: "accepted",
+            subject_entity_id: "ent_a",
+            predicate: "directly_owns",
+            object_entity_id: Some("ent_b"),
+        };
+        assert_eq!(
+            source_name(&document("wikidata_statement"), &claim, &names).as_deref(),
+            Some("Wikidata: Fox News is owned by Fox Corporation")
+        );
+        assert_eq!(
+            source_name(&document("sec_filing"), &claim, &names).as_deref(),
+            Some("Wikidata item Q1, property P127, statement Q1$A")
+        );
+        let unnamed = Claim {
+            object_entity_id: Some("ent_missing"),
+            ..claim
+        };
+        assert_eq!(
+            source_name(&document("wikidata_statement"), &unnamed, &names).as_deref(),
+            Some("Wikidata item Q1, property P127, statement Q1$A"),
+            "a sentence is only written when both names are known"
+        );
     }
 }

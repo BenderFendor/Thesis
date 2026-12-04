@@ -68,27 +68,26 @@ pub(crate) fn next_refresh_delay(stats: &[Value]) -> Duration {
     Duration::from_secs(seconds.unsigned_abs())
 }
 
-/// One supervised RSS refresh: admit it, wait for the provider to finish, and report what the
-/// cache holds. The next run is due when the soonest source is.
+/// Start a refresh, or join one a client already started, and wait until it finishes. Only this
+/// job stores refreshed articles, so a client refresh it joins is stored by this run.
+async fn refresh_to_completion(state: &CacheStreamState) -> Result<RefreshAdmission, JobError> {
+    let admission = state.trigger_refresh().map_err(|error| JobError {
+        message: error.to_string(),
+        retryable: true,
+    })?;
+    while state.status().update_in_progress {
+        tokio::time::sleep(REFRESH_POLL).await;
+    }
+    Ok(admission)
+}
+
+/// One supervised RSS refresh: admit or join it, wait for the provider to finish, store the
+/// cache and report what it holds. The next run is due when the soonest source is.
 pub(crate) async fn rss_refresh_run(
     state: CacheStreamState,
     database: Database,
 ) -> Result<JobReport, JobError> {
-    match state.trigger_refresh() {
-        Ok(RefreshAdmission::Started) => {}
-        Ok(RefreshAdmission::AlreadyRunning) => {
-            return Ok(JobReport::skipped("a refresh is already running"));
-        }
-        Err(error) => {
-            return Err(JobError {
-                message: error.to_string(),
-                retryable: true,
-            });
-        }
-    }
-    while state.status().update_in_progress {
-        tokio::time::sleep(REFRESH_POLL).await;
-    }
+    let admission = refresh_to_completion(&state).await?;
     let stored = persist_cache(&state, &database)
         .await
         .map_err(|error| JobError {
@@ -104,6 +103,7 @@ pub(crate) async fn rss_refresh_run(
         "sources": status.total_sources,
         "sources_working": status.sources_working,
         "sources_with_errors": status.sources_with_errors,
+        "joined_running_refresh": admission == RefreshAdmission::AlreadyRunning,
     });
     let delay = next_refresh_delay(&state.snapshot().source_stats);
     let mut report = JobReport::success(counts).next_run_in(delay);
@@ -438,6 +438,38 @@ mod tests {
         let stat = source_stat(&entry, Some(&failing), &[], &previous, now);
         assert_eq!(stat["adaptive_reason"], "error_backoff");
         assert_eq!(stat["consecutive_failures"], 2);
+    }
+
+    #[tokio::test]
+    async fn a_running_client_refresh_is_joined_until_it_completes() {
+        let state = CacheStreamState::new();
+        assert_eq!(
+            state.begin_refresh(true).expect("client refresh admitted"),
+            RefreshAdmission::Started
+        );
+        let job = tokio::spawn({
+            let state = state.clone();
+            async move { refresh_to_completion(&state).await }
+        });
+        tokio::time::sleep(REFRESH_POLL * 2).await;
+        assert!(
+            !job.is_finished(),
+            "the job must wait for the client refresh"
+        );
+        let snapshot = CacheSnapshot::new(
+            vec![json!({"link": "https://e.org/a"})],
+            Vec::new(),
+            0.0,
+            "2026-10-21T00:00:00+00:00",
+        );
+        state
+            .complete_refresh(Ok(RefreshResult { snapshot }))
+            .expect("client refresh completes");
+        let Ok(admission) = job.await.expect("job task") else {
+            panic!("joining a running refresh must succeed");
+        };
+        assert_eq!(admission, RefreshAdmission::AlreadyRunning);
+        assert_eq!(state.snapshot().articles.len(), 1);
     }
 
     #[test]

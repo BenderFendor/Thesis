@@ -870,7 +870,8 @@ async fn load_media_measurement_data(
     let ownership_relationships = sqlx::query_as::<_, AtlasMediaOwnershipRelationshipRecord>(
         "SELECT id, object_entity_id FROM accepted_relationships \
          WHERE predicate IN ('directly_owns', 'controls', 'owns_equity_in') \
-           AND status = 'accepted' AND lifecycle_state = 'current' AND valid_to IS NULL",
+           AND status = 'accepted' AND lifecycle_state = 'current' AND valid_to IS NULL \
+           AND retracted_at IS NULL",
     )
     .fetch_all(&mut *transaction)
     .await?;

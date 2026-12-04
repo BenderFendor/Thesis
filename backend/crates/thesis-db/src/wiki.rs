@@ -442,27 +442,6 @@ fn accept_reporter_merge_target(
 }
 
 #[derive(Clone, Debug, FromRow)]
-pub struct WikiIngestRunRecord {
-    pub id: String,
-    pub adapter: String,
-    pub adapter_version: String,
-    pub scope: Json<Value>,
-    pub started_at: chrono::NaiveDateTime,
-    pub completed_at: Option<chrono::NaiveDateTime>,
-    pub status: String,
-    pub network_mode: String,
-    pub documents_count: i32,
-    pub snapshots_count: i32,
-    pub observations_count: i32,
-    pub claims_count: i32,
-    pub accepted_count: i32,
-    pub candidate_count: i32,
-    pub failure: Option<String>,
-    pub retryable: bool,
-    pub missing_credentials: Json<Value>,
-}
-
-#[derive(Clone, Debug, FromRow)]
 pub struct WikiFundingPreregistration {
     pub id: String,
     pub title: String,
@@ -603,21 +582,6 @@ mod funding_bias_resolution_tests {
 }
 
 impl Database {
-    pub async fn wiki_ingest_runs(
-        &self,
-        limit: i64,
-    ) -> Result<Vec<WikiIngestRunRecord>, sqlx::Error> {
-        sqlx::query_as::<_, WikiIngestRunRecord>(
-            "SELECT id, adapter, adapter_version, scope, started_at, completed_at, status, \
-                network_mode, documents_count, snapshots_count, observations_count, claims_count, \
-                accepted_count, candidate_count, failure, retryable, missing_credentials \
-             FROM evidence_ingest_runs ORDER BY started_at DESC LIMIT $1",
-        )
-        .bind(limit)
-        .fetch_all(&self.pool)
-        .await
-    }
-
     pub async fn wiki_funding_bias_data(&self) -> Result<Option<WikiFundingBiasData>, sqlx::Error> {
         let Some(trace) = sqlx::query_as::<_, WikiFundingBiasTrace>(
             "SELECT id, algorithm_version, subgraph, result, created_at \

@@ -41,7 +41,7 @@ const RetryButton = (props: Readonly<{ onClick: () => void }>): ReactElement => 
   <Button
     onClick={props.onClick}
     variant="outline"
-    className="mt-8 border-white/10 bg-white/[0.03] px-8 text-[10px] font-mono uppercase tracking-widest"
+    className="mt-8 border-white/10 bg-white/[0.03] px-8 text-xs font-mono uppercase tracking-widest"
   >
     <RefreshCcw className="mr-2 h-3.5 w-3.5" />
     Retry

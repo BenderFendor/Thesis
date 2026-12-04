@@ -104,25 +104,6 @@ interface ModalActionsProps {
   readonly onQueueToggle: () => void;
 }
 
-interface ModalActionButtonsProps {
-  readonly canPersist: boolean;
-  readonly bookmarkLoading: boolean;
-  readonly aiAnalysisLoading: boolean;
-  readonly canRequestAiAnalysis: boolean;
-  readonly aiAnalysisRequested: boolean;
-  readonly aiHasError: boolean;
-  readonly aiActionLabel: string;
-  readonly liked: boolean;
-  readonly favorited: boolean;
-  readonly bookmarked: boolean;
-  readonly inQueue: boolean;
-  readonly onLike: () => void;
-  readonly onFavorite: () => void;
-  readonly onBookmark: () => void;
-  readonly onAiAnalysis: () => void;
-  readonly onQueueToggle: () => void;
-}
-
 interface ActionIconProps {
   readonly active: boolean;
 }
@@ -372,7 +353,6 @@ export type {
   LanguageMetricCardProps,
   LanguageMetricKey,
   LanguageStatus,
-  ModalActionButtonsProps,
   ModalActionsProps,
   ModalHighlightActionsProps,
   ModalHighlightEditorActionsProps,

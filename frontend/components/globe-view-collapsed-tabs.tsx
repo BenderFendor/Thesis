@@ -40,13 +40,13 @@ const CollapsedBriefingTabList = () => (
   <TabsList className="h-10 w-full rounded-full border border-white/10 bg-black/20 p-1">
     <TabsTrigger
       value="internal"
-      className="h-full flex-1 rounded-full text-[10px] sm:text-xs uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary transition-all"
+      className="h-full flex-1 rounded-full text-xs uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary transition-all"
     >
       Local Lens
     </TabsTrigger>
     <TabsTrigger
       value="external"
-      className="h-full flex-1 rounded-full text-[10px] sm:text-xs uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary transition-all"
+      className="h-full flex-1 rounded-full text-xs uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary transition-all"
     >
       World Lens
     </TabsTrigger>
@@ -75,7 +75,7 @@ const CollapsedBriefingViewTabs = (
 const CollapsedBriefingHowToHeader = () => (
   <div className="mb-2 flex items-center gap-2">
     <Globe2 size={ICON_SIZE} className="text-primary" />
-    <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+    <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       How to use it
     </span>
   </div>
@@ -232,7 +232,7 @@ const CollapsedIntelligenceHeader = (
   return (
     <div className="flex items-center gap-2 border-b border-white/10 bg-[var(--news-bg-primary)]/40 p-3">
       <Icon size={ICON_SIZE} className={iconClass} />
-      <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+      <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         {label}
       </span>
     </div>
@@ -285,7 +285,7 @@ const CollapsedVerificationValue = (
 ) => (
   <div className="flex items-end justify-between">
     <div className="text-3xl font-bold text-foreground">{props.highPct}%</div>
-    <div className="mb-1 text-right text-[10px] text-muted-foreground">
+    <div className="mb-1 text-right text-xs text-muted-foreground">
       High Credibility
       <br />
       Sources
@@ -327,7 +327,7 @@ interface CollapsedIntelligenceStatProps {
 const CollapsedIntelligenceStat = (props: Readonly<CollapsedIntelligenceStatProps>) => (
   <div className="rounded-xl border border-white/10 bg-[var(--news-bg-primary)]/40 p-3 text-center">
     <div className="text-xl font-bold">{props.value}</div>
-    <div className="mt-1 text-[9px] uppercase tracking-widest text-muted-foreground">
+    <div className="mt-1 text-xs uppercase tracking-widest text-muted-foreground">
       {props.label}
     </div>
   </div>
@@ -345,7 +345,7 @@ const CollapsedIntelligenceStats = (
 const CollapsedReadingAngleHeader = () => (
   <div className="flex items-center gap-2">
     <AlertCircle size={ICON_SIZE} className="text-primary" />
-    <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+    <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Reading angle
     </span>
   </div>
@@ -358,7 +358,7 @@ interface CollapsedReadingAngleCardProps {
 
 const CollapsedReadingAngleCard = (props: Readonly<CollapsedReadingAngleCardProps>) => (
   <div className="rounded-xl border border-white/10 bg-black/40 p-3 backdrop-blur-md">
-    <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{props.label}</div>
+    <div className="text-xs uppercase tracking-widest text-muted-foreground">{props.label}</div>
     <div className="mt-2 text-sm text-foreground">
       {props.value} {props.suffix}
     </div>

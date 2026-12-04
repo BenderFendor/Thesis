@@ -30,41 +30,67 @@ const FunderEvidenceLink = (
   </li>
 );
 
-const FunderRow = (
-  props: Readonly<{ funder: DeepReadonly<EntityFundersResponse["funders"][number]> }>,
-): ReactElement => {
-  let amount = "Amount not recorded";
-  if (props.funder.amount !== null) {
-    amount = formatAmount(props.funder.amount, props.funder.currency);
-  }
-  const period = optionalText(props.funder.period) ? ` · ${props.funder.period}` : "";
-  const acceptedStatus = props.funder.accepted ? "accepted" : "not accepted";
+type Funder = EntityFundersResponse["funders"][number];
 
+const CHIP_CLASS = "rounded-full border border-white/10 px-2 py-1";
+
+const describeFunderAmount = (funder: DeepReadonly<Funder>): string => {
+  let text = "Amount not recorded";
+  if (funder.amount !== null) {
+    text = formatAmount(funder.amount, funder.currency);
+  }
+  if (optionalText(funder.period)) {
+    text += ` · ${funder.period}`;
+  }
+  return text;
+};
+
+const getAcceptedLabel = (accepted: boolean): string => {
+  if (accepted) {
+    return "accepted";
+  }
+  return "not accepted";
+};
+
+const FunderIdentity = (props: Readonly<{ funder: DeepReadonly<Funder> }>): ReactElement => (
+  <div>
+    <div className="font-serif">{props.funder.entity_name}</div>
+    <p className="mt-1 text-sm text-muted-foreground">{describeFunderAmount(props.funder)}</p>
+  </div>
+);
+
+const FunderChips = (props: Readonly<{ funder: DeepReadonly<Funder> }>): ReactElement => (
+  <div className="flex flex-wrap gap-2 font-mono text-xs uppercase tracking-widest">
+    <span className={CHIP_CLASS}>{props.funder.tier}</span>
+    <span className={CHIP_CLASS}>{getAcceptedLabel(props.funder.accepted)}</span>
+  </div>
+);
+
+const FunderEvidenceList = (props: Readonly<{ funder: DeepReadonly<Funder> }>): ReactElement | null => {
+  if (props.funder.evidence.length === 0) {
+    return null;
+  }
   return (
-    <li className="rounded-xl border border-white/5 bg-black/20 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="font-serif">{props.funder.entity_name}</div>
-          <p className="mt-1 text-sm text-muted-foreground">{amount}{period}</p>
-        </div>
-        <div className="flex flex-wrap gap-2 font-mono text-[10px] uppercase tracking-widest">
-          <span className="rounded-full border border-white/10 px-2 py-1">{props.funder.tier}</span>
-          <span className="rounded-full border border-white/10 px-2 py-1">{acceptedStatus}</span>
-        </div>
-      </div>
-      {optionalText(props.funder.purpose) && (
-        <p className="mt-2 text-sm text-muted-foreground">Purpose: {props.funder.purpose}</p>
-      )}
-      {props.funder.evidence.length > 0 && (
-        <ul className="mt-3 space-y-2 border-t border-white/5 pt-3 text-xs">
-          {props.funder.evidence.map((evidence) => (
-            <FunderEvidenceLink key={evidence.snapshot_id} evidence={evidence} />
-          ))}
-        </ul>
-      )}
-    </li>
+    <ul className="mt-3 space-y-2 border-t border-white/5 pt-3 text-xs">
+      {props.funder.evidence.map((evidence) => (
+        <FunderEvidenceLink key={evidence.snapshot_id} evidence={evidence} />
+      ))}
+    </ul>
   );
 };
+
+const FunderRow = (props: Readonly<{ funder: DeepReadonly<Funder> }>): ReactElement => (
+  <li className="rounded-xl border border-white/5 bg-black/20 p-4">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <FunderIdentity funder={props.funder} />
+      <FunderChips funder={props.funder} />
+    </div>
+    {optionalText(props.funder.purpose) && (
+      <p className="mt-2 text-sm text-muted-foreground">Purpose: {props.funder.purpose}</p>
+    )}
+    <FunderEvidenceList funder={props.funder} />
+  </li>
+);
 
 const UnavailableFundingChecks = (
   props: Readonly<{ unavailable: DeepReadonly<EntityFundersResponse["unavailable"]> }>,
@@ -105,7 +131,7 @@ const EntityFundersPanelBody = (props: EntityFundersPanelProps): ReactElement =>
     return <output className="block text-sm text-muted-foreground">Loading funder records…</output>;
   }
   if (props.error !== null) {
-    return <p className="text-sm text-amber-200">Funder records unavailable: {props.error.message}</p>;
+    return <p className="text-sm text-status-warn">Funder records unavailable: {props.error.message}</p>;
   }
   if (props.data === undefined) {
     return <p className="text-sm text-muted-foreground">Funder records are unavailable.</p>;
@@ -121,7 +147,7 @@ const EntityFundersPanelBody = (props: EntityFundersPanelProps): ReactElement =>
 
 const EntityFundersPanel = (props: EntityFundersPanelProps): ReactElement => (
   <Panel title="Funders" eyebrow="Recorded relationships and supporting evidence">
-    <EntityFundersPanelBody {...props} />
+    <EntityFundersPanelBody data={props.data} error={props.error} isLoading={props.isLoading} />
   </Panel>
 );
 

@@ -62,7 +62,7 @@ const ComparisonSimilarItem = ({
   let className = "border-l-orange-500 bg-orange-500/5";
   let text = item.source_2_text;
   if (isFirst) {
-    className = "border-l-green-500 bg-green-500/5";
+    className = "border-l-green-500 bg-status-ok/5";
     text = item.source_1_text;
   }
   return (
@@ -70,7 +70,7 @@ const ComparisonSimilarItem = ({
       className={`p-2 rounded border-l-2 ${className}`}
       key={`${item.source_1_index}-${item.source_2_index}`}
     >
-      <div className="text-[10px] text-muted-foreground mb-1">
+      <div className="text-xs text-muted-foreground mb-1">
         Similarity: {Math.round(item.similarity * 100)}%
       </div>
       <p className="text-sm">{text}</p>
@@ -83,9 +83,9 @@ const ComparisonUniqueItem = ({
 }: Readonly<{ item: ComparisonData["diff"]["added"][number] }>) => (
   <div
     key={`unique-${item.index}-${item.text}`}
-    className="p-2 rounded border-l-2 border-l-gray-500 bg-gray-500/5 opacity-70"
+    className="p-2 rounded border-l-2 border-l-gray-500 bg-muted/5 opacity-70"
   >
-    <div className="text-[10px] text-muted-foreground mb-1">Unique content</div>
+    <div className="text-xs text-muted-foreground mb-1">Unique content</div>
     <p className="text-sm">{item.text}</p>
   </div>
 );

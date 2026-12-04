@@ -29,7 +29,7 @@ const KeyboardShortcutRow = ({
   text,
 }: Readonly<{ keyLabel: string; text: string }>): ReactElement => (
   <div>
-    <kbd className="px-2 py-1 bg-gray-700 rounded text-xs mr-2">{keyLabel}</kbd>
+    <kbd className="px-2 py-1 bg-muted rounded text-xs mr-2">{keyLabel}</kbd>
     {text}
   </div>
 );
@@ -92,7 +92,7 @@ type BiasAnalysis = NonNullable<ArticleAnalysis["bias_analysis"]>;
 
 const BiasCardHeader = (): ReactElement => (
   <h3 className="flex items-center gap-2 font-semibold text-sm text-white mb-2">
-    <AlertTriangle className="h-4 w-4 text-yellow-400" />
+    <AlertTriangle className="h-4 w-4 text-status-warn" />
     Bias Analysis
   </h3>
 );
@@ -102,7 +102,7 @@ const BiasScoreBadge = ({ score }: Readonly<{ score: string }>): ReactElement | 
     return void 0;
   }
   return (
-    <Badge className="mb-2 bg-yellow-500/20 text-yellow-400 border-yellow-500/30">
+    <Badge className="mb-2 bg-status-warn/20 text-status-warn border-status-warn/30">
       Score: {score}/10
     </Badge>
   );
@@ -181,7 +181,7 @@ interface SourceCardProps {
 
 const SourceCardHeader = (): ReactElement => (
   <h3 className="flex items-center gap-2 font-semibold text-sm text-white mb-3">
-    <AlertTriangle className="h-4 w-4 text-yellow-400" />
+    <AlertTriangle className="h-4 w-4 text-status-warn" />
     Source
   </h3>
 );
@@ -200,7 +200,7 @@ const SourceFunding = ({
   }
   return (
     <div className="flex items-center gap-2">
-      <DollarSign className="h-4 w-4 text-green-400" />
+      <DollarSign className="h-4 w-4 text-status-ok" />
       <span className="text-foreground">{funding.join(", ")}</span>
     </div>
   );

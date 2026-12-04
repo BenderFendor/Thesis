@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Print the database URL after making the local application database available.
+# Make the local application database available and print its URL. Print nothing when a
+# database URL is already configured: thesis-server resolves exported variables and
+# backend/.env itself, and dotenvy never overrides an exported value.
 set -euo pipefail
 export PGCONNECT_TIMEOUT=2
 if ! command -v initdb >/dev/null && command -v pg_config >/dev/null; then
@@ -7,10 +9,15 @@ if ! command -v initdb >/dev/null && command -v pg_config >/dev/null; then
     export PATH
 fi
 
-database_url="${THESIS_RUST_DATABASE_URL:-${DATABASE_URL:-}}"
+url_pattern='(THESIS_RUST_DATABASE_URL|THESIS_DATABASE_URL|DATABASE_URL)'
+env_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/backend/.env"
+if [[ -f "$env_file" ]] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?$url_pattern[[:space:]]*=[[:space:]]*[\"']?[^[:space:]#\"']" "$env_file"; then
+    printf 'Using the database URL configured in %s\n' "$env_file" >&2
+    exit
+fi
+database_url="${THESIS_RUST_DATABASE_URL:-${THESIS_DATABASE_URL:-${DATABASE_URL:-}}}"
 if [[ -n "$database_url" ]]; then
     psql "${database_url/postgresql+asyncpg:/postgresql:}" -XAtc 'SELECT 1' >/dev/null
-    printf '%s\n' "$database_url"
     exit
 fi
 

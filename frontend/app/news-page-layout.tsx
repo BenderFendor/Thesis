@@ -10,8 +10,7 @@ import { ActiveView } from "@/app/news-page-active-view";
 import type { ActiveViewProps } from "@/app/news-page-active-view";
 import { HeaderBar } from "@/app/news-page-header";
 import type { HeaderBarProps } from "@/app/news-page-header";
-import { HalftoneOverlay, LeadSection } from "@/app/news-page-lead";
-import type { LeadSectionProps } from "@/app/news-page-lead";
+import { LeadStoryCard } from "@/components/lead-story-card";
 import type {
   CategoryOption,
   ReadonlyNewsArticleList,
@@ -36,8 +35,6 @@ interface PageNotificationsProps {
   readonly anchorId?: string;
 }
 
-type PageLeadProps = LeadSectionProps;
-
 interface PageSourceSidebarProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
@@ -52,7 +49,6 @@ interface NewsPageLayoutProps {
   readonly navigation: PageNavigationProps;
   readonly notifications: PageNotificationsProps;
   readonly header: HeaderBarProps;
-  readonly lead: PageLeadProps;
   readonly activeView: ActiveViewProps;
   readonly categories: readonly CategoryOption[];
   readonly activeCategory: string;
@@ -63,7 +59,7 @@ interface NewsPageLayoutProps {
 }
 
 const LoadingLabel = () => (
-  <span className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/15 px-2 py-0.5 text-[9px] font-mono uppercase tracking-[0.2em] text-primary">
+  <span className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/15 px-2 py-0.5 text-xs font-mono uppercase tracking-widest text-primary">
     <Loader2 className="w-3 h-3 animate-spin" />
     Loading
   </span>
@@ -144,7 +140,6 @@ interface NewsContentSectionProps {
   readonly activeCategory: string;
   readonly categories: readonly CategoryOption[];
   readonly activeView: ActiveViewProps;
-  readonly lead: PageLeadProps;
   readonly onCategoryChange: (category: string) => void;
 }
 
@@ -158,14 +153,7 @@ const NewsContentSection = (props: Readonly<NewsContentSectionProps>) => {
         getContentSectionClass(isCompactView),
       )}
     >
-      <LeadSection
-        articleCount={props.lead.articleCount}
-        currentView={props.currentView}
-        isBlindspotView={props.currentView === "blindspot"}
-        isGlobeView={isGlobeView}
-        leadArticle={props.lead.leadArticle}
-        sourceCount={props.lead.sourceCount}
-      />
+      {!isCompactView && <LeadStoryCard />}
       <NewsCategoryTabs
         activeCategory={props.activeCategory}
         activeView={props.activeView}
@@ -183,7 +171,6 @@ const NewsMainContent = (
     activeCategory: string;
     categories: readonly CategoryOption[];
     activeView: ActiveViewProps;
-    lead: PageLeadProps;
     onCategoryChange: (category: string) => void;
     onTouchStart: (event: ReadonlyTouchEvent) => void;
     onTouchEnd: (event: ReadonlyTouchEvent) => void;
@@ -209,7 +196,6 @@ const NewsMainContent = (
           activeView={props.activeView}
           categories={props.categories}
           currentView={props.currentView}
-          lead={props.lead}
           onCategoryChange={props.onCategoryChange}
         />
       </div>
@@ -228,7 +214,6 @@ const NewsPageChrome = ({ page }: Readonly<{ page: NewsPageLayoutProps }>) => {
   const handleClose = props.notifications.onClose;
   return (
     <>
-      <HalftoneOverlay />
       {props.loading && props.activeViewArticles.length === 0 && <LoadingToast />}
       <GlobalNavigation
         alertCount={props.navigation.alertCount}
@@ -272,7 +257,6 @@ const NewsPageLayout = (props: Readonly<NewsPageLayoutProps>) => {
           activeView={props.activeView}
           categories={props.categories}
           currentView={props.currentView}
-          lead={props.lead}
           onCategoryChange={props.onCategoryChange}
           onTouchEnd={props.onTouchEnd}
           onTouchStart={props.onTouchStart}
@@ -290,7 +274,6 @@ const NewsPageLayout = (props: Readonly<NewsPageLayoutProps>) => {
 export {
   NewsPageLayout,
   type NewsPageLayoutProps,
-  type PageLeadProps,
   type PageNavigationProps,
   type PageNotificationsProps,
   type PageSourceSidebarProps,

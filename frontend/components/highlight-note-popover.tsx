@@ -110,7 +110,7 @@ const HORIZONTAL_CENTER_DIVISOR = 2,
     }
     return (
       <div className="rounded-lg border border-border/60 bg-[var(--news-bg-secondary)]/95 p-3 shadow-2xl backdrop-blur">
-        <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground">Note</div>
+        <div className="text-xs uppercase tracking-widest text-muted-foreground">Note</div>
         <div className="mt-2 text-xs text-foreground/80 line-clamp-3 whitespace-pre-wrap break-words">
           {highlight.highlighted_text}
         </div>

@@ -3,11 +3,14 @@
 //! Measured against the Python sentence-transformers model on 1,000 real headlines: per-text cosine
 //! 1.00000, top-10 neighbour overlap 1.000, top-1 agreement 1.000, and 383 against 423 texts per
 //! second on the same CPU. Loading takes a few seconds (plus a one-time model download), so it
-//! happens in the background and the embedder reports "still loading" until it is ready. Builds
-//! without the `local-embeddings` feature report that the model is not part of the build.
+//! happens in the background and the embedder reports "still loading" until it is ready. A failed
+//! load (offline first boot, interrupted download) is retried with a growing wait. Builds without
+//! the `local-embeddings` feature report that the model is not part of the build.
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
+#[cfg(any(feature = "local-embeddings", test))]
+use std::time::Duration;
 
 use thesis_search::vector::{Embedder, VectorError, VectorFuture};
 
@@ -24,6 +27,37 @@ pub(crate) fn data_dir() -> PathBuf {
     }
     let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
     home.join(".local/share/scoop")
+}
+
+/// Wait after the first failed model load; each later failure doubles it up to the maximum.
+#[cfg(feature = "local-embeddings")]
+const LOAD_RETRY_INITIAL: Duration = Duration::from_secs(30);
+#[cfg(feature = "local-embeddings")]
+const LOAD_RETRY_MAX: Duration = Duration::from_secs(30 * 60);
+
+/// Run `attempt` until it succeeds. After each failure, `failed` receives the reason and the
+/// wait before the next attempt.
+#[cfg(any(feature = "local-embeddings", test))]
+async fn retry_until_loaded<T, Fut>(
+    mut attempt: impl FnMut() -> Fut,
+    mut failed: impl FnMut(String, Duration),
+    initial: Duration,
+    max: Duration,
+) -> T
+where
+    Fut: std::future::Future<Output = Result<T, String>>,
+{
+    let mut wait = initial;
+    loop {
+        match attempt().await {
+            Ok(value) => return value,
+            Err(reason) => {
+                failed(reason, wait);
+                tokio::time::sleep(wait).await;
+                wait = (wait * 2).min(max);
+            }
+        }
+    }
 }
 
 enum State {
@@ -48,19 +82,38 @@ impl LocalEmbedder {
             state: Arc::new(RwLock::new(State::Loading)),
         };
         let state = Arc::clone(&embedder.state);
-        tokio::task::spawn_blocking(move || {
-            let loaded = fastembed::TextEmbedding::try_new(
-                fastembed::TextInitOptions::new(fastembed::EmbeddingModel::AllMiniLML6V2)
-                    .with_cache_dir(cache_dir)
-                    .with_show_download_progress(false),
-            );
-            let next = match loaded {
-                Ok(engine) => State::Ready(Arc::new(std::sync::Mutex::new(engine))),
-                Err(error) => State::Failed(format!("the embedding model did not load: {error}")),
-            };
+        let set = move |next: State| {
             *state
                 .write()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) = next;
+        };
+        tokio::spawn(async move {
+            let load = || {
+                let cache_dir = cache_dir.clone();
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        fastembed::TextEmbedding::try_new(
+                            fastembed::TextInitOptions::new(
+                                fastembed::EmbeddingModel::AllMiniLML6V2,
+                            )
+                            .with_cache_dir(cache_dir)
+                            .with_show_download_progress(false),
+                        )
+                        .map_err(|error| error.to_string())
+                    })
+                    .await
+                    .map_err(|error| error.to_string())?
+                }
+            };
+            let report = |reason: String, wait: Duration| {
+                tracing::warn!(%reason, retry_in_seconds = wait.as_secs(), "embedding model did not load");
+                set(State::Failed(format!(
+                    "the embedding model did not load: {reason}; retrying in {} s",
+                    wait.as_secs()
+                )));
+            };
+            let engine = retry_until_loaded(load, report, LOAD_RETRY_INITIAL, LOAD_RETRY_MAX).await;
+            set(State::Ready(Arc::new(std::sync::Mutex::new(engine))));
         });
         embedder
     }
@@ -156,7 +209,41 @@ impl Embedder for LocalEmbedder {
 mod tests {
     use thesis_search::vector::Embedder;
 
-    use super::{LocalEmbedder, DIMENSION};
+    use super::{retry_until_loaded, LocalEmbedder, DIMENSION};
+
+    #[tokio::test]
+    async fn a_failed_load_is_retried_with_a_doubling_capped_wait() {
+        use std::time::Duration;
+
+        let mut attempts = 0;
+        let mut waits = Vec::new();
+        let loaded = retry_until_loaded(
+            || {
+                attempts += 1;
+                let result = if attempts < 4 {
+                    Err(format!("offline {attempts}"))
+                } else {
+                    Ok("engine")
+                };
+                async move { result }
+            },
+            |reason, wait| waits.push((reason, wait)),
+            Duration::from_millis(1),
+            Duration::from_millis(3),
+        )
+        .await;
+        assert_eq!(loaded, "engine");
+        assert_eq!(attempts, 4);
+        let millis = |ms| Duration::from_millis(ms);
+        assert_eq!(
+            waits,
+            [
+                ("offline 1".to_owned(), millis(1)),
+                ("offline 2".to_owned(), millis(2)),
+                ("offline 3".to_owned(), millis(3)),
+            ]
+        );
+    }
 
     #[cfg(not(feature = "local-embeddings"))]
     #[tokio::test]

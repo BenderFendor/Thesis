@@ -31,7 +31,7 @@ const VirtualizedGridCardPlaceholderBadge = ({
   <div className="absolute left-2 top-2">
     <Badge
       variant="outline"
-      className="border-white/10 bg-background/20 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground backdrop-blur-sm"
+      className="border-white/10 bg-background/20 px-2 py-0.5 text-xs font-semibold text-muted-foreground backdrop-blur-sm"
     >
       {articleNumber}#
     </Badge>
@@ -87,7 +87,7 @@ const VirtualizedGridCardCategory = ({
   <div className="absolute bottom-1 left-1">
     <Badge
       variant="outline"
-      className="border-white/20 bg-black/70 px-1.5 py-0 text-[8px] font-semibold text-foreground"
+      className="border-white/20 bg-black/70 px-1.5 py-0 text-xs font-semibold text-foreground"
     >
       {category}
     </Badge>
@@ -112,14 +112,13 @@ const VirtualizedGridCardMedia = ({
 
 const VirtualizedGridCardSource = ({
   source,
-  sourceId,
-}: Readonly<Pick<NewsArticle, "source" | "sourceId">>): React.JSX.Element => {
+}: Readonly<Pick<NewsArticle, "source">>): React.JSX.Element => {
   const handleSourceClick = useCallback<MouseEventHandler<HTMLAnchorElement>>((event) => {
     event.stopPropagation();
   }, []);
   return (
     <Link
-      href={`/source/${encodeURIComponent(sourceId)}`}
+      href={`/wiki/source/${encodeURIComponent(source)}`}
       onClick={handleSourceClick}
       className="mb-2 truncate text-xs uppercase tracking-widest text-muted-foreground/70 transition-colors hover:text-primary"
     >
@@ -165,7 +164,7 @@ const VirtualizedGridCardContent = ({
   hasRealImage,
 }: Readonly<{ article: Readonly<NewsArticle>; hasRealImage: boolean }>): React.JSX.Element => (
   <CardContent className="flex flex-1 flex-col p-6">
-    <VirtualizedGridCardSource source={article.source} sourceId={article.sourceId} />
+    <VirtualizedGridCardSource source={article.source} />
     <VirtualizedGridCardTitle hasRealImage={hasRealImage} title={article.title} />
     <VirtualizedGridCardSummary hasRealImage={hasRealImage} summary={article.summary} />
     <div className="mt-3 flex items-center gap-1 border-t border-white/10 pt-3 text-xs text-muted-foreground/70">

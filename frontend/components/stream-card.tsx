@@ -231,7 +231,7 @@ const useStreamCardState = (props: Readonly<StreamCardProps>) => {
 
 const StreamEmbedError = ({ sourceLabel }: Readonly<{ sourceLabel: string }>) => (
   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/90">
-    <AlertTriangle className="h-8 w-8 text-amber-400" />
+    <AlertTriangle className="h-8 w-8 text-status-warn" />
     <span className="px-4 text-center font-mono text-xs text-white/60">
       {sourceLabel} may not be live right now
     </span>
@@ -328,10 +328,10 @@ const StreamPlaceholderBadge = ({ sourceLabel }: Readonly<{ sourceLabel: string 
 
 const StreamPlaceholderDetails = ({ sourceLabel }: Readonly<{ sourceLabel: string }>) => (
   <>
-    <span className="font-mono text-xs uppercase tracking-[0.2em] text-white/70">
+    <span className="font-mono text-xs uppercase tracking-widest text-white/70">
       {sourceLabel}
     </span>
-    <span className="mt-2 font-mono text-[9px] uppercase tracking-[0.15em] text-white/40">
+    <span className="mt-2 font-mono text-xs uppercase tracking-widest text-white/40">
       Click to load
     </span>
   </>
@@ -394,7 +394,7 @@ interface StreamControlsProps {
 
 const StreamControls = ({ muted, sourceLabel, onMute, onClose }: Readonly<StreamControlsProps>) => (
   <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/70 px-3 py-2 backdrop-blur-sm">
-    <span className="max-w-[120px] truncate font-mono text-[9px] uppercase tracking-[0.15em] text-white/80">
+    <span className="max-w-[120px] truncate font-mono text-xs uppercase tracking-widest text-white/80">
       {sourceLabel}
     </span>
     <div className="flex items-center gap-1">

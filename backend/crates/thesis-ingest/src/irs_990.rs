@@ -30,24 +30,48 @@ pub fn parse_irs_990_xml(raw: &[u8]) -> Result<Vec<Value>, String> {
     Ok(vec![record])
 }
 
-struct ElementText {
-    name: String,
-    text: String,
-    has_child: bool,
+/// One element of an IRS e-file document, reported when it closes.
+pub(crate) struct ElementText {
+    /// Local name, without a namespace prefix.
+    pub(crate) name: String,
+    /// Text and CDATA read before the first child element.
+    pub(crate) text: String,
+    /// Whether the element contained a child element.
+    pub(crate) has_child: bool,
 }
 
-#[derive(Default)]
-struct XmlFields {
+struct XmlElements<F> {
     stack: Vec<ElementText>,
-    values: HashMap<String, String>,
     root_seen: bool,
+    on_close: F,
 }
 
 fn read_field_values(raw: &[u8]) -> Result<HashMap<String, String>, String> {
+    let mut values = HashMap::new();
+    for_each_element(raw, |_, element| {
+        if is_supported_field(&element.name) {
+            values.insert(element.name, element.text.trim().to_owned());
+        }
+        Ok(())
+    })?;
+    Ok(values)
+}
+
+/// Read one complete, well-formed XML document and report each element as it closes, together
+/// with its open ancestors (outermost first). A document type declaration is rejected because
+/// IRS e-files never carry one and entity declarations can only appear inside it.
+pub(crate) fn for_each_element(
+    raw: &[u8],
+    on_close: impl FnMut(&[ElementText], ElementText) -> Result<(), String>,
+) -> Result<(), String> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().check_comments = true;
     let mut buffer = Vec::new();
-    let mut fields = XmlFields::default();
+    let mut elements = XmlElements {
+        stack: Vec::new(),
+        root_seen: false,
+        on_close,
+    };
     loop {
         let event = reader
             .read_event_into(&mut buffer)
@@ -55,24 +79,27 @@ fn read_field_values(raw: &[u8]) -> Result<HashMap<String, String>, String> {
         if matches!(event, Event::Eof) {
             break;
         }
-        fields.accept(event)?;
+        elements.accept(event)?;
         buffer.clear();
     }
-    if !fields.root_seen || !fields.stack.is_empty() {
+    if !elements.root_seen || !elements.stack.is_empty() {
         return Err("XML document must contain one complete root element".to_owned());
     }
-    Ok(fields.values)
+    Ok(())
 }
 
-impl XmlFields {
+impl<F> XmlElements<F>
+where
+    F: FnMut(&[ElementText], ElementText) -> Result<(), String>,
+{
     fn accept(&mut self, event: Event<'_>) -> Result<(), String> {
         match event {
             Event::Start(element) => self.start_element(&element)?,
             Event::Empty(element) => {
                 self.start_element(&element)?;
-                self.end_element();
+                self.end_element()?;
             }
-            Event::End(_) => self.end_element(),
+            Event::End(_) => self.end_element()?,
             Event::Text(text) => {
                 let decoded = text.xml10_content().map_err(|error| error.to_string())?;
                 self.append_text(&decoded)?;
@@ -85,6 +112,9 @@ impl XmlFields {
             Event::GeneralRef(reference) => {
                 self.require_inside_root()?;
                 self.append_text(&reference_text(&reference)?)?;
+            }
+            Event::DocType(_) => {
+                return Err("XML document type declarations are not accepted".to_owned())
             }
             _ => {}
         }
@@ -110,12 +140,10 @@ impl XmlFields {
         Ok(())
     }
 
-    fn end_element(&mut self) {
-        if let Some(element) = self.stack.pop() {
-            if is_supported_field(&element.name) {
-                self.values
-                    .insert(element.name, element.text.trim().to_owned());
-            }
+    fn end_element(&mut self) -> Result<(), String> {
+        match self.stack.pop() {
+            Some(element) => (self.on_close)(&self.stack, element),
+            None => Ok(()),
         }
     }
 

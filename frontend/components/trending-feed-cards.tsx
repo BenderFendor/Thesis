@@ -120,14 +120,14 @@ const ClusterCardImage = ({
 
 const BreakingMarker = () => (
   <div className="pointer-events-none absolute bottom-1 left-1 sm:bottom-2 sm:left-2">
-    <span className="bg-red-500 px-1.5 py-0.5 text-xs font-bold tracking-normal text-white shadow-lg sm:font-mono sm:text-[8px] sm:uppercase sm:tracking-[0.18em]">
+    <span className="bg-red-500 px-1.5 py-0.5 text-xs font-bold tracking-normal text-white shadow-lg sm:font-mono sm:uppercase sm:tracking-widest">
       Breaking
     </span>
   </div>
 );
 
 const TrendingRankMarker = ({ rank }: Readonly<{ rank?: number }>) => (
-  <div className="pointer-events-none absolute left-1 top-1 border border-white/10 bg-black/60 px-1 py-0.5 text-xs text-white/80 backdrop-blur-sm sm:left-2 sm:top-2 sm:px-1.5 sm:font-mono sm:text-[9px]">
+  <div className="pointer-events-none absolute left-1 top-1 border border-white/10 bg-black/60 px-1 py-0.5 text-xs text-white/80 backdrop-blur-sm sm:left-2 sm:top-2 sm:px-1.5 sm:font-mono">
     #{rank}
   </div>
 );
@@ -190,7 +190,7 @@ const ClusterCardFooter = ({
   readonly isBreaking: boolean;
 }>) => (
   <div className="mt-auto flex items-center justify-between border-t border-white/5 pt-1.5 sm:pt-3">
-    <div className="flex items-center gap-1 text-xs tracking-normal text-muted-foreground/40 sm:gap-1.5 sm:font-mono sm:text-[9px] sm:uppercase sm:tracking-widest">
+    <div className="flex items-center gap-1 text-xs tracking-normal text-muted-foreground/40 sm:gap-1.5 sm:font-mono sm:uppercase sm:tracking-widest">
       <Clock className="w-3 h-3 opacity-50" />
       <span>{formatTimeAgo(article.published_at)}</span>
     </div>
@@ -212,7 +212,7 @@ const ClusterCardBody = ({
       <h3 className="line-clamp-4 font-serif text-sm leading-tight text-foreground/90 transition-colors group-hover:text-white sm:text-[15px]">
         {article.title || label}
       </h3>
-      <p className="text-xs leading-relaxed text-muted-foreground/60 tracking-normal sm:font-mono sm:text-[10px] sm:uppercase sm:tracking-wider">
+      <p className="text-xs leading-relaxed text-muted-foreground/60 tracking-normal sm:font-mono sm:uppercase sm:tracking-wider">
         {statsText}
       </p>
     </div>
@@ -222,9 +222,9 @@ const ClusterCardBody = ({
 
 const getFooterClassName = (isBreaking: boolean): string => {
   if (isBreaking) {
-    return "text-red-400/60 text-xs font-bold tracking-normal sm:font-mono sm:text-[9px] sm:uppercase sm:tracking-widest";
+    return "text-status-error/60 text-xs font-bold tracking-normal sm:font-mono sm:uppercase sm:tracking-widest";
   }
-  return "text-xs tabular-nums text-muted-foreground/30 tracking-normal sm:font-mono sm:text-[9px] sm:uppercase sm:tracking-widest";
+  return "text-xs tabular-nums text-muted-foreground/30 tracking-normal sm:font-mono sm:uppercase sm:tracking-widest";
 };
 
 const getClusterAriaLabel = (isBreaking: boolean, title: string, label: string): string => {
@@ -276,7 +276,7 @@ const ClusterCard = ({
         className="absolute inset-0 z-0"
       />
       {isBreaking && (
-        <div className="pointer-events-none absolute top-0 left-0 z-10 h-full w-px bg-red-500/40 shadow-[0_0_20px_rgba(239,68,68,0.4)]" />
+        <div className="pointer-events-none absolute top-0 left-0 z-10 h-full w-px bg-status-error/40 shadow-[0_0_20px_rgba(239,68,68,0.4)]" />
       )}
       <ClusterCardMedia
         article={article}

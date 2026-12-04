@@ -8,15 +8,15 @@ const debugArticleRowKey = (articleId: number | string, fallback: string): strin
 
 const debugEventClassName = (eventType: string | undefined): string => {
   if (eventType === "error") {
-    return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400";
+    return "bg-red-100 text-status-error dark:bg-status-error/30 dark:text-status-error";
   }
   if (eventType === "stream_event") {
     return "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
   }
   if (eventType === "request_start") {
-    return "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400";
+    return "bg-green-100 text-status-ok dark:bg-status-ok/30 dark:text-status-ok";
   }
-  return "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300";
+  return "bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground";
 };
 
 const formatDatabaseSnapshotDate = (value?: string | null): string => {
@@ -108,16 +108,16 @@ const sourceStatusTone = (status: SourceStats["status"]): string => {
       return "text-muted-foreground";
     }
     case "success": {
-      return "text-emerald-600 dark:text-emerald-400";
+      return "text-status-ok";
     }
     case "warning": {
-      return "text-amber-600 dark:text-amber-400";
+      return "text-status-warn";
     }
     case "error": {
-      return "text-red-600 dark:text-red-400";
+      return "text-status-error";
     }
     default: {
-      return "text-red-600 dark:text-red-400";
+      return "text-status-error";
     }
   }
 };

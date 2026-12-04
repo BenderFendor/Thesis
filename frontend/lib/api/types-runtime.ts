@@ -131,89 +131,6 @@ interface WikiIndexStatus {
   readonly jobs: readonly WikiIndexJobStatus[];
 }
 
-interface WikiReporterCard {
-  id: number;
-  name: string;
-  normalized_name?: string;
-  bio?: string;
-  topics?: string[];
-  political_leaning?: string;
-  leaning_confidence?: string;
-  article_count: number;
-  current_outlet?: string;
-  wikipedia_url?: string;
-  canonical_name?: string;
-  match_status?: "matched" | "ambiguous" | "none";
-  research_confidence?: string;
-}
-
-interface WikiReporterDossier extends WikiReporterCard {
-  career_history?: {
-    organization?: string;
-    role?: string;
-    source?: string;
-  }[];
-  education?: ApiOpaqueObject[];
-  leaning_sources?: string[];
-  twitter_handle?: string;
-  linkedin_url?: string;
-  wikidata_qid?: string;
-  wikidata_url?: string;
-  canonical_name?: string;
-  match_status?: "matched" | "ambiguous" | "none";
-  overview?: string;
-  dossier_sections: {
-    id: string;
-    title: string;
-    status: "available" | "missing";
-    items: {
-      label?: string;
-      value?: string;
-      sources?: string[];
-      notes?: string;
-    }[];
-  }[];
-  citations: {
-    label: string;
-    url?: string;
-    note?: string;
-  }[];
-  search_links?: Record<string, string>;
-  match_explanation?: string;
-  source_patterns?: ApiOpaqueObject;
-  topics_avoided?: ApiOpaqueObject;
-  advertiser_alignment?: ApiOpaqueObject;
-  revolving_door?: ApiOpaqueObject;
-  controversies?: ApiOpaqueObject[];
-  institutional_affiliations?: ApiOpaqueObject[];
-  coverage_comparison?: ApiOpaqueObject;
-  /** Loosely typed on the wire; parse with `parseReporterCareerTimeline`. */
-  career_timeline?: ApiOpaqueObject | null;
-  last_article_at?: string;
-  recent_articles: {
-    id?: number;
-    title?: string;
-    source?: string;
-    published_at?: string | null;
-    url?: string;
-    category?: string;
-    image_url?: string | null;
-  }[];
-  activity_summary?: {
-    article_count: number;
-    source_count: number;
-    active_since?: string | null;
-    latest_article_at?: string | null;
-    outlets: { name: string; article_count: number }[];
-    categories: { name: string; article_count: number }[];
-    domains: { domain: string; article_count: number }[];
-    author_pages: { url: string; domain?: string | null; source: string }[];
-    external_profiles: { url: string; domain?: string | null; source: string }[];
-    meta_author_matches: number;
-  };
-  research_sources?: string[];
-}
-
 interface WikiSourceProfile {
   name: string;
   website?: string;
@@ -230,6 +147,8 @@ interface WikiSourceProfile {
   wikipedia_url?: string;
   wikidata_qid?: string;
   wikidata_url?: string;
+  /** Evidence entity of this outlet; absent until the server has created it. */
+  outlet_entity_id?: string | null;
   dossier_sections: {
     id: string;
     title: string;
@@ -381,8 +300,6 @@ export type {
   WikiAnalysisAxis,
   WikiIndexJobStatus,
   WikiIndexStatus,
-  WikiReporterCard,
-  WikiReporterDossier,
   WikiSourceProfile,
   BackendSource,
   ReporterCareerTimeline,

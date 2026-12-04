@@ -19,13 +19,13 @@ import type {
   OrganizationWikiViewProps,
 } from "./organization-wiki-view-types";
 import { RETRY_COUNT } from "./organization-wiki-view-types";
+import { OrganizationLayout } from "./organization-wiki-view-parts";
+import { OrganizationMain } from "./organization-wiki-main";
 import {
   OrganizationErrorState,
-  OrganizationLayout,
   OrganizationLoadingState,
-  OrganizationMain,
   OrganizationPageShell,
-} from "./organization-wiki-view-parts";
+} from "./organization-wiki-shell";
 import { OrganizationSidebar } from "./organization-wiki-view-sidebar";
 
 const OrganizationContent = ({ data, funders, fundersError, fundersLoading }: DeepReadonly<OrganizationContentProps>) => {
@@ -51,6 +51,7 @@ const OrganizationContent = ({ data, funders, fundersError, fundersLoading }: De
           funders={funders}
           fundersError={fundersError}
           fundersLoading={fundersLoading}
+          name={data.label}
           ownershipCategory={ownershipCategory}
           revenueMix={revenueMix}
         />
@@ -59,7 +60,7 @@ const OrganizationContent = ({ data, funders, fundersError, fundersLoading }: De
   );
 };
 
-const OrganizationWikiView = ({ entityId }: OrganizationWikiViewProps) => {
+const OrganizationWikiView = ({ entityId, evidenceEntityId }: OrganizationWikiViewProps) => {
   const entityQuery = useQuery<AtlasEntityRecord>({
     enabled: Boolean(entityId),
     queryFn: () => fetchAtlasEntity(entityId),
@@ -68,8 +69,8 @@ const OrganizationWikiView = ({ entityId }: OrganizationWikiViewProps) => {
   });
   const fundersQuery = useQuery({
     enabled: entityQuery.data !== undefined,
-    queryFn: () => fetchEntityFunders(entityQuery.data?.id ?? ""),
-    queryKey: ["atlas-entity-funders", entityQuery.data?.id],
+    queryFn: () => fetchEntityFunders(evidenceEntityId),
+    queryKey: ["atlas-entity-funders", evidenceEntityId],
     retry: RETRY_COUNT,
   });
 

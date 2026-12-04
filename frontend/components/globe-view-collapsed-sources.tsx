@@ -45,7 +45,7 @@ const CollapsedSourcesHeader = (
 ) => (
   <div className="mb-4 flex items-center justify-between gap-3">
     <div>
-      <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Source Workspace
       </div>
       <div className="mt-1 text-sm text-foreground">
@@ -54,7 +54,7 @@ const CollapsedSourcesHeader = (
     </div>
     <Badge
       variant="outline"
-      className="rounded-full border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-primary"
+      className="rounded-full border-primary/20 bg-primary/10 px-2.5 py-1 text-xs uppercase tracking-widest text-primary"
     >
       {props.sourceCount} sources
     </Badge>
@@ -73,7 +73,7 @@ const CollapsedSourceIdentityText = (
 ) => (
   <div className="min-w-0">
     <div className="truncate text-sm font-medium text-foreground">{props.name}</div>
-    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+    <div className="text-xs uppercase tracking-wider text-muted-foreground">
       {collapsedSourceModeLabel(props.selectedCountry)}
     </div>
   </div>
@@ -155,7 +155,7 @@ const CollapsedSourcesFooter = (
     return null;
   }
   return (
-    <div className="mt-4 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="mt-4 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Showing top {limit} of {props.sourceSummaryLength} sources
     </div>
   );

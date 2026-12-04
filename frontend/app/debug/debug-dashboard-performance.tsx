@@ -35,7 +35,7 @@ const FrontendPerformanceSummary = (props: FrontendPerformanceSummaryProps) => (
       <p className="text-xs text-muted-foreground">Total Events</p>
     </div>
     <div className="text-center rounded-lg bg-muted p-3">
-      <p className="text-xl font-bold text-red-600">{props.summary.errorCount}</p>
+      <p className="text-xl font-bold text-status-error">{props.summary.errorCount}</p>
       <p className="text-xs text-muted-foreground">Errors</p>
     </div>
     <div className="text-center rounded-lg bg-muted p-3">
@@ -143,7 +143,7 @@ const FrontendPerfCard = (
     <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">Frontend Performance</CardTitle>
-        <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+        <CardDescription className="font-mono text-xs uppercase tracking-widest">
           Browser-side metrics and stream tracking
         </CardDescription>
       </CardHeader>
@@ -188,10 +188,10 @@ const PerformanceMetric = (
 
 const getPerformanceMetricClass = (tone: "error" | "slow" | undefined): string => {
   if (tone === "error") {
-    return "text-2xl font-bold text-red-600";
+    return "text-2xl font-bold text-status-error";
   }
   if (tone === "slow") {
-    return "text-2xl font-bold text-yellow-600";
+    return "text-2xl font-bold text-status-warn";
   }
   return "text-2xl font-bold";
 };
@@ -243,7 +243,7 @@ const DebugRecommendations = (props: DeepReadonly<{ recommendations: readonly st
 
 const RecommendationItem = (props: Readonly<{ recommendation: string }>) => (
   <li className="flex items-start gap-2">
-    <span className="text-yellow-500">!</span>
+    <span className="text-status-warn">!</span>
     {props.recommendation}
   </li>
 );
@@ -268,7 +268,7 @@ const PerformanceReportCard = (
     <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">Backend Debug Report</CardTitle>
-        <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+        <CardDescription className="font-mono text-xs uppercase tracking-widest">
           Generated at {reportGeneratedAt(report.generated_at)}
         </CardDescription>
       </CardHeader>
@@ -302,7 +302,7 @@ const SlowOperationRow = (props: DeepReadonly<{ operation: DebugSlowOperationRec
   >
     <div className="flex items-center justify-between gap-2">
       <span>{props.operation.event_type ?? "operation"}</span>
-      <span className="text-yellow-600 dark:text-yellow-400">
+      <span className="text-status-warn">
         {formatMilliseconds(props.operation.duration_ms)}
       </span>
     </div>
@@ -334,7 +334,7 @@ const SlowOperationsCard = (
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Slow Operations</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         Backend operations above the slow-operation threshold
       </CardDescription>
     </CardHeader>
@@ -393,7 +393,7 @@ const LogFilesCard = (props: Readonly<{ backendLogFiles: readonly DebugLogFileRe
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Debug Log Files</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         JSON Lines log files saved on the backend
       </CardDescription>
     </CardHeader>

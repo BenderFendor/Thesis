@@ -12,6 +12,7 @@ RUST_FEATURES="${RUST_FEATURES-local-embeddings}"
 RUNLOCAL_STATE_DIR="${RUNLOCAL_STATE_DIR:-$ROOT_DIR/.runlocal}"
 PIDS=()
 PID_FILE=""
+STOPPED_PREVIOUS=0
 
 usage() {
     cat <<'USAGE'
@@ -28,7 +29,8 @@ Usage: ./runlocal.sh [setup|services|backend|frontend|frontend-release|all|relea
   help              Show this message
 
 Configuration:
-  THESIS_RUST_DATABASE_URL / DATABASE_URL  Optional external PostgreSQL connection URL
+  THESIS_RUST_DATABASE_URL / THESIS_DATABASE_URL / DATABASE_URL
+                     Optional external PostgreSQL URL, exported or in backend/.env
   BACKEND_PORT       Backend port (default 8000)
   FRONTEND_PORT      Frontend port (default 3000)
   THESIS_RUST_BIND    Backend socket address (default 0.0.0.0:<BACKEND_PORT>)
@@ -44,6 +46,7 @@ PostgreSQL is the only external backend service. Embeddings run inside Rust.
 PostgreSQL starts automatically and keeps its data under SCOOP_DATA_DIR/postgres.
 The database stays running when the app stops. No privileged service changes.
 The Rust server loads backend/.env; exported settings take precedence.
+Starting stops any earlier run recorded by this launcher, then checks that its ports are free.
 USAGE
 }
 
@@ -76,6 +79,41 @@ stop_recorded() {
     done < "$file"
 }
 
+# Stop every earlier launcher's recorded processes and drop its record, so a new start replaces a
+# run left open in another terminal instead of failing on its ports.
+stop_previous_runs() {
+    local file
+    for file in "$RUNLOCAL_STATE_DIR"/*.pids; do
+        [[ -e "$file" && "$file" != "$PID_FILE" ]] || continue
+        [[ -s "$file" ]] && STOPPED_PREVIOUS=1
+        stop_recorded "$file"
+        rm -f -- "$file"
+    done
+}
+
+port_in_use() {
+    (: <"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+port_owner() {
+    command -v ss >/dev/null 2>&1 || return 0
+    ss -Hltnp "sport = :$1" 2>/dev/null | grep -o 'users:(([^)]*' | head -n 1 | sed 's/users:((//'
+}
+
+# Wait up to 10 s for ports a stopped run held, then fail clearly if another program holds one.
+require_free_port() {
+    local port="$1" name="$2" variable="$3" attempt attempts=1 owner
+    (( STOPPED_PREVIOUS )) && attempts=50
+    for ((attempt = 0; attempt < attempts; attempt++)); do
+        port_in_use "$port" || return 0
+        (( attempt + 1 < attempts )) && sleep 0.2
+    done
+    owner="$(port_owner "$port")"
+    printf 'Port %s for the %s is in use%s. Stop that process or set %s.\n' \
+        "$port" "$name" "${owner:+ by $owner}" "$variable" >&2
+    return 1
+}
+
 cleanup() {
     trap - EXIT INT TERM
     if [[ -n "$PID_FILE" ]]; then
@@ -83,13 +121,16 @@ cleanup() {
         for pid in "${PIDS[@]}"; do
             wait "$pid" 2>/dev/null || true
         done
-        : > "$PID_FILE"
+        rm -f -- "$PID_FILE"
     fi
 }
 
 check_database() {
-    THESIS_RUST_DATABASE_URL="$(bash "$ROOT_DIR/scripts/runlocal-postgres")"
-    export THESIS_RUST_DATABASE_URL
+    local local_url
+    local_url="$(bash "$ROOT_DIR/scripts/runlocal-postgres")"
+    if [[ -n "$local_url" ]]; then
+        export THESIS_RUST_DATABASE_URL="$local_url"
+    fi
 }
 
 run_backend() {
@@ -145,13 +186,21 @@ main() {
             return ;;
         services) check_database; return ;;
         killall)
-            for file in "$RUNLOCAL_STATE_DIR"/*.pids; do stop_recorded "$file"; done
+            stop_previous_runs
             return ;;
         backend|frontend|frontend-release|all|release) ;;
         *) usage >&2; return 1 ;;
     esac
     mkdir -p "$RUNLOCAL_STATE_DIR"
     PID_FILE="$RUNLOCAL_STATE_DIR/$$.pids"
+    stop_previous_runs
+    case "$target" in
+        backend|all|release) require_free_port "$BACKEND_PORT" backend BACKEND_PORT ;;
+    esac
+    case "$target" in
+        frontend|frontend-release|all|release)
+            require_free_port "$FRONTEND_PORT" frontend FRONTEND_PORT ;;
+    esac
     : > "$PID_FILE"
     trap cleanup EXIT
     trap 'exit 130' INT

@@ -40,9 +40,9 @@ const OperationsTabNav = ({
 
 const tabClassName = (activeTab: WorkspaceTab, tab: WorkspaceTab): string => {
   if (activeTab === tab) {
-    return "whitespace-nowrap border-b-2 border-primary px-1 py-2 text-[11px] font-mono uppercase tracking-[0.18em] text-foreground";
+    return "whitespace-nowrap border-b-2 border-primary px-1 py-2 text-xs font-mono uppercase tracking-widest text-foreground";
   }
-  return "whitespace-nowrap border-b-2 border-transparent px-1 py-2 text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground hover:border-white/20";
+  return "whitespace-nowrap border-b-2 border-transparent px-1 py-2 text-xs font-mono uppercase tracking-widest text-muted-foreground hover:border-white/20";
 };
 
 export { OperationsTabNav };

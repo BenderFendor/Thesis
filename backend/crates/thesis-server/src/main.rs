@@ -1,5 +1,6 @@
 use std::env;
 
+use thesis_api::cache_stream::CacheStreamState;
 use thesis_api::websocket::{self, WebSocketHub};
 use thesis_api::{router_with_sidecars, ApiDoc};
 use thesis_db::Database;
@@ -22,11 +23,13 @@ mod head_job;
 mod health;
 mod ingest;
 mod jobs;
+mod littlesis_job;
 mod logging;
 mod monitor;
 mod nonprofit_job;
 mod ownership_job;
 mod persist;
+mod profile_job;
 mod providers;
 mod publication_job;
 mod qid_job;
@@ -97,116 +100,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         embedder::data_dir().join("models"),
     ));
     if config.ingestion_enabled {
-        let state = cache.clone();
-        let store = database.clone();
-        supervisor.spawn(ingest::RSS_REFRESH_JOB, move |_| {
-            ingest::rss_refresh_run(state.clone(), store.clone())
-        });
+        spawn_outbound_jobs(&mut supervisor, &cache, &database, &clients, &search)?;
+    } else {
+        tracing::info!(
+            "ingestion is off: RSS refresh and jobs that fetch outside data are not started"
+        );
     }
-    {
-        let store = database.clone();
-        let fetcher = clients.safe_http;
-        supervisor.spawn(head_job::HEAD_METADATA_JOB, move |_| {
-            head_job::head_metadata_run(store.clone(), fetcher)
-        });
-    }
-    {
-        let store = database.clone();
-        supervisor.spawn(alias_job::ALIAS_LINKING_JOB, move |_| {
-            alias_job::alias_linking_run(store.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        supervisor.spawn(byline_job::BYLINE_BACKFILL_JOB, move |_| {
-            byline_job::byline_backfill_run(store.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let http = clients.http.clone();
-        supervisor.spawn(wikidata_job::WIKIDATA_RESOLVE_JOB, move |_| {
-            wikidata_job::wikidata_resolve_run(store.clone(), http.clone())
-        });
-    }
-    {
-        let worker = providers::discovery::build_cluster_worker(database.clone(), search.clone());
-        supervisor.spawn(cluster_job::CLUSTER_SNAPSHOT_JOB, move |_| {
-            cluster_job::cluster_snapshot_run(worker.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        supervisor.spawn(ratings_job::SOURCE_RATINGS_JOB, move |_| {
-            ratings_job::source_ratings_run(store.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let shared = search.clone();
-        supervisor.spawn(embedding_job::EMBEDDING_JOB, move |_| {
-            embedding_job::embedding_run(store.clone(), shared.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let http = clients.http.clone();
-        supervisor.spawn(qid_job::QID_DISCOVERY_JOB, move |_| {
-            qid_job::qid_discovery_run(store.clone(), http.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        supervisor.spawn(publication_job::PUBLICATION_ENTITIES_JOB, move |_| {
-            publication_job::publication_entities_run(store.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let http = clients.http.clone();
-        supervisor.spawn(ownership_job::OWNERSHIP_WALK_JOB, move |_| {
-            ownership_job::ownership_walk_run(store.clone(), http.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let http = clients.http.clone();
-        supervisor.spawn(gleif_job::GLEIF_JOB, move |_| {
-            gleif_job::gleif_run(store.clone(), http.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let http = clients.http.clone();
-        let contact = std::env::var("SCOOP_SEC_CONTACT")
-            .ok()
-            .filter(|value| !value.trim().is_empty());
-        supervisor.spawn(edgar_job::EDGAR_JOB, move |_| {
-            edgar_job::edgar_run(store.clone(), http.clone(), contact.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let http = clients.http.clone();
-        supervisor.spawn(nonprofit_job::NONPROFIT_JOB, move |_| {
-            nonprofit_job::nonprofit_run(store.clone(), http.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let http = funding_job::funding_http_client()?;
-        supervisor.spawn(funding_job::FUNDING_JOB, move |_| {
-            funding_job::funding_run(store.clone(), http.clone())
-        });
-    }
-    {
-        let store = database.clone();
-        let indexer = wiring::build_wiki_indexer(&database, &clients, search.clone());
-        let runtime_metrics = metrics.clone();
-        supervisor.spawn(wiki_index_job::WIKI_INDEX_JOB, move |_| {
-            wiki_index_job::wiki_index_run(store.clone(), indexer.clone(), runtime_metrics.clone())
-        });
-    }
+    let download = config.ingestion_enabled.then(|| clients.http.clone());
+    spawn_local_jobs(&mut supervisor, &database, &search, download);
     let request_events = request_trace::RequestEvents::with_metrics(metrics.clone());
     let runtime = runtime_debug::ServerRuntime {
         events: request_events.clone(),
@@ -255,6 +156,152 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dependency_monitor.abort();
     let _ = dependency_monitor.await;
     Ok(())
+}
+
+/// RSS refresh and every job that fetches data from outside services. `THESIS_RUST_INGESTION=0`
+/// leaves them all unstarted, so the server makes no outbound requests of its own.
+fn spawn_outbound_jobs(
+    supervisor: &mut Supervisor<Database>,
+    cache: &CacheStreamState,
+    database: &Database,
+    clients: &ProviderClients,
+    search: &embedding_job::SearchIndex,
+) -> Result<(), reqwest::Error> {
+    {
+        let state = cache.clone();
+        let store = database.clone();
+        supervisor.spawn(ingest::RSS_REFRESH_JOB, move |_| {
+            ingest::rss_refresh_run(state.clone(), store.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let fetcher = clients.safe_http;
+        supervisor.spawn(head_job::HEAD_METADATA_JOB, move |_| {
+            head_job::head_metadata_run(store.clone(), fetcher)
+        });
+    }
+    {
+        let store = database.clone();
+        let http = clients.http.clone();
+        supervisor.spawn(wikidata_job::WIKIDATA_RESOLVE_JOB, move |_| {
+            wikidata_job::wikidata_resolve_run(store.clone(), http.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let http = clients.http.clone();
+        supervisor.spawn(qid_job::QID_DISCOVERY_JOB, move |_| {
+            qid_job::qid_discovery_run(store.clone(), http.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let http = clients.http.clone();
+        supervisor.spawn(ownership_job::OWNERSHIP_WALK_JOB, move |_| {
+            ownership_job::ownership_walk_run(store.clone(), http.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let http = clients.http.clone();
+        supervisor.spawn(profile_job::PROFILE_JOB, move |_| {
+            profile_job::profile_run(store.clone(), http.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let http = clients.http.clone();
+        supervisor.spawn(gleif_job::GLEIF_JOB, move |_| {
+            gleif_job::gleif_run(store.clone(), http.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let http = clients.http.clone();
+        let contact = std::env::var("SCOOP_SEC_CONTACT")
+            .ok()
+            .filter(|value| !value.trim().is_empty());
+        supervisor.spawn(edgar_job::EDGAR_JOB, move |_| {
+            edgar_job::edgar_run(store.clone(), http.clone(), contact.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let http = clients.http.clone();
+        supervisor.spawn(nonprofit_job::NONPROFIT_JOB, move |_| {
+            nonprofit_job::nonprofit_run(store.clone(), http.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let http = funding_job::funding_http_client()?;
+        supervisor.spawn(funding_job::FUNDING_JOB, move |_| {
+            funding_job::funding_run(store.clone(), http.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let indexer = wiring::build_wiki_indexer(database, clients, search.clone());
+        let runtime_metrics = supervisor.metrics();
+        supervisor.spawn(wiki_index_job::WIKI_INDEX_JOB, move |_| {
+            wiki_index_job::wiki_index_run(store.clone(), indexer.clone(), runtime_metrics.clone())
+        });
+    }
+    Ok(())
+}
+
+/// Jobs that only read and write the database or run the local embedding model. The LittleSis
+/// import reads bundled files and downloads them through `download` only when ingestion is on.
+fn spawn_local_jobs(
+    supervisor: &mut Supervisor<Database>,
+    database: &Database,
+    search: &embedding_job::SearchIndex,
+    download: Option<reqwest::Client>,
+) {
+    {
+        let store = database.clone();
+        supervisor.spawn(littlesis_job::LITTLESIS_JOB, move |_| {
+            littlesis_job::littlesis_run(store.clone(), download.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        supervisor.spawn(alias_job::ALIAS_LINKING_JOB, move |_| {
+            alias_job::alias_linking_run(store.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        supervisor.spawn(byline_job::BYLINE_BACKFILL_JOB, move |_| {
+            byline_job::byline_backfill_run(store.clone())
+        });
+    }
+    {
+        let worker = providers::discovery::build_cluster_worker(database.clone(), search.clone());
+        supervisor.spawn(cluster_job::CLUSTER_SNAPSHOT_JOB, move |_| {
+            cluster_job::cluster_snapshot_run(worker.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        supervisor.spawn(ratings_job::SOURCE_RATINGS_JOB, move |_| {
+            ratings_job::source_ratings_run(store.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        let shared = search.clone();
+        supervisor.spawn(embedding_job::EMBEDDING_JOB, move |_| {
+            embedding_job::embedding_run(store.clone(), shared.clone())
+        });
+    }
+    {
+        let store = database.clone();
+        supervisor.spawn(publication_job::PUBLICATION_ENTITIES_JOB, move |_| {
+            publication_job::publication_entities_run(store.clone())
+        });
+    }
 }
 
 /// Resolves on Ctrl-C or, on Unix, SIGTERM, which is what `runlocal.sh` and service managers send.

@@ -377,7 +377,7 @@ const AtlasStageShell = (props: Readonly<AtlasStageShellProps>) => {
   RecordCardText = (props: Readonly<RecordCardTextProps>) => (
     <span className="min-w-0">
       <span className="block truncate text-sm text-[#f0ede4]">{props.node.label}</span>
-      <span className="mt-1 block truncate font-mono text-[9px] uppercase tracking-[0.13em] text-[#77736a]">
+      <span className="mt-1 block truncate font-mono text-xs uppercase tracking-wider text-[#77736a]">
         {props.node.connection_count} links ·{" "}
         {props.node.status ?? props.node.confidence_tier ?? "unresolved"}
       </span>

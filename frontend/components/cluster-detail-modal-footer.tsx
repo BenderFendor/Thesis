@@ -17,7 +17,7 @@ const KeywordsFooter = ({ keywords }: Readonly<KeywordsFooterProps>) => {
         <Badge
           key={keyword}
           variant="outline"
-          className="text-[10px] bg-[var(--news-bg-secondary)]"
+          className="text-xs bg-[var(--news-bg-secondary)]"
         >
           {keyword}
         </Badge>

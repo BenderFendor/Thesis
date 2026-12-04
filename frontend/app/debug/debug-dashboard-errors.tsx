@@ -47,7 +47,7 @@ const describeErrorLog = (available: boolean, total: number): string => {
 
 const errorSummaryValueClass = (danger: boolean | undefined): string => {
   if (danger === true) {
-    return "text-2xl font-semibold text-red-600 dark:text-red-400";
+    return "text-2xl font-semibold text-status-error";
   }
   return "text-2xl font-semibold";
 };
@@ -69,7 +69,7 @@ const ErrorSummaryCard = ({
     <Card className="bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">Error Summary</CardTitle>
-        <CardDescription className="font-mono text-[10px] tracking-widest uppercase">
+        <CardDescription className="font-mono text-xs tracking-widest uppercase">
           {summary.description}
         </CardDescription>
       </CardHeader>
@@ -106,7 +106,7 @@ const DebugLogErrorCard = ({ entry }: DeepReadonly<{ entry: DebugError }>) => (
   <div key={getDebugErrorKey("log", entry)} className="rounded-lg border p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <DebugLogErrorHeading entry={entry} />
-      <span className="text-red-600 dark:text-red-400">{textOr(entry.error_type, "error")}</span>
+      <span className="text-status-error">{textOr(entry.error_type, "error")}</span>
     </div>
     <p className="mt-2 text-xs text-muted-foreground">
       {textOr(entry.error_message, "No error message recorded.")}
@@ -118,7 +118,7 @@ const RequestStreamErrorCard = ({ entry }: DeepReadonly<{ entry: DebugError }>) 
   <div key={getDebugErrorKey("event", entry)} className="rounded-lg border p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <RequestStreamErrorHeading entry={entry} />
-      <span className="text-red-600 dark:text-red-400">{textOr(entry.operation, "request")}</span>
+      <span className="text-status-error">{textOr(entry.operation, "request")}</span>
     </div>
     <p className="mt-2 text-xs text-muted-foreground">
       {textOr(entry.message ?? entry.error_message, "No error message recorded.")}

@@ -160,7 +160,7 @@ const PostgresArticleRow = (props: DeepReadonly<{ article: NonNullable<DebugData
       <TableCell className="text-xs">
         {getEmbeddingMarker(article.embedding_generated)}{" "}
         {hasChromaId && (
-          <span className="ml-1 font-mono text-[11px] text-muted-foreground">
+          <span className="ml-1 font-mono text-xs text-muted-foreground">
             {article.chroma_id}
           </span>
         )}

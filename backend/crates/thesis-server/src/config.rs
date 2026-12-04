@@ -34,7 +34,8 @@ pub(crate) struct RuntimeConfig {
     pub(crate) bind_address: SocketAddr,
     pub(crate) shutdown_timeout: Duration,
     pub(crate) readiness_interval: Duration,
-    /// Whether the RSS refresh scheduler runs (`THESIS_RUST_INGESTION`, default on).
+    /// Whether RSS refresh and the jobs that fetch outside data run (`THESIS_RUST_INGESTION`,
+    /// default on). Database-only and local-model jobs run either way.
     pub(crate) ingestion_enabled: bool,
 }
 

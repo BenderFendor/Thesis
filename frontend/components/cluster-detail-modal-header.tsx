@@ -41,7 +41,7 @@ const ClusterHeaderStatus = ({
   if (isBreaking && isBreakingCluster(cluster)) {
     return (
       <>
-        <Badge variant="destructive" className="text-[9px]">
+        <Badge variant="destructive" className="text-xs">
           BREAKING
         </Badge>
         <span>{cluster.article_count_3h} articles in 3h</span>
@@ -52,7 +52,7 @@ const ClusterHeaderStatus = ({
   }
   return (
     <>
-      <Badge variant="outline" className="text-[9px]">
+      <Badge variant="outline" className="text-xs">
         TRENDING
       </Badge>
       <span>{getClusterArticleCount(cluster)} articles</span>
@@ -102,7 +102,7 @@ const ClusterHeaderText = ({
 
 const ClusterHeaderIcon = ({ isBreaking }: Readonly<{ isBreaking: boolean }>) => {
   if (isBreaking) {
-    return <Zap className="w-5 h-5 text-red-500" />;
+    return <Zap className="w-5 h-5 text-status-error" />;
   }
   return <TrendingUp className="w-5 h-5 text-primary" />;
 };
@@ -191,7 +191,7 @@ interface GdeltCameoMetricProps {
 
 const GdeltCameoMetric = ({ context, summary }: GdeltCameoMetricProps) => (
   <div className="rounded-lg border border-border/50 bg-[var(--news-bg-primary)]/80 p-3">
-    <div className="mb-2 text-[10px] font-mono uppercase tracking-[0.24em] text-muted-foreground">
+    <div className="mb-2 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       CAMEO
     </div>
     <GdeltCameoValue context={context} summary={summary} />
@@ -203,14 +203,14 @@ const GdeltBucketBadge = ({ bucket }: Readonly<{ bucket: string | null | undefin
     return null;
   }
   return (
-    <Badge variant="outline" className="border-border/60 text-[9px] uppercase tracking-[0.2em]">
+    <Badge variant="outline" className="border-border/60 text-xs uppercase tracking-widest">
       {bucket}
     </Badge>
   );
 };
 
 const GdeltGoldsteinHeader = ({ context }: Readonly<{ context: GdeltContextLike }>) => (
-  <div className="mb-2 flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.24em] text-muted-foreground">
+  <div className="mb-2 flex items-center justify-between text-xs font-mono uppercase tracking-widest text-muted-foreground">
     <span>Goldstein</span>
     <GdeltBucketBadge bucket={context.goldstein_bucket} />
   </div>
@@ -306,9 +306,9 @@ const GdeltToneDetail = ({
     }
     return <span>No tone data</span>;
   }
-  let toneClass = "text-red-400";
+  let toneClass = "text-status-error";
   if (toneDelta >= 0) {
-    toneClass = "text-emerald-400";
+    toneClass = "text-status-ok";
   }
   return <span className={toneClass}>{formatSignedNumber(toneDelta, 2)}</span>;
 };
@@ -323,7 +323,7 @@ const GdeltToneMetric = ({
   toneDelta: number | null;
 }>) => (
   <div className="rounded-lg border border-border/50 bg-[var(--news-bg-primary)]/80 p-3">
-    <div className="mb-2 text-[10px] font-mono uppercase tracking-[0.24em] text-muted-foreground">
+    <div className="mb-2 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Tone
     </div>
     <div className="flex items-end gap-2">

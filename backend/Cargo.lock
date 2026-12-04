@@ -4286,6 +4286,7 @@ dependencies = [
  "dotenvy",
  "fastembed",
  "feed-rs",
+ "flate2",
  "futures-util",
  "reqwest",
  "serde",

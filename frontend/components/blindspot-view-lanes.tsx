@@ -2,14 +2,12 @@ import type { ReactElement } from "react";
 import { useCallback } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { hasText } from "@/lib/utils";
 import {
   DEFAULT_VISIBLE_PER_LANE,
   EMPTY_BLINDSPOT_CARDS,
   LANE_ANIMATE,
   LANE_INITIAL,
   LANE_TRANSITION,
-  displayPoleLabel,
 } from "@/components/blindspot-view-helpers";
 import { LeadStory, MobileBlindspotTile, StoryRow } from "@/components/blindspot-view-story-cards";
 import type {
@@ -17,6 +15,7 @@ import type {
   BlindspotLaneSectionProps,
   BlindspotLaneSectionsProps,
   ReadonlyBlindspotCard,
+  ReadonlyBlindspotLane,
 } from "@/components/blindspot-view-types";
 
 const getVisibleCount = (expanded: boolean, cardCount: number): number => {
@@ -26,39 +25,14 @@ const getVisibleCount = (expanded: boolean, cardCount: number): number => {
   return DEFAULT_VISIBLE_PER_LANE;
 };
 
-const getResponsiveTextClassName = (mobileText?: string): string => {
-  if (hasText(mobileText)) {
-    return "hidden lg:inline";
-  }
-  return "";
-};
-
-const LaneTitle = (props: Readonly<{ mobile?: string; title: string }>): ReactElement => (
-  <h3 className="font-serif text-xl font-medium text-foreground/90 text-balance lg:text-3xl">
-    {hasText(props.mobile) && <span className="lg:hidden">{props.mobile}</span>}
-    <span className={getResponsiveTextClassName(props.mobile)}>{props.title}</span>
-  </h3>
-);
-
-const LaneSubtitle = (props: Readonly<{ mobile?: string; subtitle: string }>): ReactElement => (
-  <p className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground/40 lg:text-[10px] lg:tracking-widest">
-    {hasText(props.mobile) && <span className="lg:hidden">{props.mobile}</span>}
-    <span className={getResponsiveTextClassName(props.mobile)}>{props.subtitle}</span>
-  </p>
-);
-
 const LaneHeader = (
-  props: Readonly<{
-    accentClass: string;
-    subtitle: string;
-    subtitleMobile?: string;
-    title: string;
-    titleMobile?: string;
-  }>,
+  props: Readonly<{ accentClass: string; subtitle: string; title: string }>,
 ): ReactElement => (
   <div className={`space-y-1 border-l-2 ${props.accentClass} pl-3 lg:space-y-2 lg:pl-6`}>
-    <LaneTitle mobile={props.titleMobile} title={props.title} />
-    <LaneSubtitle mobile={props.subtitleMobile} subtitle={props.subtitle} />
+    <h3 className="font-serif text-xl font-medium text-foreground/90 text-balance lg:text-3xl">
+      {props.title}
+    </h3>
+    <p className="text-xs text-muted-foreground lg:text-sm">{props.subtitle}</p>
   </div>
 );
 
@@ -91,9 +65,7 @@ const BlindspotLaneSection = (props: Readonly<BlindspotLaneSectionProps>): React
       <LaneHeader
         accentClass={props.accentClass}
         subtitle={props.subtitle}
-        subtitleMobile={props.subtitleMobile}
         title={props.title}
-        titleMobile={props.titleMobile}
       />
       <LaneCardStack
         cards={cards}
@@ -107,50 +79,33 @@ const BlindspotLaneSection = (props: Readonly<BlindspotLaneSectionProps>): React
   );
 };
 
+const LANE_ACCENTS = {
+  pole_a: "border-bias-left/50",
+  pole_b: "border-bias-right/50",
+  shared: "border-bias-center/50",
+} as const;
+const LANE_ORDER = ["pole_a", "shared", "pole_b"] as const;
+
 const BlindspotLaneSections = (props: Readonly<BlindspotLaneSectionsProps>): ReactElement => {
-  const { expandedLanes, laneMap, onExpandLane, onOpenCard, poleLabels } = props;
+  const { expandedLanes, laneMap, lanes, onExpandLane, onOpenCard, poleLabels } = props;
+  const laneById = new Map<string, ReadonlyBlindspotLane>(lanes.map((lane) => [lane.id, lane]));
   return (
     <div className="grid gap-7 xl:grid-cols-3 xl:gap-12">
-      <BlindspotLaneSection
-        accentClass="border-red-500/40"
-        emptyLabel="No significant blindspots detected"
-        expandedLanes={expandedLanes}
-        laneId="pole_b"
-        laneMap={laneMap}
-        onExpandLane={onExpandLane}
-        onOpenCard={onOpenCard}
-        poleLabels={poleLabels}
-        subtitle={`Reported primarily by ${props.poleLabels.pole_b.toLowerCase()} outlets`}
-        subtitleMobile={`Reported primarily by ${displayPoleLabel(props.poleLabels.pole_b).toLowerCase()} outlets`}
-        title={`Missed by ${props.poleLabels.pole_a}`}
-        titleMobile={`Missed by ${displayPoleLabel(props.poleLabels.pole_a)}`}
-      />
-      <BlindspotLaneSection
-        accentClass="border-zinc-500/40"
-        emptyLabel="No balanced signals detected"
-        expandedLanes={expandedLanes}
-        laneId="shared"
-        laneMap={laneMap}
-        onExpandLane={onExpandLane}
-        onOpenCard={onOpenCard}
-        poleLabels={poleLabels}
-        subtitle="Stories with consensus or neutral coverage"
-        title="Balanced & Center"
-      />
-      <BlindspotLaneSection
-        accentClass="border-cyan-500/40"
-        emptyLabel="No significant blindspots detected"
-        expandedLanes={expandedLanes}
-        laneId="pole_a"
-        laneMap={laneMap}
-        onExpandLane={onExpandLane}
-        onOpenCard={onOpenCard}
-        poleLabels={poleLabels}
-        subtitle={`Reported primarily by ${props.poleLabels.pole_a.toLowerCase()} outlets`}
-        subtitleMobile={`Reported primarily by ${displayPoleLabel(props.poleLabels.pole_a).toLowerCase()} outlets`}
-        title={`Missed by ${props.poleLabels.pole_b}`}
-        titleMobile={`Missed by ${displayPoleLabel(props.poleLabels.pole_b)}`}
-      />
+      {LANE_ORDER.map((laneId) => (
+        <BlindspotLaneSection
+          key={laneId}
+          accentClass={LANE_ACCENTS[laneId]}
+          emptyLabel="No stories in this lane for the selected window"
+          expandedLanes={expandedLanes}
+          laneId={laneId}
+          laneMap={laneMap}
+          onExpandLane={onExpandLane}
+          onOpenCard={onOpenCard}
+          poleLabels={poleLabels}
+          subtitle={laneById.get(laneId)?.description ?? ""}
+          title={laneById.get(laneId)?.label ?? ""}
+        />
+      ))}
     </div>
   );
 };
@@ -210,7 +165,7 @@ const ShowMoreButton = (
     type="button"
     variant="outline"
     onClick={props.onClick}
-    className="w-full rounded-xl border-white/10 bg-white/[0.02] py-6 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground"
+    className="w-full rounded-xl border-white/10 bg-white/[0.02] py-6 text-xs font-mono uppercase tracking-widest text-muted-foreground"
   >
     Show {props.hiddenCount} more blindspots
   </Button>

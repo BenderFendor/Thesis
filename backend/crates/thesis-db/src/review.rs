@@ -155,7 +155,11 @@ impl Database {
         transaction.commit().await?;
         Ok(queued)
     }
-    /// Publish unresolved entity-resolution candidates in the unified human review queue.
+    /// Publish unresolved entity-resolution candidates in the unified human review queue. Two
+    /// entities with the same normalized name are proposed when they share a domain or country, or
+    /// when they are people identified by different sources (a Wikidata item and a LittleSis id,
+    /// say) with no identifier scheme in common, so two different items of one source never pair.
+    /// A proposal is only a review item; nothing merges until a reviewer accepts it.
     pub async fn refresh_entity_merge_review_items(&self) -> Result<u64, sqlx::Error> {
         sqlx::query(
             "INSERT INTO entity_resolutions \
@@ -185,6 +189,16 @@ impl Database {
                              AND lower(btrim(right_id.value)) = lower(btrim(left_id.value)) \
                             WHERE left_id.entity_id = left_entity.id \
                               AND left_id.scheme IN ('jurisdiction', 'country')) \
+                 OR (left_entity.entity_kind = 'person' \
+                     AND EXISTS (SELECT 1 FROM entity_external_ids AS left_id \
+                                 WHERE left_id.entity_id = left_entity.id) \
+                     AND EXISTS (SELECT 1 FROM entity_external_ids AS right_id \
+                                 WHERE right_id.entity_id = right_entity.id) \
+                     AND NOT EXISTS (SELECT 1 FROM entity_external_ids AS left_id \
+                                     JOIN entity_external_ids AS right_id \
+                                       ON right_id.entity_id = right_entity.id \
+                                      AND right_id.scheme = left_id.scheme \
+                                     WHERE left_id.entity_id = left_entity.id)) \
                ) \
                AND NOT EXISTS (SELECT 1 FROM entity_resolutions AS existing \
                                WHERE (existing.left_entity_id, existing.right_entity_id) IN \
@@ -864,6 +878,49 @@ mod tests {
                 .await
                 .expect("saved judgement");
         assert_eq!(judgement, "unsure");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn people_named_alike_by_different_sources_are_proposed_for_review(pool: PgPool) {
+        let database = Database::from_pool(pool.clone());
+        database
+            .resolve_external_entity("wikidata_qid", "Q53944", "person", "Rupert Murdoch")
+            .await
+            .expect("wikidata person");
+        database
+            .resolve_external_entity("littlesis_id", "14988", "person", "Rupert Murdoch")
+            .await
+            .expect("littlesis person");
+        database
+            .resolve_external_entity("wikidata_qid", "Q1", "person", "Jane Smith")
+            .await
+            .expect("first item");
+        database
+            .resolve_external_entity("wikidata_qid", "Q2", "person", "Jane Smith")
+            .await
+            .expect("second item");
+
+        database
+            .refresh_entity_merge_review_items()
+            .await
+            .expect("queue proposals");
+        let names: Vec<String> = database
+            .pending_review_items(ENTITY_MERGE_REVIEW, 10)
+            .await
+            .expect("merge items")
+            .into_iter()
+            .map(|item| {
+                item.payload.0["left_name"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(
+            names,
+            ["Rupert Murdoch"],
+            "two items of one source are different people and are not proposed"
+        );
     }
 
     #[sqlx::test(migrations = "./migrations")]

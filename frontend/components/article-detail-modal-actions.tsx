@@ -28,7 +28,7 @@ const ReadOriginalButton = ({ articleUrl }: Readonly<{ articleUrl: string }>) =>
 );
 
 const ModalActionFooter = ({ props }: Readonly<{ props: Readonly<ModalActionsProps> }>) => (
-  <div className="relative z-10 mb-20 flex items-center justify-between border-t border-gray-800 pt-6">
+  <div className="relative z-10 mb-20 flex items-center justify-between border-t border-border pt-6">
     <ModalActionButtons props={props} />
     <ModalPersistenceNotice canPersist={props.canPersist} />
     <ReadOriginalButton articleUrl={props.article.url} />
@@ -61,12 +61,12 @@ const ModalAiCleanNote = ({
         <Sparkles className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-semibold text-white">Clean Reading View</h3>
       </div>
-      <p className="mb-3 text-sm text-gray-400">A clean text version is available.</p>
+      <p className="mb-3 text-sm text-muted-foreground">A clean text version is available.</p>
       <details className="text-sm">
         <summary className="cursor-pointer text-primary hover:text-primary/80">
           Show AI Version
         </summary>
-        <div className="mt-3 whitespace-pre-wrap text-gray-300 leading-relaxed">
+        <div className="mt-3 whitespace-pre-wrap text-muted-foreground leading-relaxed">
           {aiAnalysis.full_text}
         </div>
       </details>
@@ -76,7 +76,7 @@ const ModalAiCleanNote = ({
 
 const ModalTags = ({ tags }: Readonly<{ tags: readonly string[] }>) => (
   <div>
-    <h4 className="mb-3 text-sm font-medium text-gray-400">Tags</h4>
+    <h4 className="mb-3 text-sm font-medium text-muted-foreground">Tags</h4>
     <div className="flex flex-wrap gap-2">
       {tags.map((tag) => (
         <Badge key={tag} variant="outline" className="text-xs">

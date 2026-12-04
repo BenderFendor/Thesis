@@ -31,14 +31,14 @@ const getCoverageErrorMessage = (error: Error | null): string => {
 const getDiversityLabel = (score: number) => {
   if (score >= 1.2) {
     return {
-      color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/40",
+      color: "bg-status-ok/15 text-status-ok border-status-ok/40",
       label: "Broad",
     };
   }
   if (score >= 0.8) {
-    return { color: "bg-amber-500/15 text-amber-400 border-amber-500/40", label: "Moderate" };
+    return { color: "bg-status-warn/15 text-status-warn border-status-warn/40", label: "Moderate" };
   }
-  return { color: "bg-slate-500/15 text-slate-400 border-slate-500/40", label: "Focused" };
+  return { color: "bg-muted/15 text-muted-foreground border-border/40", label: "Focused" };
 };
 
 const useSourceCoverageQuery = (sourceIds: readonly string[]) => {
@@ -88,7 +88,7 @@ const SourceCoverageError = ({
   onRetry,
 }: Readonly<{ className: string; message: string; onRetry: () => void }>) => (
   <div className={className}>
-    <p className="mb-2 text-sm text-rose-400">{message}</p>
+    <p className="mb-2 text-sm text-status-error">{message}</p>
     <Button variant="outline" size="sm" onClick={onRetry}>
       <RefreshCw className="mr-2 h-3 w-3" />
       Retry
@@ -103,7 +103,7 @@ const SourceCoverageStats = ({
 }: Readonly<{ articleCount: number; color: string; label: string }>) => (
   <div className="flex items-center gap-2">
     <span className="text-xs text-muted-foreground">{articleCount} articles</span>
-    <Badge variant="outline" className={`text-[10px] ${color}`}>
+    <Badge variant="outline" className={`text-xs ${color}`}>
       {label}
     </Badge>
   </div>

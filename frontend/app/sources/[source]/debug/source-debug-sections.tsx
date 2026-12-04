@@ -76,7 +76,7 @@ const FeedIssueText = ({
   let bozoMessage: ReactNode = null;
   if (bozoException.length > 0) {
     bozoMessage = (
-      <p className="mt-1 text-sm text-yellow-700 dark:text-yellow-300">
+      <p className="mt-1 text-sm text-status-warn">
         <strong>Bozo Feed:</strong> {bozoException}
       </p>
     );
@@ -84,14 +84,14 @@ const FeedIssueText = ({
   let processingMessage: ReactNode = null;
   if (processingError !== undefined && processingError.length > 0) {
     processingMessage = (
-      <p className="mt-1 text-sm text-red-700 dark:text-red-300">
+      <p className="mt-1 text-sm text-status-error">
         <strong>Processing Error:</strong> {processingError}
       </p>
     );
   }
   return (
     <div>
-      <h4 className="font-semibold text-yellow-800 dark:text-yellow-200">Feed Issue Detected</h4>
+      <h4 className="font-semibold text-status-warn">Feed Issue Detected</h4>
       {bozoMessage}
       {processingMessage}
     </div>
@@ -105,8 +105,8 @@ const FeedIssue = ({ debugData }: Readonly<{ readonly debugData: ReadonlySourceD
     return null;
   }
   return (
-    <div className="mt-4 rounded-md border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-800 dark:bg-yellow-900/20">
-      <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+    <div className="mt-4 rounded-md border border-status-warn bg-yellow-50 p-3 dark:border-status-warn dark:bg-status-warn/20">
+      <AlertTriangle className="mt-1 h-5 w-5 text-status-warn" />
       <FeedIssueText
         bozoException={debugData.feed_status.bozo_exception}
         processingError={processingError}
@@ -373,7 +373,6 @@ export {
   FeedOverviewSection,
   ImageAnalysisSection,
   ParsedEntriesSection,
-  SectionBody,
   SectionSummary,
   SubFeedsSection,
 };

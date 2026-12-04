@@ -89,6 +89,13 @@ const navigationWidthClassName = (expanded: boolean): string => {
   return "w-[4.5rem]";
 };
 
+const navigationSpacerClassName = (expanded: boolean): string => {
+  if (expanded) {
+    return "lg:w-72";
+  }
+  return "";
+};
+
 const navigationBrandClassName = (expanded: boolean): string => {
   if (expanded) {
     return "gap-3";
@@ -135,7 +142,7 @@ const GlobalNavigationBrand = ({ expanded }: Readonly<{ expanded: boolean }>) =>
       className={`min-w-0 transition-[opacity,transform] duration-200 ${navigationBrandLabelClassName(expanded)}`}
       aria-hidden={!expanded}
     >
-      <span className="block font-mono text-[9px] uppercase tracking-[0.32em] text-muted-foreground">
+      <span className="block font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Scoop
       </span>
       <span className="block truncate font-serif text-xl font-semibold tracking-tight text-foreground">
@@ -407,9 +414,11 @@ const GlobalNavigation = ({
     useGlobalNavigationActions({ expanded, isHomeRoute, onViewChange, push, replace });
 
   return (
-    <div className="w-[4.5rem] shrink-0 lg:contents">
+    // The rail is fixed to the viewport so no page scroll container can carry it away; the spacer
+    // holds its width in the page flow (expanded rails overlay content below the lg breakpoint).
+    <div className={`w-[4.5rem] shrink-0 transition-[width] duration-200 motion-reduce:transition-none ${navigationSpacerClassName(expanded)}`}>
     <aside
-      className={`fixed top-0 z-50 flex h-dvh shrink-0 flex-col border-r border-border bg-[var(--news-bg-secondary)] shadow-[18px_0_60px_rgba(0,0,0,0.08)] transition-[width] duration-200 motion-reduce:transition-none lg:sticky ${navigationWidthClassName(expanded)}`}
+      className={`fixed left-0 top-0 z-50 flex h-dvh flex-col border-r border-border bg-[var(--news-bg-secondary)] shadow-[18px_0_60px_rgba(0,0,0,0.08)] transition-[width] duration-200 motion-reduce:transition-none ${navigationWidthClassName(expanded)}`}
       aria-label="Primary workspace navigation"
       data-expanded={expanded}
     >

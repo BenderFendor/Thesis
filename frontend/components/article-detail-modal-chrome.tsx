@@ -370,13 +370,13 @@ const EMPTY_COUNT = 0,
         return "bg-blue-500/20 text-blue-400 border-blue-500/30";
       }
       case "center": {
-        return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+        return "bg-muted/20 text-muted-foreground border-border/30";
       }
       case "right": {
-        return "bg-red-500/20 text-red-400 border-red-500/30";
+        return "bg-status-error/20 text-status-error border-status-error/30";
       }
       default: {
-        return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+        return "bg-muted/20 text-muted-foreground border-border/30";
       }
     }
   },
@@ -386,13 +386,13 @@ const EMPTY_COUNT = 0,
         return "bg-primary/15 text-primary border-primary/30";
       }
       case "medium": {
-        return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
+        return "bg-status-warn/20 text-status-warn border-status-warn/30";
       }
       case "low": {
-        return "bg-red-500/20 text-red-400 border-red-500/30";
+        return "bg-status-error/20 text-status-error border-status-error/30";
       }
       default: {
-        return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+        return "bg-muted/20 text-muted-foreground border-border/30";
       }
     }
   },

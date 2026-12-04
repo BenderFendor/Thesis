@@ -114,6 +114,21 @@ impl Database {
         Ok(counts)
     }
 
+    /// The publication entity holding the `rss_catalog_key` identifier `catalog_key`, if the
+    /// publication entities job has created it.
+    pub async fn publication_entity_for_catalog_key(
+        &self,
+        catalog_key: &str,
+    ) -> Result<Option<String>, sqlx::Error> {
+        sqlx::query_scalar(
+            "SELECT entity_id FROM entity_external_ids \
+             WHERE scheme = 'rss_catalog_key' AND value = $1",
+        )
+        .bind(catalog_key)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
     /// Publication entities and how many carry a Wikidata item.
     pub async fn publication_counts(&self) -> Result<(i64, i64), sqlx::Error> {
         sqlx::query_as(
@@ -194,5 +209,19 @@ mod tests {
             .await
             .expect("entities");
         assert_eq!(entities, 3, "nothing merged by name or by shared item");
+        assert_eq!(
+            database
+                .publication_entity_for_catalog_key("outlet:3")
+                .await
+                .expect("lookup"),
+            Some(publication_entity_id("outlet:3"))
+        );
+        assert_eq!(
+            database
+                .publication_entity_for_catalog_key("outlet:missing")
+                .await
+                .expect("lookup"),
+            None
+        );
     }
 }

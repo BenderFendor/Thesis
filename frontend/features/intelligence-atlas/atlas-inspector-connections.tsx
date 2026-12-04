@@ -25,7 +25,7 @@ const ConnectionsHeader = ({ count }: Readonly<{ count: number }>) => (
       <Network className="h-4 w-4 text-[#88a9ff]" />
       <h3 className={styles.controlLabel}>Connections</h3>
     </div>
-    <span className="font-mono text-[10px] text-[#77736a]">{count}</span>
+    <span className="font-mono text-xs text-[#77736a]">{count}</span>
   </div>
 );
 
@@ -91,7 +91,7 @@ const ConnectionIdentity = ({
 }>) => (
   <span>
     <span className="block text-sm text-[#f0ede4]">{entity.label}</span>
-    <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.14em] text-[#77736a]">
+    <span className="mt-1 block font-mono text-xs uppercase tracking-wider text-[#77736a]">
       {humanize(edge.predicate || edge.relation_type)} · {humanize(edge.lifecycle_state)}
     </span>
   </span>
@@ -100,7 +100,7 @@ const ConnectionIdentity = ({
 const ConnectionMetrics = ({ edge }: Readonly<{ edge: AtlasConnection["edge"] }>) => (
   <span className="text-right">
     <ConnectionConfidence value={edge.confidence} tier={edge.confidence_tier} />
-    <span className="mt-1 block text-[10px] text-[#77736a]">{edge.evidence_count} evidence</span>
+    <span className="mt-1 block text-xs text-[#77736a]">{edge.evidence_count} evidence</span>
   </span>
 );
 

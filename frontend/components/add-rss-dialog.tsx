@@ -36,8 +36,8 @@ const RssResultRow = ({ label, value }: RssResultRowProps) => (
 
 const RssValidationHeader = () => (
   <div className="flex items-center gap-2">
-    <CheckCircle className="h-3.5 w-3.5 text-green-400" />
-    <span className="text-xs font-medium text-green-300">Feed valid</span>
+    <CheckCircle className="h-3.5 w-3.5 text-status-ok" />
+    <span className="text-xs font-medium text-status-ok">Feed valid</span>
   </div>
 );
 
@@ -47,7 +47,7 @@ const RssValidationDetails = ({ result }: Readonly<{ result: DeepReadonly<AddRss
     <RssResultRow label="Articles" value={result.article_count} />
     <RssResultRow label="Status" value={result.status} />
     {result.duplicate_candidates && result.duplicate_candidates.length > 0 && (
-      <div className="text-amber-300">
+      <div className="text-status-warn">
         Possible duplicate: {result.duplicate_candidates[0]?.name}
       </div>
     )}
@@ -55,7 +55,7 @@ const RssValidationDetails = ({ result }: Readonly<{ result: DeepReadonly<AddRss
 );
 
 const RssValidationCard = ({ result }: Readonly<{ result: DeepReadonly<AddRssResponse> }>) => (
-  <div className="space-y-2 rounded-none border border-green-500/20 bg-green-500/5 p-3">
+  <div className="space-y-2 rounded-none border border-status-ok/20 bg-status-ok/5 p-3">
     <RssValidationHeader />
     <RssValidationDetails result={result} />
   </div>
@@ -124,7 +124,7 @@ const RssReviewFields = ({
   onPaywalledChange,
 }: Readonly<RssReviewFieldsProps>) => (
   <div className="space-y-2 rounded-none border border-white/10 bg-[var(--news-bg-primary)]/50 p-3">
-    <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Review before promotion
     </div>
     <RssReviewInput placeholder="Source name" value={name} onChange={onNameChange} />
@@ -162,7 +162,7 @@ const RssValidateButton = ({
     size="sm"
     onClick={onValidate}
     disabled={!canValidate || validating}
-    className="flex-1 h-9 rounded-none border-white/10 text-xs font-mono uppercase tracking-[0.15em]"
+    className="flex-1 h-9 rounded-none border-white/10 text-xs font-mono uppercase tracking-widest"
   >
     <RssValidateButtonContent validating={validating} />
   </Button>
@@ -185,7 +185,7 @@ const RssAddButton = ({
     size="sm"
     onClick={onAdd}
     disabled={!canAdd || adding}
-    className="flex-1 h-9 rounded-none text-xs font-mono uppercase tracking-[0.15em] gap-1.5"
+    className="flex-1 h-9 rounded-none text-xs font-mono uppercase tracking-widest gap-1.5"
   >
     <RssAddButtonContent adding={adding} />
     Add
@@ -207,7 +207,7 @@ const RssDialogTrigger = () => (
   <Button
     variant="outline"
     size="sm"
-    className="h-8 gap-1.5 rounded-none border-white/10 text-[10px] font-mono uppercase tracking-[0.2em]"
+    className="h-8 gap-1.5 rounded-none border-white/10 text-xs font-mono uppercase tracking-widest"
   >
     <Rss className="h-3.5 w-3.5" />
     Add RSS
@@ -239,9 +239,9 @@ const RssErrorMessage = ({ error }: Readonly<{ error: string | null }>) => {
     return null;
   }
   return (
-    <div className="flex items-start gap-2 rounded-none border border-red-500/20 bg-red-500/5 p-3 text-xs">
-      <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-red-400" />
-      <span className="text-red-300">{error}</span>
+    <div className="flex items-start gap-2 rounded-none border border-status-error/20 bg-status-error/5 p-3 text-xs">
+      <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-status-error" />
+      <span className="text-status-error">{error}</span>
     </div>
   );
 };
@@ -284,7 +284,7 @@ const RssDialogContent = ({
   controller,
 }: Readonly<{ controller: DeepReadonly<RssDialogController> }>) => (
   <DialogContent className="border border-white/10 bg-[var(--news-bg-secondary)] text-foreground sm:max-w-md">
-    <DialogTitle className="text-sm font-mono uppercase tracking-[0.2em]">
+    <DialogTitle className="text-sm font-mono uppercase tracking-widest">
       Add RSS Source
     </DialogTitle>
     <DialogDescription className="text-xs text-muted-foreground">

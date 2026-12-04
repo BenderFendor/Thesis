@@ -379,7 +379,7 @@ const AppearanceActions = ({
           onChange={handleFileChange}
         />
       </form>
-      <Badge variant="outline" className="font-mono text-[10px] uppercase tracking-widest">
+      <Badge variant="outline" className="font-mono text-xs uppercase tracking-widest">
         Stored locally
       </Badge>
     </section>

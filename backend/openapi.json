@@ -3547,6 +3547,74 @@
         }
       }
     },
+    "/api/wiki/profiles/entities/{entity_id}": {
+      "get": {
+        "tags": [
+          "wiki"
+        ],
+        "operationId": "get_entity_profile_api_wiki_profiles_entities__entity_id__get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "description": "Evidence entity id, bare or as an Atlas id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityProfile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile read yet"
+          }
+        }
+      }
+    },
+    "/api/wiki/profiles/sources/{source_name}": {
+      "get": {
+        "tags": [
+          "wiki"
+        ],
+        "operationId": "get_source_profile_api_wiki_profiles_sources__source_name__get",
+        "parameters": [
+          {
+            "name": "source_name",
+            "in": "path",
+            "description": "Catalog source name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityProfile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile read yet"
+          }
+        }
+      }
+    },
     "/api/wiki/reporters": {
       "get": {
         "tags": [
@@ -10657,6 +10725,8 @@
           "id",
           "label",
           "description",
+          "pole_a_label",
+          "pole_b_label",
           "available"
         ],
         "properties": {
@@ -10670,6 +10740,12 @@
             "$ref": "#/components/schemas/BlindspotLensId"
           },
           "label": {
+            "type": "string"
+          },
+          "pole_a_label": {
+            "type": "string"
+          },
+          "pole_b_label": {
             "type": "string"
           },
           "unavailable_reason": {
@@ -12294,6 +12370,118 @@
             "items": {
               "$ref": "#/components/schemas/UnavailableSignal"
             }
+          }
+        }
+      },
+      "EntityProfile": {
+        "type": "object",
+        "required": [
+          "entity_id",
+          "qid",
+          "wikidata_url",
+          "facts",
+          "fetched_at"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entity_id": {
+            "type": "string"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntityProfileFact"
+            }
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntityProfileImage"
+              }
+            ]
+          },
+          "official_website": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "qid": {
+            "type": "string"
+          },
+          "wikidata_url": {
+            "type": "string"
+          },
+          "wikipedia_extract": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wikipedia_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EntityProfileFact": {
+        "type": "object",
+        "required": [
+          "label",
+          "values"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EntityProfileImage": {
+        "type": "object",
+        "description": "A Commons image, hotlinked, with the credit Commons asks reusers to show.",
+        "required": [
+          "thumb_url"
+        ],
+        "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "license": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thumb_url": {
+            "type": "string"
           }
         }
       },
@@ -17286,6 +17474,13 @@
                 "type": "null"
               }
             ]
+          },
+          "outlet_entity_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Evidence entity for this outlet, keyed by its catalog key; absent until the publication\nentities job has created it. Funders, ownership and Atlas details are looked up by it."
           },
           "overview": {
             "type": [

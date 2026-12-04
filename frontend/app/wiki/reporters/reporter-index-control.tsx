@@ -66,7 +66,7 @@ const ReporterIndexButton = (
 );
 
 const ReporterIndexError = (props: Readonly<{ error: Readonly<Error> }>) => (
-  <p className="mt-3 rounded-md border border-red-400/20 bg-red-950/30 p-3 text-sm text-red-100" role="alert">
+  <p className="mt-3 rounded-md border border-status-error/20 bg-status-error/30 p-3 text-sm text-status-error" role="alert">
     Could not queue reporter indexing: {props.error.message}
   </p>
 );

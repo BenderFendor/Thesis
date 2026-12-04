@@ -75,19 +75,6 @@ fn upsert_rows(articles: &[Value]) -> (Vec<ArticleUpsert>, usize) {
     (rows, skipped)
 }
 
-fn with_ids(articles: &[Value], ids: &HashMap<String, i32>) -> Vec<Value> {
-    articles
-        .iter()
-        .map(|article| {
-            let mut article = article.clone();
-            if let Some(id) = text(&article, "link").and_then(|link| ids.get(&link).copied()) {
-                article["id"] = json!(id);
-            }
-            article
-        })
-        .collect()
-}
-
 /// Feed author strings of one cached article: the `authors` list, else the single `author`.
 fn raw_authors(article: &Value) -> Vec<String> {
     let listed = text_list(article, "authors");
@@ -148,13 +135,29 @@ fn observation_rows(
     grouped
 }
 
+/// Redo byline observations only for stored articles that are new, changed source or authors,
+/// or were parsed by an older parser; the others already hold this parser's observations.
 async fn store_observations(
     database: &Database,
     articles: &[Value],
     ids: &HashMap<String, i32>,
 ) -> Result<usize, sqlx::Error> {
+    let stored_ids: Vec<i32> = ids.values().copied().collect();
+    let mut pending = std::collections::HashSet::new();
+    for batch in stored_ids.chunks(BATCH_SIZE * 10) {
+        pending.extend(
+            database
+                .bylines_needing_parse_among(batch, BYLINE_PARSER_VERSION)
+                .await?,
+        );
+    }
+    if pending.is_empty() {
+        return Ok(0);
+    }
+    let mut rows = observation_rows(articles, ids);
+    rows.retain(|(article_id, _)| pending.contains(article_id));
     let mut stored = 0;
-    for batch in observation_rows(articles, ids).chunks(BATCH_SIZE) {
+    for batch in rows.chunks(BATCH_SIZE) {
         let article_ids: Vec<i32> = batch.iter().map(|(id, _)| *id).collect();
         let rows: Vec<BylineObservationWrite> =
             batch.iter().flat_map(|(_, rows)| rows.clone()).collect();
@@ -169,7 +172,7 @@ async fn store_observations(
     Ok(stored)
 }
 
-/// Store the current cache and put the assigned ids back into it.
+/// Store the current cache and put the assigned ids into the cache as it is now.
 pub(crate) async fn persist_cache(
     state: &CacheStreamState,
     database: &Database,
@@ -181,12 +184,7 @@ pub(crate) async fn persist_cache(
         ids.extend(database.upsert_articles(batch).await?);
     }
     let observations = store_observations(database, &snapshot.articles, &ids).await?;
-    state.replace_cache(CacheSnapshot::new(
-        with_ids(&snapshot.articles, &ids),
-        snapshot.source_stats.clone(),
-        snapshot.cache_age_seconds,
-        snapshot.last_updated.clone(),
-    ));
+    state.assign_article_ids(&ids);
     Ok(PersistCounts {
         persisted: ids.len(),
         observations,
@@ -260,7 +258,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{observation_rows, upsert_rows, with_ids};
+    use super::{observation_rows, upsert_rows};
 
     fn cached(link: &str, published: Option<&str>) -> serde_json::Value {
         json!({
@@ -321,17 +319,5 @@ mod tests {
         assert_eq!(grouped.len(), 1);
         assert_eq!(grouped[0].1.len(), 1);
         assert_eq!(grouped[0].1[0].name, "New Name");
-    }
-
-    #[test]
-    fn stored_ids_are_written_back_by_link() {
-        let articles = [
-            cached("https://e.org/a", None),
-            cached("https://e.org/b", None),
-        ];
-        let ids = HashMap::from([("https://e.org/a".to_owned(), 41)]);
-        let updated = with_ids(&articles, &ids);
-        assert_eq!(updated[0]["id"], 41);
-        assert!(updated[1]["id"].is_null());
     }
 }

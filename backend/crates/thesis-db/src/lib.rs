@@ -12,11 +12,13 @@ mod corporate_ingest;
 mod disclosure_ingest;
 mod discovery;
 mod embeddings;
+mod entity_profiles;
 mod funding;
 mod funding_inputs;
 mod head_metadata;
 mod highlights;
 mod image_cache;
+mod ingest_runs;
 mod job_runs;
 mod library;
 mod material_interest;
@@ -69,6 +71,7 @@ pub use discovery::{
     StoryLineageRecord, StoryLineageWrite,
 };
 pub use embeddings::{decode_vector, encode_vector, EmbeddingBacklogRow, StoredEmbedding};
+pub use entity_profiles::{EntityProfileRow, EntityProfileWrite, ProfileFact, ProfileSummaryRow};
 pub use funding::{
     FunderDisclosureRecord, FundingEvidenceRecord, FundingSourceCacheRecord,
     FundingSourceCacheWrite,
@@ -79,6 +82,7 @@ pub use highlights::{
     HighlightCreate, HighlightError, HighlightPatch, HighlightRecord, DEFAULT_HIGHLIGHT_USER_ID,
 };
 pub use image_cache::{ImageCacheRecord, ImageCacheStats};
+pub use ingest_runs::WikiIngestRunRecord;
 pub use job_runs::{JobRunOutcome, JobRunRecord, JobRunStatus};
 pub use library::{LibraryError, SavedArticleCreateResult, SavedArticleItem, SavedArticleRecord};
 pub use material_interest::{
@@ -124,13 +128,13 @@ pub use wiki::{
     SourceCatalogPromotion, WikiArticleAuthorLinkInput, WikiArticleBehaviorStats,
     WikiCredibilityOrganizationRecord, WikiFundingBiasData, WikiFundingBiasTrace,
     WikiFundingPreregistration, WikiGdeltCredibilityStats, WikiIndexStatusRecord,
-    WikiIngestRunRecord, WikiOrganizationRecord, WikiOrganizationResearchRecord,
-    WikiOrganizationWriteRecord, WikiReporterArticleRecord, WikiReporterBylineSummaryRecord,
-    WikiReporterCardRecord, WikiReporterDossierData, WikiReporterDossierRecord,
-    WikiReporterProfileWriteRecord, WikiReporterResearchRecord, WikiSourceAnalysisScoreInput,
-    WikiSourceAnalysisScoreRecord, WikiSourceClaimEvidenceInput, WikiSourceClaimEvidenceRecord,
-    WikiSourceClaimInput, WikiSourceClaimRecord, WikiSourceClaimWithEvidence,
-    WikiSourceCredibilityData, WikiSourceCredibilityMetadataRecord, WikiSourceCredibilityRecord,
+    WikiOrganizationRecord, WikiOrganizationResearchRecord, WikiOrganizationWriteRecord,
+    WikiReporterArticleRecord, WikiReporterBylineSummaryRecord, WikiReporterCardRecord,
+    WikiReporterDossierData, WikiReporterDossierRecord, WikiReporterProfileWriteRecord,
+    WikiReporterResearchRecord, WikiSourceAnalysisScoreInput, WikiSourceAnalysisScoreRecord,
+    WikiSourceClaimEvidenceInput, WikiSourceClaimEvidenceRecord, WikiSourceClaimInput,
+    WikiSourceClaimRecord, WikiSourceClaimWithEvidence, WikiSourceCredibilityData,
+    WikiSourceCredibilityMetadataRecord, WikiSourceCredibilityRecord,
     WikiSourceLedgerArticleRecord, WikiSourceLedgerData, WikiSourceLedgerRelationCount,
     WikiSourceMetadataRecord, WikiSourceOrganizationRecord, WikiSourceReporterSummaryRecord,
     WikiUnresolvedAuthorArticle, WikiUnresolvedAuthorCandidate,

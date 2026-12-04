@@ -49,7 +49,7 @@ const EvidenceSummary = ({ evidence }: Readonly<{ evidence: AtlasEvidence }>) =>
       {evidence.source_name ?? humanize(evidence.source_type)}
     </div>
     <EvidenceExcerpt excerpt={evidence.excerpt} />
-    <div className="mt-2 font-mono text-[9px] uppercase tracking-[0.13em] text-[#77736a]">
+    <div className="mt-2 font-mono text-xs uppercase tracking-wider text-[#77736a]">
       Retrieved {dateLabel(evidence.retrieved_at)}
     </div>
   </div>

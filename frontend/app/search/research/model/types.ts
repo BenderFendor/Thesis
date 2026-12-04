@@ -240,7 +240,6 @@ export type {
   ReadonlyThinkingStep,
   ResearchActivity,
   ResearchModelCatalog,
-  ResearchModelOption,
   ReferencedArticlePayload,
   StructuredArticleSummary,
   StructuredArticlesPayload,
@@ -264,4 +263,6 @@ export type {
   ResearchStreamContext,
 };
 
-export type { DeepReadonly } from "@/lib/deep-readonly";
+export type {
+  DeepReadonly,
+} from "@/lib/deep-readonly";

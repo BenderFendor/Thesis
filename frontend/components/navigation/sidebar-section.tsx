@@ -19,7 +19,7 @@ const SidebarSection = (props: Readonly<SidebarSectionProps>) => {
     <section aria-label={label} className="space-y-1">
       <h2
         className={cn(
-          "h-5 overflow-hidden px-3 font-mono text-[9px] uppercase tracking-[0.28em] text-muted-foreground/70 transition-opacity duration-200",
+          "h-5 overflow-hidden px-3 font-mono text-xs uppercase tracking-widest text-muted-foreground/70 transition-opacity duration-200",
           opacity,
         )}
         aria-hidden={!expanded}

@@ -27,9 +27,9 @@ const EMPTY_COUNT = 0,
     { key: "euphemisms", label: "Euphemisms" },
   ],
   LANGUAGE_STATUS_STYLE = {
-    high: "border-rose-500/30 bg-rose-500/10 text-rose-200",
-    low: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
-    medium: "border-amber-500/30 bg-amber-500/10 text-amber-200",
+    high: "border-status-error/30 bg-status-error/10 text-status-error",
+    low: "border-status-ok/30 bg-status-ok/10 text-status-ok",
+    medium: "border-status-warn/30 bg-status-warn/10 text-status-warn",
   } satisfies Record<LanguageStatus, string>,
   LanguageExampleCard = ({ example }: Readonly<LanguageExampleCardProps>) => (
     <div className="rounded-md border border-border/50 bg-background/35 px-3 py-2">
@@ -62,7 +62,7 @@ const EMPTY_COUNT = 0,
   },
   LanguageForensicsError = ({ error }: Readonly<{ error?: string | null }>) =>
     isNonEmptyString(error) && (
-      <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+      <div className="rounded-md border border-status-error/30 bg-status-error/10 px-3 py-2 text-sm text-status-error">
         {error}
       </div>
     ),

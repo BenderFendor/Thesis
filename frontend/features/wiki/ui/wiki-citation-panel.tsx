@@ -17,16 +17,25 @@ interface WikiCitationPanelProps {
 const CitationRow = ({ citation }: Readonly<{ citation: WikiCitation }>) => (
   <div>
     {(() => {
-  if (hasText(citation.url)) {
-    return <a href={citation.url} target="_blank" rel="noreferrer" className="text-muted-foreground transition-colors hover:text-white">
-        {citation.label}
-      </a>;
-  }
-  return <span className="text-muted-foreground">{citation.label}</span>;
-})()}
-    {Boolean(citation.note) && <span className="ml-2 text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+      if (hasText(citation.url)) {
+        return (
+          <a
+            href={citation.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-muted-foreground transition-colors hover:text-white"
+          >
+            {citation.label}
+          </a>
+        );
+      }
+      return <span className="text-muted-foreground">{citation.label}</span>;
+    })()}
+    {Boolean(citation.note) && (
+      <span className="ml-2 text-xs font-mono uppercase tracking-widest text-muted-foreground">
         {citation.note}
-      </span>}
+      </span>
+    )}
   </div>
 );
 

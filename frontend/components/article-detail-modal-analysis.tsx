@@ -17,7 +17,7 @@ import {
 
 const ModalAiBiasHeader = () => (
   <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
-    <AlertTriangle className="h-5 w-5 text-yellow-400" />
+    <AlertTriangle className="h-5 w-5 text-status-warn" />
     Bias Analysis
   </h3>
 );
@@ -112,7 +112,7 @@ const ModalAiBiasAnalysis = ({
     <ModalAiBiasHeader />
     {analysis.overall_bias_score && (
       <div className="mb-3">
-        <Badge className="bg-yellow-500/20 text-yellow-400 border-yellow-500/30">
+        <Badge className="bg-status-warn/20 text-status-warn border-status-warn/30">
           Score: {analysis.overall_bias_score}/10
         </Badge>
       </div>
@@ -142,7 +142,7 @@ const ModalAiProgressNotice = ({ visible }: Readonly<{ visible: boolean }>) => {
     return null;
   }
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-slate-950/85 p-4">
+    <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/85 p-4">
       <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" />
       <p className="text-sm text-muted-foreground">
         AI is analyzing the article in the background.
@@ -201,7 +201,7 @@ const ModalAiStatusBlocks = ({
         </div>
       )}
       {error !== undefined && error !== "" && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-5 text-sm text-rose-200">
+        <div className="rounded-lg border border-status-error/40 bg-status-error/10 p-5 text-sm text-status-error">
           {error}
         </div>
       )}
@@ -213,7 +213,7 @@ const ModalAiSummary = ({ summary }: Readonly<{ summary?: string }>) =>
   (() => {
     if (summary !== undefined && summary !== "") {
       return (
-        <div className="rounded-2xl border border-border/60 bg-slate-950/85 p-6 shadow-2xl shadow-black/40">
+        <div className="rounded-2xl border border-border/60 bg-muted/85 p-6 shadow-2xl shadow-black/40">
           <div className="mb-3 flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
             <h3 className="text-lg font-semibold text-foreground">AI Summary</h3>
@@ -240,7 +240,7 @@ const ModalAiSummaryCard = ({
     return null;
   }
   return (
-    <div className="rounded-2xl border border-border/60 bg-slate-950/85 p-4">
+    <div className="rounded-2xl border border-border/60 bg-muted/85 p-4">
       <div className="mb-2 flex items-center gap-2">
         <Sparkles className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-semibold text-foreground">AI Summary</h3>

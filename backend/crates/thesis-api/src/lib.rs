@@ -13,6 +13,7 @@ mod disclosure;
 pub mod discovery;
 /// Typed embedding-service HTTP client shared by runtime integrations.
 pub mod embedding;
+mod entity_profiles;
 pub mod entity_research;
 pub mod error;
 pub mod gdelt;
@@ -364,6 +365,7 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         ))
     });
     let bylines_router = bylines::router(database.clone());
+    let profiles_router = entity_profiles::router(database.clone());
     let review_router = review::router(
         database.clone(),
         sidecars.review_operator.clone(),
@@ -646,6 +648,7 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         .merge(observability::router(sidecars.observability))
         .merge(review_router)
         .merge(bylines_router)
+        .merge(profiles_router)
         .layer(profiling::middleware_layer(sidecars.profiling.clone()));
     if let Some(debug_router) = debug_router.filter(|_| debug_enabled) {
         router = router
@@ -679,6 +682,8 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         review::get_review_snapshot,
         bylines::list,
         bylines::profile,
+        entity_profiles::entity_profile,
+        entity_profiles::source_profile,
         claims::get_claim,
         claims::materialize_claim,
         relationships::get_relationships,
@@ -854,6 +859,9 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
     components(schemas(
         bylines::BylineCard,
         bylines::BylineProfile,
+        entity_profiles::EntityProfile,
+        entity_profiles::EntityProfileFact,
+        entity_profiles::EntityProfileImage,
         review::ReviewSummaryResponse,
         review::ReviewCount,
         review::ReviewItemsResponse,

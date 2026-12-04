@@ -66,7 +66,7 @@
 .controlLabel,
 .microLabel {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.2;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -124,7 +124,7 @@
   border-radius: 6px;
   transform: translateY(-50%);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   color: var(--atlas-muted);
 }
 
@@ -286,7 +286,7 @@
   min-height: 30px;
   padding: 0 10px;
   border-color: transparent;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .graphCanvas {
@@ -354,7 +354,7 @@
 .nodeMeta {
   pointer-events: none;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   fill: var(--atlas-muted);
@@ -382,7 +382,7 @@
   padding: 8px 11px;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--atlas-muted);
 }
@@ -407,7 +407,7 @@
   border: 1px solid var(--atlas-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--atlas-muted);
@@ -490,7 +490,14 @@
   border: 1px solid currentColor;
   border-radius: 50%;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
+}
+
+.entityPhoto {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .entityMark[data-type="organization"] {
@@ -580,7 +587,7 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--atlas-paper-soft);
@@ -645,7 +652,7 @@
   padding: 8px 14px;
   border-top: 1px solid var(--atlas-line);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--atlas-muted);

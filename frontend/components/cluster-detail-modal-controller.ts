@@ -2,10 +2,13 @@
 
 import { hasText } from "@/lib/utils";
 import type { ClusterArticle } from "@/lib/api";
-import { articleContentQueryKey, fetchArticleContentText } from "@/lib/article-content";
+import type { ArticleExtraction } from "@/lib/article-content";
+import { articleContentQueryKey, fetchArticleExtraction } from "@/lib/article-content";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ClusterDetailResponse } from "./cluster-detail-modal-types";
+
+const ARTICLE_CONTENT_STALE_MS = 5 * 60 * 1000;
 
 const useArticleContentState = () => {
   const queryClient = useQueryClient();
@@ -16,10 +19,10 @@ const useArticleContentState = () => {
     async (article: Pick<ClusterArticle, "id" | "url">): Promise<string | null> => {
       setLoadingArticle(article.id);
       try {
-        const text = await queryClient.fetchQuery<string | null>({
-          queryFn: ({ signal }) => fetchArticleContentText(article.url, signal),
+        const { text } = await queryClient.fetchQuery<ArticleExtraction>({
+          queryFn: ({ signal }) => fetchArticleExtraction(article.url, signal),
           queryKey: articleContentQueryKey(article.url),
-          staleTime: 5 * 60 * 1000,
+          staleTime: ARTICLE_CONTENT_STALE_MS,
         });
         setArticleContents((previous) => new Map(previous).set(article.id, text));
         return text;
@@ -90,4 +93,4 @@ const useClusterArticleController = (clusterDetail: ClusterDetailResponse | unde
   };
 };
 
-export { useClusterArticleController };
+export { ARTICLE_CONTENT_STALE_MS, useClusterArticleController };

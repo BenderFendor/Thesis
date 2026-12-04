@@ -229,7 +229,6 @@ export type {
   LanguageMetricCardProps,
   LanguageMetricKey,
   LanguageStatus,
-  ModalActionButtonsProps,
   ModalActionsProps,
   ModalHighlightActionsProps,
   ModalHighlightEditorActionsProps,
@@ -252,9 +251,14 @@ export type {
   SourceDebugData,
 } from "./api";
 
-export type { LocalHighlight } from "./highlight-store";
+export type {
+  LocalHighlight,
+} from "./highlight-store";
 
-export { buildObsidianMarkdown, highlightStableId } from "./highlight-utils";
+export {
+  buildObsidianMarkdown,
+  highlightStableId,
+} from "./highlight-utils";
 
 export {
   createHighlightFingerprint,

@@ -30,21 +30,21 @@ interface ArticleDetailActionButtonsProps {
 
 const getLikeButtonClassName = (active: boolean): string => {
     if (active) {
-      return "text-red-400";
+      return "text-status-error";
     }
-    return "text-gray-400";
+    return "text-muted-foreground";
   };
 const getFavoriteButtonClassName = (active: boolean): string => {
     if (active) {
-      return "text-yellow-400";
+      return "text-status-warn";
     }
-    return "text-gray-400";
+    return "text-muted-foreground";
   };
 const getBookmarkButtonClassName = (active: boolean): string => {
     if (active) {
-      return "text-yellow-400";
+      return "text-status-warn";
     }
-    return "text-gray-400";
+    return "text-muted-foreground";
   };
 const getActionIconClassName = (active: boolean, withMargin: boolean): string => {
     let className = "h-4 w-4";
@@ -61,12 +61,6 @@ const getReadButtonVariant = (isRead: boolean): "default" | "outline" => {
       return "default";
     }
     return "outline";
-  };
-const getReadButtonClassName = (isRead: boolean): string => {
-    if (isRead) {
-      return "text-green-400";
-    }
-    return "text-gray-400";
   };
 const LikeActionButton = ({
     isLiked,
@@ -117,7 +111,7 @@ const ReadActionButton = ({
       size="sm"
       variant={getReadButtonVariant(isRead)}
       onClick={handleMarkRead}
-      className={getReadButtonClassName(isRead)}
+      aria-pressed={isRead}
       title="Mark as read (M)"
     >
       Read
@@ -207,9 +201,9 @@ const ReadSourceButton = ({ article }: Readonly<{ article: NewsArticle }>): Reac
 
 const getFooterReadClassName = (isRead: boolean): string => {
   if (isRead) {
-    return "text-green-400";
+    return "text-status-ok";
   }
-  return "text-gray-400 hover:text-green-400";
+  return "text-muted-foreground hover:text-status-ok";
 };
 
 const MarkReadFooterButton = ({

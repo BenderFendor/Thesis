@@ -145,9 +145,9 @@ const getArticleFallbackText = (article: NewsArticle): string => {
 };
 
 const FullArticleLoading = (): ReactElement => (
-  <div className="flex items-center gap-3 p-4 bg-gray-900/50 rounded-lg border border-gray-800">
+  <div className="flex items-center gap-3 p-4 bg-muted/50 rounded-lg border border-border">
     <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" />
-    <p className="text-gray-400 text-sm">Loading full article text...</p>
+    <p className="text-muted-foreground text-sm">Loading full article text...</p>
   </div>
 );
 
@@ -165,13 +165,13 @@ const FullArticleBody = ({
   }
   if (fullArticleText !== undefined && fullArticleText !== "") {
     return (
-      <div className="text-foreground text-gray-300 leading-relaxed whitespace-pre-wrap text-sm">
+      <div className="text-foreground text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm">
         {fullArticleText}
       </div>
     );
   }
   return (
-    <div className="text-foreground text-gray-300 leading-relaxed text-sm">
+    <div className="text-foreground text-muted-foreground leading-relaxed text-sm">
       {getArticleFallbackText(article)}
     </div>
   );

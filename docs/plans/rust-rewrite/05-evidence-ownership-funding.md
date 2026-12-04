@@ -349,7 +349,8 @@ Acceptance and spine (already implemented in Rust, listed so the spec stands alo
 Wikidata handling to keep:
 
 - Statements read: P127 (owned by) and P749 (parent organization) become `directly_owns`; P112
-  (founded by) becomes `founded_by`; P169 (CEO) becomes `controls`. P1107 (proportion) gives the
+  (founded by) becomes `founded_by`. P169 (CEO) is not read (2026-10-21): a chief executive is
+  not control, and `controls` feeds ownership chains and `ultimate_control`. P1107 (proportion) gives the
   percentage. A statement with a non-empty `references` block is `wikidata_referenced_statement`
   and auto-accepts; one without is `third_party_assessment` and stays a candidate. One document and
   snapshot per statement, because citation status differs per statement.
@@ -439,10 +440,12 @@ is shared with that caller.
 - [x] Wikidata, LittleSis, MBFC, EDGAR, ads.txt behavior (sections 4, 5).
 - [x] MBFC mapping tables and dataset URLs (section 4.4).
 - [x] `KNOWN_ORGS` data saved to `assets/known_orgs.json` (34 outlets).
-- [ ] LittleSis bulk format: `entities.json.gz`, `relationships.json.gz` at
+- [x] LittleSis bulk format: `entities.json.gz`, `relationships.json.gz` at
       `https://littlesis.org/database/public_data`; relationship categories 1 to 12 (position,
       education, membership, family, donation, transaction, lobbying, social, professional,
-      ownership, hierarchy, generic); ingest categories 10 and 11 only.
+      ownership, hierarchy, generic). `littlesis_job` ingests categories 10 and 11 as
+      `directly_owns` and, since 2026-10-21, category 5 donations as `funded_by`, all as
+      `third_party_assessment` candidates. Licence confirmed as CC BY-SA 4.0 from the API metadata.
 - [x] Primary-source field mappings for GLEIF, Companies House, IRS 990 XML, USAspending, FCC,
       sellers.json, sponsorship, and article evidence have fixtures and parser/adapter tests. The
       pure parsers use `thesis-ingest` through PyO3. Python still owns provider HTTP retrieval and

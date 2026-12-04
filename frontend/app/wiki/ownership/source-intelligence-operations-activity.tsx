@@ -68,7 +68,7 @@ const LlmEntryCard = ({ entry }: Readonly<{ entry: LlmLogEntry }>) => (
     <LlmEntryHeader entry={entry} />
     <LlmEntryMetadata entry={entry} />
     {hasText(entry.error_message) && (
-      <div className="mt-2 text-sm text-red-300">{entry.error_message}</div>
+      <div className="mt-2 text-sm text-status-error">{entry.error_message}</div>
     )}
   </div>
 );
@@ -91,9 +91,9 @@ const LlmEntryIdentity = ({ entry }: Readonly<{ entry: LlmLogEntry }>) => (
 
 const LlmEntryStatus = ({ success }: Readonly<{ success: boolean }>) => {
   if (success) {
-    return <div className="text-emerald-300">success</div>;
+    return <div className="text-status-ok">success</div>;
   }
-  return <div className="text-red-300">failed</div>;
+  return <div className="text-status-error">failed</div>;
 };
 
 const LlmEntryMetadata = ({ entry }: Readonly<{ entry: LlmLogEntry }>) => (
@@ -182,7 +182,7 @@ const ErrorEventCard = ({ entry }: Readonly<{ entry: NormalizedErrorEvent }>) =>
 const ErrorEventHeader = ({ entry }: Readonly<{ entry: NormalizedErrorEvent }>) => (
   <div className="flex items-center justify-between gap-3">
     <div className="text-foreground">{entry.service}</div>
-    <div className="text-red-300">{entry.errorType}</div>
+    <div className="text-status-error">{entry.errorType}</div>
   </div>
 );
 

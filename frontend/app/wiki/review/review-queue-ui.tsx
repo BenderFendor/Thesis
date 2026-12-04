@@ -8,7 +8,7 @@ const pendingCount = (counts: readonly ReviewCount[], kind: string): number =>
 
 const PageHeadingCopy = () => (
   <div>
-    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Human review</p>
+    <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Human review</p>
     <h1 className="mt-1 font-serif text-2xl font-semibold">Review Queue</h1>
     <p className="mt-1 text-sm text-muted-foreground">Review pending claims, entity merges, alias links, and identity matches.</p>
   </div>
@@ -34,12 +34,12 @@ type QueueProblemProps = Readonly<{ title: string; detail: string; role?: "alert
 const QueueProblemContent = (props: Readonly<{ title: string; detail: string }>) => (
   <>
     <span className="block font-medium">{props.title}</span>
-    <span className="mt-1 block text-amber-100/80">{props.detail}</span>
+    <span className="mt-1 block text-status-warn/80">{props.detail}</span>
   </>
 );
 
 const QueueProblem = (props: QueueProblemProps) => {
-  const className = "rounded-xl border border-amber-400/20 bg-amber-950/20 p-4 text-sm text-amber-100";
+  const className = "rounded-xl border border-status-warn/20 bg-status-warn/20 p-4 text-sm text-status-warn";
   if (props.role === "alert") {
     return (
       <div className={className} role="alert">
@@ -78,7 +78,7 @@ const QueueSelector = (props: QueueSelectorProps) => {
     <>
       <label className="mb-1 block text-xs text-muted-foreground" htmlFor="review-kind">Queue type</label>
       <select
-        className="h-10 w-full rounded-md border border-white/15 bg-zinc-950 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="h-10 w-full rounded-md border border-white/15 bg-muted px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         id="review-kind"
         value={props.kind}
         onChange={handleKindChange}
@@ -131,7 +131,7 @@ const KeyboardShortcutList = () => (
 
 const KeyboardShortcuts = () => (
   <div>
-    <h2 id="review-shortcuts" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Keyboard shortcuts</h2>
+    <h2 id="review-shortcuts" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Keyboard shortcuts</h2>
     <KeyboardShortcutList />
     <p className="mt-2 text-xs text-muted-foreground">Shortcuts pause while typing in a text field. This loopback-only review API accepts changes from this machine only.</p>
   </div>

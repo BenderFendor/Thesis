@@ -1,6 +1,6 @@
 "use client";
 
-import { GlobalNavigation } from "@/components/global-navigation";
+import { AppShell } from "@/components/app-shell";
 import {
   getServerAppearanceSettings,
   loadAppearanceSettings,
@@ -59,12 +59,9 @@ const AppearanceSettingsPage = () => {
   );
 
   return (
-    <div className="flex min-h-screen overflow-hidden bg-background text-foreground">
-      <GlobalNavigation />
-      <main className="relative z-10 flex-1 overflow-y-auto">
-        <AppearanceSettingsContent actions={actions} settings={settings} />
-      </main>
-    </div>
+    <AppShell>
+      <AppearanceSettingsContent actions={actions} settings={settings} />
+    </AppShell>
   );
 };
 

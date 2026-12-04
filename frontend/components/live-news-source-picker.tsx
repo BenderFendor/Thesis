@@ -60,14 +60,14 @@ const LiveNewsSourcePicker = ({
     sources,
   }: Pick<LiveNewsSourcePickerProps, "activeSourceIds" | "sources">) => (
     <div className="border-t border-white/10 px-4 py-3">
-      <span className="font-mono text-[8px] uppercase tracking-[0.15em] text-muted-foreground/40">
+      <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground/40">
         {activeSourceIds.length} of {sources.length} enabled
       </span>
     </div>
   ),
   SourcePickerHeader = ({ onClose }: Pick<LiveNewsSourcePickerProps, "onClose">) => (
     <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
-      <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-foreground/80">Sources</h3>
+      <h3 className="font-mono text-xs uppercase tracking-widest text-foreground/80">Sources</h3>
       <button
         type="button"
         onClick={onClose}
@@ -80,10 +80,10 @@ const LiveNewsSourcePicker = ({
   ),
   SourcePickerMeta = ({ source }: Pick<SourcePickerRowProps, "source">) => (
     <div className="min-w-0 flex-1">
-      <div className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-foreground/80">
+      <div className="truncate font-mono text-xs uppercase tracking-wider text-foreground/80">
         {source.label}
       </div>
-      <div className="font-mono text-[8px] uppercase tracking-[0.12em] text-muted-foreground/50">
+      <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground/50">
         {source.region}
       </div>
     </div>

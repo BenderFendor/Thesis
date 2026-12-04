@@ -1,7 +1,6 @@
 import type { Notification } from "@/components/notification-popup";
 import type { ViewMode } from "@/components/global-navigation";
 import type { NewsArticle, NewsSource } from "@/lib/api";
-import { formatArticleDate } from "@/lib/date-formatters";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 
 const VIEW_OPTIONS: readonly { value: ViewMode; label: string }[] = [
@@ -11,7 +10,6 @@ const VIEW_OPTIONS: readonly { value: ViewMode; label: string }[] = [
   { label: "Blindspot", value: "blindspot" },
   { label: "Live", value: "live-news" },
 ];
-const MOBILE_VIEW_OPTIONS = VIEW_OPTIONS;
 const EMPTY_SOURCES: NewsSource[] = [];
 const ALERTS_BUTTON_ID = "scoop-alerts-button";
 
@@ -25,10 +23,6 @@ type ReadonlyNotificationList = readonly Readonly<Notification>[];
 interface CategoryOption {
   readonly id: string;
   readonly label: string;
-}
-
-interface ViewDataEvent {
-  readonly currentTarget: Readonly<{ dataset: Readonly<DOMStringMap> }>;
 }
 
 interface SelectChangeEvent {
@@ -48,13 +42,6 @@ interface ReadonlyTouchList {
 interface ReadonlyTouchEvent {
   readonly touches: ReadonlyTouchList;
   readonly changedTouches: ReadonlyTouchList;
-}
-
-interface LeadDetails {
-  readonly dateLabel: string;
-  readonly summary: string;
-  readonly credibility: string;
-  readonly bias: string;
 }
 
 const getArticleSourceKey = (article: Readonly<NewsArticle>): string =>
@@ -287,42 +274,6 @@ const buildNotifications = ({
   ];
 };
 
-const getLeadBias = (article: Readonly<NewsArticle> | null): string => {
-  if (article?.bias) {
-    return article.bias.replace("-", " ").toUpperCase();
-  }
-  return "UNKNOWN";
-};
-
-const getLeadCredibility = (article: Readonly<NewsArticle> | null): string => {
-  if (article?.credibility) {
-    return article.credibility.toUpperCase();
-  }
-  return "UNKNOWN";
-};
-
-const getLeadDateLabel = (article: Readonly<NewsArticle> | null): string => {
-  if (article) {
-    return formatArticleDate(article.publishedAt);
-  }
-  return "Updating feed";
-};
-
-const getLeadSummary = (article: Readonly<NewsArticle> | null): string =>
-  article?.summary?.trim() ?? "Story summary unavailable.";
-
-const getLeadDetails = (leadArticle: Readonly<NewsArticle> | null): LeadDetails => ({
-  bias: getLeadBias(leadArticle),
-  credibility: getLeadCredibility(leadArticle),
-  dateLabel: getLeadDateLabel(leadArticle),
-  summary: getLeadSummary(leadArticle),
-});
-
-const getViewFromEvent = (event: ViewDataEvent): ViewMode | null => {
-  const view = event.currentTarget.dataset.view;
-  return VIEW_OPTIONS.find((option) => option.value === view)?.value ?? null;
-};
-
 const getAdjacentView = (view: ViewMode, direction: 1 | -1): ViewMode => {
   const currentIndex = VIEW_OPTIONS.findIndex((option) => option.value === view);
   const nextIndex = Math.min(VIEW_OPTIONS.length - 1, Math.max(0, currentIndex + direction));
@@ -361,11 +312,8 @@ export {
   combineSourceIds,
   EMPTY_SOURCES,
   getAdjacentView,
-  getLeadDetails,
   getSourceRecency,
   getSwipeDirection,
-  getViewFromEvent,
-  MOBILE_VIEW_OPTIONS,
   parseArticleSortMode,
   parseTopicSortMode,
   sortNewsArticles,
@@ -379,5 +327,4 @@ export {
   type SelectChangeEvent,
   type SourceRecency,
   type TopicSortMode,
-  type ViewDataEvent,
 };

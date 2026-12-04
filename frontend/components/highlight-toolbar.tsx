@@ -414,8 +414,8 @@ const useHighlightSelectionListeners = (
 const HighlightToolbarHeader = ({ onClose }: Readonly<{ onClose: () => void }>) => (
   <div className="mb-1 flex w-full items-center justify-between gap-1">
     <div className="flex items-center gap-1">
-      <Highlighter className="h-4 w-4 text-gray-600 dark:text-gray-400" />
-      <span className="text-xs font-semibold text-gray-500">Highlight</span>
+      <Highlighter className="h-4 w-4 text-muted-foreground" />
+      <span className="text-xs font-semibold text-muted-foreground">Highlight</span>
     </div>
     <Button size="sm" variant="ghost" onClick={onClose} className="h-5 w-5 p-0">
       <X className="h-3 w-3" />
@@ -510,7 +510,7 @@ export const HighlightToolbar = <TElement extends HTMLDivElement,>({
   return (
     <div
       ref={toolbarRef}
-      className="fixed z-50 hidden max-w-xs flex-wrap gap-1 rounded-lg border border-gray-200 bg-white p-2 shadow-lg duration-200 animate-in fade-in zoom-in-95 dark:border-slate-700 dark:bg-slate-800"
+      className="fixed z-50 hidden max-w-xs flex-wrap gap-1 rounded-lg border border-border bg-white p-2 shadow-lg duration-200 animate-in fade-in zoom-in-95 dark:border-border dark:bg-muted"
     >
       <HighlightToolbarHeader onClose={closeToolbar} />
       <div className="flex w-full gap-1">

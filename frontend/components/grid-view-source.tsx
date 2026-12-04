@@ -107,7 +107,7 @@ const likeActionLabel = (liked: boolean): string => {
 
 const likeActionClassName = (liked: boolean): string => {
   if (liked) {
-    return "fill-red-500 text-red-500 hover:text-red-600";
+    return "fill-red-500 text-status-error hover:text-status-error";
   }
   return "text-white";
 };
@@ -190,7 +190,7 @@ const SourceArticleBadge = ({ article }: Readonly<{ article: NewsArticle }>) => 
 })()}
       className={`truncate rounded-sm border-0 px-1 py-0.5 text-xs font-medium tracking-normal backdrop-blur-md sm:rounded-md sm:px-2 sm:uppercase sm:tracking-widest ${(() => {
   if (article.category === "breaking") {
-    return "bg-red-500/90 text-white shadow-lg";
+    return "bg-status-error/90 text-white shadow-lg";
   }
   return "bg-black/50 text-white/90";
 })()}`}
@@ -284,7 +284,7 @@ interface SourceGroupSectionProps {
 
 const sourceFavoriteClassName = (favorite: boolean): string => {
   if (favorite) {
-    return "fill-amber-400 text-amber-400";
+    return "fill-amber-400 text-status-warn";
   }
   return "text-white/40";
 };
@@ -303,7 +303,7 @@ const SourceGroupIdentity = ({
   <div className="space-y-1 sm:space-y-3">
     <div className="flex items-center gap-2 sm:gap-4">
       <Link
-        href={`/source/${encodeURIComponent(group.sourceId)}`}
+        href={`/wiki/source/${encodeURIComponent(group.sourceName)}`}
         className="min-w-0 break-words font-serif text-2xl leading-none text-foreground transition-colors hover:text-primary sm:text-4xl md:text-5xl"
       >
         {group.sourceName}

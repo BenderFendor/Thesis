@@ -18,6 +18,14 @@ interface DisclosureSignalsPanelProps {
   readonly unavailable: readonly Readonly<{ kind: string; reason: string }>[];
 }
 
+
+const pluralize = (count: number, singular: string): string => {
+  if (count === 1) {
+    return singular;
+  }
+  return `${singular}s`;
+};
+
 const DisclosureSignalHeading = (props: Readonly<{ entry: DisclosureSignalEntry }>): ReactElement => {
   const title = props.entry.articleTitle;
   const url = props.entry.articleUrl;
@@ -50,31 +58,27 @@ const DisclosureSignalHeading = (props: Readonly<{ entry: DisclosureSignalEntry 
 const DisclosureSignalDescription = (props: Readonly<{ signal: DisclosureSignal }>): ReactElement => {
   let description = props.signal.entity_name ?? formatSignalKind(props.signal.kind);
   if (props.signal.occurrences !== null && props.signal.occurrences !== undefined) {
-    const suffix = props.signal.occurrences === 1 ? "occurrence" : "occurrences";
-    description += ` · ${props.signal.occurrences} ${suffix}`;
+    description += ` · ${props.signal.occurrences} ${pluralize(props.signal.occurrences, "occurrence")}`;
   }
   return <p className="mt-1 text-sm text-muted-foreground">{description}</p>;
 };
 
-const DisclosureSignalMetadata = (props: Readonly<{ signal: DisclosureSignal }>): ReactElement => {
-  const occurrenceLabel = props.signal.occurrences === 1 ? "occurrence" : "occurrences";
-  return (
-    <div className="flex flex-wrap gap-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-      <span className="rounded-full border border-white/10 px-2 py-1">{props.signal.tier}</span>
+const DisclosureSignalMetadata = (props: Readonly<{ signal: DisclosureSignal }>): ReactElement => (
+  <div className="flex flex-wrap gap-2 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+    <span className="rounded-full border border-white/10 px-2 py-1">{props.signal.tier}</span>
+    <span className="rounded-full border border-white/10 px-2 py-1">
+      {props.signal.occurrences} {pluralize(props.signal.occurrences, "occurrence")}
+    </span>
+    <span className="rounded-full border border-white/10 px-2 py-1">
+      denominator {props.signal.denominator}
+    </span>
+    {props.signal.chain_depth > 0 && (
       <span className="rounded-full border border-white/10 px-2 py-1">
-        {props.signal.occurrences} {occurrenceLabel}
+        ownership depth {props.signal.chain_depth}
       </span>
-      <span className="rounded-full border border-white/10 px-2 py-1">
-        denominator {props.signal.denominator}
-      </span>
-      {props.signal.chain_depth > 0 && (
-        <span className="rounded-full border border-white/10 px-2 py-1">
-          ownership depth {props.signal.chain_depth}
-        </span>
-      )}
-    </div>
-  );
-};
+    )}
+  </div>
+);
 
 const DisclosureSignalDetails = (props: Readonly<{ signal: DisclosureSignal }>): ReactElement => (
   <>
@@ -152,7 +156,9 @@ const UnavailableDisclosureChecks = (
   </ul>
 );
 
-const DisclosureEvidenceContext = (props: DisclosureSignalsPanelProps): ReactElement => (
+const DisclosureEvidenceContext = (
+  props: Readonly<Pick<DisclosureSignalsPanelProps, "outletEntityId" | "ownersChecked" | "source">>,
+): ReactElement => (
   <>
     {optionalText(props.source) && (
       <p className="mb-3 text-xs text-muted-foreground">Source record: {props.source}</p>
@@ -177,29 +183,26 @@ const disclosureEyebrow = (sampledArticles: number | undefined): string => {
   if (sampledArticles === undefined) {
     return "Signals found in this article's available text";
   }
-  const articleLabel = sampledArticles === 1 ? "article" : "articles";
-  return `Evidence signals from ${sampledArticles} sampled ${articleLabel}`;
+  return `Evidence signals from ${sampledArticles} sampled ${pluralize(sampledArticles, "article")}`;
 };
 
 const DisclosureSignalsPanel = (props: DisclosureSignalsPanelProps): ReactElement => (
   <Panel title="Disclosure Signals" eyebrow={disclosureEyebrow(props.sampledArticles)}>
     <>
-      <DisclosureEvidenceContext {...props} />
+      <DisclosureEvidenceContext
+        outletEntityId={props.outletEntityId}
+        ownersChecked={props.ownersChecked}
+        source={props.source}
+      />
       <DisclosureSignalList signals={props.signals} />
       {props.unavailable.length > 0 && <UnavailableDisclosureChecks unavailable={props.unavailable} />}
     </>
   </Panel>
 );
 
-const DisclosureUnavailableNote = (
-  props: Readonly<{ unavailable: readonly Readonly<{ kind: string; reason: string }>[] }>,
-): ReactElement | null => {
-  if (props.unavailable.length === 0) {
-    return null;
-  }
-  const labels = props.unavailable.map((item) => `${formatSignalKind(item.kind)} unavailable: ${item.reason}`);
-  return <p className="text-xs leading-5 text-muted-foreground">{labels.join(" · ")}</p>;
+export {
+  DisclosureSignalsPanel,
 };
-
-export { DisclosureSignalsPanel, DisclosureUnavailableNote };
-export type { DisclosureSignalEntry };
+export type {
+  DisclosureSignalEntry,
+};

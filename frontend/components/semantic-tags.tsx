@@ -64,7 +64,7 @@ const DEFAULT_MAX_TAGS = 3,
         <Badge
           key={topic.cluster_id}
           variant="outline"
-          className="text-[10px] px-1.5 py-0 bg-primary/5 border-primary/20 text-primary/80"
+          className="text-xs px-1.5 py-0 bg-primary/5 border-primary/20 text-primary/80"
         >
           {topic.label}
         </Badge>

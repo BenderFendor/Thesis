@@ -20,8 +20,8 @@ interface SourceResearchPanelProps {
 type ReadonlySourceResearchProfile = DeepReadonly<SourceResearchProfile>;
 
 const statusBadgeClass = {
-  ambiguous: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  matched: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  ambiguous: "border-status-warn/30 bg-status-warn/10 text-status-warn",
+  matched: "border-status-ok/30 bg-status-ok/10 text-status-ok",
   none: "border-white/10 bg-muted/20 text-muted-foreground",
 } as const satisfies Record<"ambiguous" | "matched" | "none", string>;
 
@@ -165,10 +165,10 @@ const getResearchActionLabel = (hasData: boolean): string => {
 
 const SourceResearchPanelHeaderCopy = () => (
   <div>
-    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+    <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       Source Wiki Preview
     </p>
-    <p className="mt-1 text-[11px] text-muted-foreground">
+    <p className="mt-1 text-xs text-muted-foreground">
       Deterministic public-source facts and record links.
     </p>
   </div>
@@ -179,7 +179,7 @@ const SourceResearchPanelWikiButton = ({ href }: Readonly<{ href: string }>) => 
     variant="outline"
     size="sm"
     asChild
-    className="border-white/10 bg-transparent hover:bg-white/5 text-[9px] font-mono uppercase h-6 px-2"
+    className="border-white/10 bg-transparent hover:bg-white/5 text-xs font-mono uppercase h-6 px-2"
   >
     <Link href={href}>
       <ExternalLink className="mr-1 h-3 w-3" />
@@ -215,7 +215,7 @@ const SourceResearchActionButton = ({
     variant="outline"
     size="sm"
     onClick={getResearchAction(hasData, onRefresh, onRun)}
-    className="border-white/10 bg-transparent hover:bg-white/5 text-[9px] font-mono uppercase h-6 px-2"
+    className="border-white/10 bg-transparent hover:bg-white/5 text-xs font-mono uppercase h-6 px-2"
   >
     <SourceResearchActionContent hasData={hasData} isFetching={isFetching} />
   </Button>
@@ -280,7 +280,7 @@ const SourceResearchEmptyState = ({ visible }: Readonly<SourceResearchVisibility
     return null;
   }
   return (
-    <p className="border-l-2 border-primary/30 pl-2 text-[11px] text-muted-foreground">
+    <p className="border-l-2 border-primary/30 pl-2 text-xs text-muted-foreground">
       Run research to fetch verified ownership, funding, and public records.
     </p>
   );
@@ -291,7 +291,7 @@ const SourceResearchLoadingState = ({ visible }: Readonly<SourceResearchVisibili
     return null;
   }
   return (
-    <div className="rounded-lg border border-white/10 bg-white/5 p-3 text-[10px] font-mono text-muted-foreground animate-pulse">
+    <div className="rounded-lg border border-white/10 bg-white/5 p-3 text-xs font-mono text-muted-foreground animate-pulse">
       Running source dossier lookup...
     </div>
   );
@@ -302,7 +302,7 @@ const SourceResearchErrorState = ({ visible }: Readonly<SourceResearchVisibility
     return null;
   }
   return (
-    <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-[10px] font-mono text-red-400">
+    <div className="rounded-lg border border-status-error/20 bg-status-error/5 p-3 text-xs font-mono text-status-error">
       Research failed. Retry.
     </div>
   );
@@ -334,7 +334,7 @@ const ResearchProfileContent = ({
       <ResearchStatusBadge status={data.match_status} />
       <Badge
         variant="outline"
-        className="border-white/10 text-[9px] font-mono uppercase text-muted-foreground rounded-sm px-1.5 py-0"
+        className="border-white/10 text-xs font-mono uppercase text-muted-foreground rounded-sm px-1.5 py-0"
       >
         {(() => {
           if (data.cached === true) {
@@ -384,7 +384,7 @@ const ResearchStatusBadge = ({
 
 const ResearchOverviewBlock = ({ overview }: Readonly<{ overview: string }>) => (
   <div className="rounded-lg border border-white/10 bg-[var(--news-bg-primary)] p-3">
-    <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Overview
     </p>
     <p className="mt-2 text-sm leading-relaxed text-foreground/90">{overview}</p>
@@ -393,7 +393,7 @@ const ResearchOverviewBlock = ({ overview }: Readonly<{ overview: string }>) => 
 
 const ResearchMethodBlock = ({ matchExplanation }: Readonly<{ matchExplanation: string }>) => (
   <div className="rounded-lg border border-white/10 bg-muted/10 px-3 py-2">
-    <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">Method</p>
+    <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Method</p>
     <p className="mt-1 text-xs text-muted-foreground">{matchExplanation}</p>
   </div>
 );
@@ -410,7 +410,7 @@ const DossierSectionItem = ({
   sectionId,
 }: Readonly<{ item: ResearchSection["items"][number]; sectionId: string }>) => (
   <div key={`${sectionId}-${item.label ?? "Fact"}-${item.value ?? ""}`}>
-    <p className="text-[10px] font-mono uppercase tracking-wide text-muted-foreground">
+    <p className="text-xs font-mono uppercase tracking-wide text-muted-foreground">
       {item.label ?? "Fact"}
     </p>
     <p className="mt-1 break-words text-sm text-foreground/90">{item.value}</p>
@@ -436,7 +436,7 @@ const DossierSectionContent = ({ section }: Readonly<{ section: ResearchSection 
 
 const DossierSectionCard = ({ section }: Readonly<{ section: ResearchSection }>) => (
   <div className={`rounded-lg border p-3 ${getDossierSectionClassName(section.items.length > 0)}`}>
-    <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       {section.title}
     </p>
     <DossierSectionContent section={section} />
@@ -477,7 +477,7 @@ const ResearchCitationsBlock = ({
   citations,
 }: Readonly<{ citations: NonNullable<ReadonlySourceResearchProfile["citations"]> }>) => (
   <div className="rounded-lg border border-white/10 bg-[var(--news-bg-primary)] p-3">
-    <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Sources
     </p>
     <div className="mt-2 space-y-1">
@@ -491,7 +491,7 @@ const ResearchCitationsBlock = ({
 const NoVerifiedOverviewBlock = () => (
   <div className="rounded-lg border border-white/10 bg-muted/20 px-4 py-5 text-center opacity-70 grayscale">
     <p className="text-sm font-medium text-foreground">No verified source overview yet</p>
-    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
       We did not find enough structured public data to build a full source wiki.
     </p>
   </div>

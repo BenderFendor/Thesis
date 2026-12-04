@@ -72,7 +72,7 @@ const ResearchActivityEntry = ({ activity }: Readonly<{ activity: ResearchActivi
       </summary>
       <div className="space-y-2 border-t border-border/15 px-3 py-3">
         {activity.args !== undefined && (
-          <pre className="max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background/60 p-2 font-mono text-[10px] leading-relaxed text-muted-foreground/75">
+          <pre className="max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background/60 p-2 font-mono text-xs leading-relaxed text-muted-foreground/75">
             {JSON.stringify(activity.args, null, 2)}
           </pre>
         )}

@@ -1,19 +1,11 @@
 "use client";
 
-import { ChevronLeft, ExternalLink, Loader2, Network } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Panel, SidebarCard } from "@/features/wiki/ui/wiki-primitives";
 import { Badge } from "@/components/ui/badge";
-import { FundingBiasPanel } from "@/features/intelligence-atlas/funding-bias-panel";
-import { GlobalNavigation } from "@/components/global-navigation";
 import Link from "next/link";
 import { OwnershipChain } from "@/features/intelligence-atlas/ownership-chain";
-import {
-  EntityFundersPanel,
-  OwnershipCategoryPanel,
-  RevenueMixPanel,
-} from "@/features/intelligence-atlas/evidence-panels";
 import { formatArticleDate } from "@/lib/date-formatters";
-import type { DeepReadonly } from "@/lib/deep-readonly";
 import type {
   AtlasConnectionView,
   AtlasControlView,
@@ -24,7 +16,6 @@ import type {
   ConnectionsPanelProps,
   ControlCardProps,
   ControlsPanelProps,
-  ErrorStateProps,
   EvidenceCardProps,
   EvidenceDateProps,
   EvidenceDetailsProps,
@@ -33,36 +24,19 @@ import type {
   ExternalIdentifierProps,
   ExternalIdentifiersCardProps,
   ExternalIdentifierValueProps,
-  FundingAndBiasSectionProps,
   OrganizationLayoutProps,
-  OrganizationMainProps,
   OwnershipPanelProps,
-  PageShellProps,
   PanelEmptyMessageProps,
   PercentageProps,
 } from "./organization-wiki-view-types";
 import {
-  ATLAS_HREF,
   DECIMAL_PLACES,
   EMPTY_COUNT,
   SINGLE_ITEM_COUNT,
-  getErrorMessage,
   getEvidenceSourceLabel,
   getNonEmptyText,
 } from "./organization-wiki-view-types";
 
-const AmbientBackground = () => (
-  <div className="fixed inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/10 via-background to-background z-[-1]" />
-);
-const AtlasBackLink = () => (
-  <Link
-    href={ATLAS_HREF}
-    className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-  >
-    <ChevronLeft className="h-4 w-4" />
-    Back to Intelligence Atlas
-  </Link>
-);
 const ConnectionRow = ({ connection }: ConnectionRowProps) => {
   const profilePath = getNonEmptyText(connection.entity.profile_path),
     row = <ConnectionRowBody connection={connection} />;
@@ -80,10 +54,10 @@ const ConnectionRowBody = ({ connection }: ConnectionRowProps) => (
 );
 const ConnectionStatus = ({ connection }: ConnectionStatusProps) => (
   <div className="text-right">
-    <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {connection.edge.fact_status}
     </div>
-    <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+    <div className="mt-1 font-mono text-xs text-muted-foreground">
       {connection.edge.evidence_count} evidence
     </div>
   </div>
@@ -93,18 +67,14 @@ const ConnectionSummary = ({ connection }: ConnectionRowProps) => (
     <div className="truncate font-serif group-hover:text-white transition-colors">
       {connection.entity.label}
     </div>
-    <div className="mt-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="mt-1 font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {connection.edge.relation_type.replaceAll("_", " ")} · {connection.edge.direction}
     </div>
   </div>
 );
 const ConnectionsPanel = ({ connections }: ConnectionsPanelProps) => {
   if (connections.length === EMPTY_COUNT) {
-    return (
-      <Panel title="Connections" eyebrow="Every relationship in the bounded evidence graph">
-        <PanelEmptyMessage>No relationships in the current bounded graph.</PanelEmptyMessage>
-      </Panel>
-    );
+    return null;
   }
 
   return (
@@ -135,26 +105,19 @@ const ControlCardBody = ({ entry }: ControlCardProps) => (
     <div className="absolute inset-0 bg-gradient-to-tr from-primary/0 to-primary/5 opacity-0 transition-opacity group-hover:opacity-100 pointer-events-none" />
     <div className="font-serif text-base relative z-10">{entry.label}</div>
     <div className="mt-2 flex flex-wrap items-center gap-2 relative z-10">
-      <Badge variant="outline" className="text-[10px] font-mono tracking-widest uppercase">
+      <Badge variant="outline" className="text-xs font-mono tracking-widest uppercase">
         {entry.entity_type}
       </Badge>
       <Percentage value={entry.percentage} />
     </div>
-    <div className="mt-2 font-mono text-[10px] tracking-widest text-muted-foreground relative z-10">
+    <div className="mt-2 font-mono text-xs tracking-widest text-muted-foreground relative z-10">
       {entry.evidence_count} evidence
     </div>
   </div>
 );
 const ControlsPanel = ({ controls }: ControlsPanelProps) => {
   if (controls.length === EMPTY_COUNT) {
-    return (
-      <Panel
-        title="Controls"
-        eyebrow="Everything this owner reaches through accepted ownership edges"
-      >
-        <PanelEmptyMessage>No downstream entities recorded under this owner.</PanelEmptyMessage>
-      </Panel>
-    );
+    return null;
   }
 
   return (
@@ -182,14 +145,14 @@ const EvidenceDate = ({ value }: EvidenceDateProps) => {
   const date = getNonEmptyText(value);
   if (date === undefined) {
     return (
-      <div className="mt-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+      <div className="mt-2 font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Not recorded
       </div>
     );
   }
 
   return (
-    <div className="mt-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <div className="mt-2 font-mono text-xs uppercase tracking-widest text-muted-foreground">
       {formatArticleDate(date)}
     </div>
   );
@@ -203,13 +166,7 @@ const EvidenceDetails = ({ item }: EvidenceDetailsProps) => (
 );
 const EvidencePanel = ({ evidence }: EvidencePanelProps) => {
   if (evidence.length === EMPTY_COUNT) {
-    return (
-      <Panel title="Evidence Trail" eyebrow="Citations backing the relationships above">
-        <PanelEmptyMessage icon>
-          No evidence rows attached to the visible relationships.
-        </PanelEmptyMessage>
-      </Panel>
-    );
+    return null;
   }
 
   return (
@@ -267,7 +224,7 @@ const ExternalIdentifierList = ({ externalIds }: ExternalIdentifiersCardProps) =
 const ExternalIdentifierValue = ({ label, url }: ExternalIdentifierValueProps) => {
   if (url === undefined) {
     return (
-      <span className="truncate font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+      <span className="truncate font-mono text-xs tracking-widest uppercase text-muted-foreground">
         {label}
       </span>
     );
@@ -290,19 +247,6 @@ const ExternalIdentifiersCard = ({ externalIds }: ExternalIdentifiersCardProps) 
     <ExternalIdentifierList externalIds={externalIds} />
   </SidebarCard>
 );
-const FundingAndBiasSection = ({ block }: FundingAndBiasSectionProps) => {
-  if (block === undefined) {
-    return null;
-  }
-
-  return (
-    <Panel title="Funding & Bias" eyebrow="Funding type beside cited bias/factuality ratings">
-      <div className="rounded-2xl border border-white/5 bg-black/20 p-5">
-        <FundingBiasPanel block={block} />
-      </div>
-    </Panel>
-  );
-};
 const OptionalExcerpt = ({ value }: { readonly value: string | null | undefined }) => {
   const excerpt = getNonEmptyText(value);
   if (excerpt === undefined) {
@@ -311,69 +255,14 @@ const OptionalExcerpt = ({ value }: { readonly value: string | null | undefined 
 
   return <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{excerpt}</p>;
 };
-const OrganizationErrorState = ({ error }: ErrorStateProps) => (
-  <OrganizationPageShell contentClassName="flex-1 p-6 relative z-10 custom-scrollbar">
-    <AtlasBackLink />
-    <div className="mt-16 text-center text-red-400 font-mono text-sm">
-      {getErrorMessage(error)}
-    </div>
-  </OrganizationPageShell>
-);
 const OrganizationLayout = ({ children }: Readonly<OrganizationLayoutProps>) => (
   <main className="mx-auto grid max-w-[1500px] gap-5 p-4 lg:grid-cols-[300px_minmax(0,1fr)]">
     {children}
   </main>
 );
-const OrganizationLoadingState = () => (
-  <OrganizationPageShell contentClassName="flex-1 flex min-h-screen items-center justify-center relative z-10 custom-scrollbar">
-    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-  </OrganizationPageShell>
-);
-const OrganizationMain = ({
-  chain,
-  connections,
-  controls,
-  evidence,
-  fundingAndBias,
-  entityId,
-  funders,
-  fundersError,
-  fundersLoading,
-  ownershipCategory,
-  revenueMix,
-}: DeepReadonly<OrganizationMainProps>) => (
-  <section className="space-y-5">
-    <FundingAndBiasSection block={fundingAndBias} />
-    <OwnershipCategoryPanel category={ownershipCategory} />
-    <RevenueMixPanel mix={revenueMix} />
-    <EntityFundersPanel data={funders} error={fundersError} isLoading={fundersLoading} />
-    <OwnershipPanel chain={chain} currentEntityId={entityId} />
-    <ControlsPanel controls={controls} />
-    <ConnectionsPanel connections={connections} />
-    <EvidencePanel evidence={evidence} />
-  </section>
-);
-const OrganizationPageShell = ({ children, contentClassName }: Readonly<PageShellProps>) => (
-  <div className="flex bg-background min-h-screen text-foreground overflow-hidden">
-    <GlobalNavigation />
-    <div className={contentClassName}>
-      <AmbientBackground />
-      {children}
-    </div>
-  </div>
-);
 const OwnershipPanel = ({ chain, currentEntityId }: OwnershipPanelProps) => {
   if (chain.length <= SINGLE_ITEM_COUNT) {
-    return (
-      <Panel
-        title="Ownership Chain"
-        eyebrow="This entity's evidenced parents, up to the ultimate owner"
-      >
-        <PanelEmptyMessage>
-          No accepted ownership chain recorded above this entity.
-        </PanelEmptyMessage>
-      </Panel>
-    );
+    return null;
   }
 
   return (
@@ -387,22 +276,9 @@ const OwnershipPanel = ({ chain, currentEntityId }: OwnershipPanelProps) => {
     </Panel>
   );
 };
-const PanelEmptyMessage = ({ children, icon }: Readonly<PanelEmptyMessageProps>) => {
-  if (icon === true) {
-    return (
-      <div className="flex items-center gap-2 text-[10px] font-mono tracking-widest uppercase text-muted-foreground">
-        <Network className="h-3.5 w-3.5" />
-        {children}
-      </div>
-    );
-  }
-
-  return (
-    <p className="text-[10px] font-mono tracking-widest uppercase text-muted-foreground">
-      {children}
-    </p>
-  );
-};
+const PanelEmptyMessage = ({ children }: Readonly<PanelEmptyMessageProps>) => (
+  <p className="text-xs font-mono tracking-widest uppercase text-muted-foreground">{children}</p>
+);
 const Percentage = ({ value }: PercentageProps) => {
   const percentage = value ?? undefined;
   if (percentage === undefined) {
@@ -410,18 +286,17 @@ const Percentage = ({ value }: PercentageProps) => {
   }
 
   return (
-    <span className="font-mono text-[10px] tracking-widest text-muted-foreground">
+    <span className="font-mono text-xs tracking-widest text-muted-foreground">
       {percentage.toFixed(DECIMAL_PLACES)}%
     </span>
   );
 };
 
 export {
-  AtlasBackLink,
+  ConnectionsPanel,
+  ControlsPanel,
+  EvidencePanel,
   ExternalIdentifiersCard,
-  OrganizationErrorState,
   OrganizationLayout,
-  OrganizationLoadingState,
-  OrganizationMain,
-  OrganizationPageShell,
+  OwnershipPanel,
 };

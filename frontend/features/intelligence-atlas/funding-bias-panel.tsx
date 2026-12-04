@@ -57,7 +57,7 @@ const CorrelationCaption = () => (
       evidenceText = `${props.field.evidence_count} evidence`;
     if (evidenceLink === "") {
       return (
-        <span className="font-mono text-[10px] tracking-widest text-muted-foreground">
+        <span className="font-mono text-xs tracking-widest text-muted-foreground">
           {evidenceText}
         </span>
       );
@@ -72,7 +72,7 @@ const CorrelationCaption = () => (
         aria-label={`${props.label} evidence`}
       >
         <ExternalLink className="h-3 w-3" />
-        <span className="font-mono text-[10px] tracking-widest">{evidenceText}</span>
+        <span className="font-mono text-xs tracking-widest">{evidenceText}</span>
       </a>
     );
   },
@@ -93,7 +93,7 @@ const CorrelationCaption = () => (
   },
   FundingBiasFieldHeader = (props: Readonly<FundingBiasFieldHeaderProps>) => (
     <div className="flex items-center justify-between gap-2">
-      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+      <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         {props.label}
       </span>
       <OriginBadge field={props.field} />
@@ -125,7 +125,7 @@ const CorrelationCaption = () => (
     }
 
     return (
-      <span className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-[#b8d7ff]">
+      <span className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 font-mono text-xs uppercase tracking-widest text-[#b8d7ff]">
         {label}
       </span>
     );
@@ -147,7 +147,7 @@ const CorrelationCaption = () => (
 
     if (props.field.origin === "legacy") {
       return (
-        <span className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
+        <span className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 font-mono text-xs uppercase tracking-widest text-muted-foreground">
           uncited
         </span>
       );

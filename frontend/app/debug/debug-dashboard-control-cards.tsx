@@ -32,7 +32,7 @@ const BackendLogLevelCard = (
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Backend Log Level</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         Change runtime log verbosity
       </CardDescription>
     </CardHeader>
@@ -76,7 +76,7 @@ const FrontendDebugModeCard = (
   <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Frontend Debug Mode</CardTitle>
-      <CardDescription className="font-mono text-[10px] uppercase tracking-widest">
+      <CardDescription className="font-mono text-xs uppercase tracking-widest">
         Toggle verbose frontend logging
       </CardDescription>
     </CardHeader>

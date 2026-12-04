@@ -144,6 +144,24 @@ not current cutover status; FastAPI remains public.
 - Covers: a hydrated chat message enters inline-edit mode while the main prompt composer remains empty. It injects deterministic search and workspace-navigation services.
 - Avoids: Next.js App Router runtime, network requests, and actual message persistence.
 
+## UI audit regressions (2026-10-21)
+
+Run frontend cases from the repository root with
+`npm --prefix frontend test -- --runInBand <file>`.
+
+- `frontend/__tests__/novelty-score-contract.test.ts`: the novelty request sends
+  `article_id` as a query parameter and the history as a bare JSON array, typed by the
+  generated OpenAPI paths. It failed with the old body shape.
+- `frontend/__tests__/blindspot-view.test.tsx`, case `shows a story under the pole whose
+  outlets covered it least`: lanes map one to one and use backend headings.
+- `frontend/__tests__/cluster-article-content-state.test.tsx`: the article view names the
+  reason text is missing (publisher blocked, sign-in, not found).
+- `frontend/__tests__/source-wiki-coverage.test.tsx`: the source profile queries stored
+  articles by catalog name, which `/news/index` filters on. It fails when the query uses
+  the lowercase id, which returned 0 articles.
+- `scripts/tests/runlocal-restart.test.mjs` (`node --test`): `runlocal.sh` stops the
+  processes an earlier run recorded and exits with the port owner when a port stays busy.
+
 ## B02 Rust news-cache and source-catalog tests
 
 ### Cached page filtering and pagination
@@ -788,6 +806,18 @@ Route: `GET /debug/cache/articles`.
   duplicate-tag last-value behavior, field precedence, missing EIN, empty and
   truncated input, extra roots, stray text, invalid attributes/characters, and
   complete documents with prolog/comments/trailing whitespace.
+- `thesis-ingest::irs_990pf::tests` covers CDATA grant fields (including `>`
+  inside CDATA), filer-only EIN/name capture, group order, empty groups, and
+  rejection of nested grant groups and document type declarations.
+- `thesis-ingest::littlesis::tests` covers streaming entity and relationship
+  bulk records, website host, CIK and EIN alias extraction, the subject and
+  object direction of ownership, hierarchy and donation categories, and
+  rejection of truncated or trailing input.
+- `thesis-server::littlesis_job::tests` covers links made only by agreeing,
+  unambiguous identifiers, the upward owner walk (cycles end it), and
+  unreviewed candidate statements that carry the licence. The ignored
+  `bundled_files_link_an_outlet_and_record_only_candidates` imports the real
+  bundled files into an empty `DATABASE_URL`.
 - `thesis-ingest::primary_source::tests` covers GLEIF relationship periods,
   USAspending alias precedence and raw value types, FCC fallback fields, and
   sellers.json confidentiality counts, duplicate updates, and seller order.

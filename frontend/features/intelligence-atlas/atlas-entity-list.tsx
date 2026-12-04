@@ -1,13 +1,14 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
 import styles from "./atlas.module.css";
 import { DirectoryHeader } from "./atlas-entity-list-header";
 import type { AtlasEntityListVariant, FilterPatch } from "./atlas-entity-list-header";
 import { useAtlasEntityListState } from "./atlas-entity-list-state";
-import type { AtlasEntityListState } from "./atlas-entity-list-state";
+import type { AtlasEntityListState, EntityTypeTab, IndexProfiles } from "./atlas-entity-list-state";
+import { EntityRow, IndexHeaderRow } from "./atlas-entity-row";
 import type { AtlasEntityType, AtlasNode } from "./lib/atlas-schema";
 
 interface AtlasEntityListProps {
@@ -22,122 +23,23 @@ interface AtlasEntityListProps {
   readonly active?: boolean;
 }
 
-const analysisSummary = (node: AtlasNode): string => {
-  const count = Object.keys(node.analysis_scores).length;
-  if (count > 0) {
-    return ` · ${count} analysis scores`;
-  }
-  return "";
-};
-
-const connectionSummary = (count: number): string => {
-  if (count > 0) {
-    return `${count} links`;
-  }
-  return "—";
-};
-
-const isResearchedNode = (node: AtlasNode): boolean =>
-  (node.current_parent !== null && node.current_parent !== undefined) ||
-  node.connection_count > 0 ||
-  node.evidence_coverage !== "not researched" ||
-  Object.keys(node.analysis_scores).length > 0;
-
-const ownershipSummary = (node: AtlasNode): string => {
-  if (node.current_parent !== null && node.current_parent !== undefined) {
-    return `Owned by ${node.current_parent}`;
-  }
-  return node.evidence_coverage;
-};
-
-const pendingSummary = (node: AtlasNode): string => {
-  if (node.pending_change === null || node.pending_change === undefined || node.pending_change.length === 0) {
-    return "";
-  }
-  return ` · ${node.pending_change}`;
-};
-
-const IndexHeaderRow = () => (
-    <div className={styles.indexHeaderRow} aria-hidden="true">
-      <span />
-      <span>Name</span>
-      <span>Country</span>
-      <span>Funding</span>
-      <span>Links</span>
-      <span>Confidence</span>
-    </div>
-  );
-
-interface EntityRowProps {
-  readonly node: AtlasNode;
-  readonly height: number;
-  readonly start: number;
-  readonly onSelect: (node: AtlasNode) => void;
-}
-
-const EntityRow = ({ node, height, start, onSelect }: EntityRowProps) => {
-  const researched = isResearchedNode(node);
-  const rowStyle = useMemo(
-      () => ({ height, transform: `translateY(${start}px)` }),
-      [height, start],
-    );
-  const handleClick = useCallback(() => {
-      onSelect(node);
-    }, [node, onSelect]);
-
-  return (
-    <button
-      type="button"
-      className={styles.indexCard}
-      style={rowStyle}
-      onClick={handleClick}
-    >
-      <span className={styles.entityMark} data-type={node.entity_type} aria-hidden="true">
-        {node.entity_type.slice(0, 2).toUpperCase()}
-      </span>
-      <span className="min-w-0">
-        <span className="block truncate text-sm text-[#f0ede4]">{node.label}</span>
-        <span className="mt-1 block truncate font-mono text-[9px] uppercase tracking-[0.13em] text-[#77736a]">
-          {node.subtitle ?? node.entity_type}
-          {analysisSummary(node)}
-        </span>
-        {(() => {
-  if (researched) {
-    return <span className={`mt-1 block truncate text-[10px] ${styles.indexParent}`}>
-            {ownershipSummary(node)}
-            {pendingSummary(node)}
-          </span>;
-  }
-  return <span className={`mt-1 block truncate text-[10px] ${styles.indexUnresearched}`}>
-            Not yet researched
-          </span>;
-})()}
-      </span>
-      <span className="text-xs text-[#c9c3b6]">{node.country_code ?? "—"}</span>
-      <span className="text-xs text-[#c9c3b6]">{node.funding_type ?? "—"}</span>
-      <span className="text-xs text-[#c9c3b6]">{connectionSummary(node.connection_count)}</span>
-      <span className={styles.confidence} data-tier={node.confidence_tier ?? "unresolved"}>
-        {node.confidence_tier ?? "unresolved"}
-      </span>
-    </button>
-  );
-};
-
 interface EntityRowsProps {
   readonly items: readonly AtlasNode[];
+  readonly type: EntityTypeTab;
+  readonly profiles: IndexProfiles;
   readonly virtualItems: readonly Readonly<{ index: number; size: number; start: number }>[];
   readonly totalSize: number;
   readonly onSelect: (node: AtlasNode) => void;
 }
 
-const EntityRows = ({ items, virtualItems, totalSize, onSelect }: EntityRowsProps) => {
+const EntityRows = ({ items, type, profiles, virtualItems, totalSize, onSelect }: EntityRowsProps) => {
   const viewportStyle = useMemo(
     () => ({ height: totalSize, position: "relative" as const }),
     [totalSize],
   );
   return (
     <>
-      <IndexHeaderRow />
+      <IndexHeaderRow type={type} />
       <div style={viewportStyle}>
         {virtualItems.map((row) => {
           const node = items[row.index];
@@ -150,6 +52,8 @@ const EntityRows = ({ items, virtualItems, totalSize, onSelect }: EntityRowsProp
               node={node}
               height={row.size}
               start={row.start}
+              type={type}
+              profiles={profiles}
               onSelect={onSelect}
             />
           );
@@ -163,6 +67,8 @@ interface IndexViewportContentProps {
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly items: readonly AtlasNode[];
+  readonly type: EntityTypeTab;
+  readonly profiles: IndexProfiles;
   readonly virtualItems: readonly Readonly<{ index: number; size: number; start: number }>[];
   readonly totalSize: number;
   readonly onSelect: (node: AtlasNode) => void;
@@ -172,6 +78,8 @@ const IndexViewportContent = ({
     isLoading,
     error,
     items,
+    type,
+    profiles,
     virtualItems,
     totalSize,
     onSelect,
@@ -207,6 +115,8 @@ const IndexViewportContent = ({
     return (
       <EntityRows
         items={items}
+        type={type}
+        profiles={profiles}
         virtualItems={virtualItems}
         totalSize={totalSize}
         onSelect={onSelect}
@@ -313,7 +223,9 @@ const AtlasEntityListView = ({
     isFetchingNextPage,
     isLoading,
     items,
+    profiles,
     totalSize,
+    type,
     virtualItems,
     viewportRef,
   } = state;
@@ -335,6 +247,8 @@ const AtlasEntityListView = ({
           isLoading={isLoading}
           error={error}
           items={items}
+          type={type}
+          profiles={profiles}
           virtualItems={virtualItems}
           totalSize={totalSize}
           onSelect={onSelect}

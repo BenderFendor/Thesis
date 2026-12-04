@@ -63,7 +63,7 @@ const LineageEdgeCard = (props: Readonly<{ readonly edge: LineageArticleEdge }>)
       key={`${edge.from_article_id}-${edge.to_article_id}-${edge.relation}`}
       className="rounded border border-white/10 bg-black/20 p-3"
     >
-      <div className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
         <Link2 className="h-3.5 w-3.5" />
         {relationLabel(edge.relation)}
         {edge.confidence !== null && edge.confidence !== undefined && (
@@ -87,10 +87,10 @@ const LineageClaimCard = (props: Readonly<{ readonly claim: LineageClaim }>) => 
       className="rounded border border-white/10 bg-black/15 p-2"
     >
       <div className="mb-1 flex flex-wrap gap-2">
-        <Badge variant="outline" className="border-white/10 text-[10px] uppercase tracking-widest">
+        <Badge variant="outline" className="border-white/10 text-xs uppercase tracking-widest">
           {claim.claim_type}
         </Badge>
-        <Badge variant="outline" className="border-white/10 text-[10px] uppercase tracking-widest">
+        <Badge variant="outline" className="border-white/10 text-xs uppercase tracking-widest">
           {claim.checkability}
         </Badge>
       </div>
@@ -157,9 +157,9 @@ const LineageCorrections = (
           href={correction.correction_url ?? undefined}
           target="_blank"
           rel="noreferrer"
-          className="block rounded border border-amber-300/20 bg-amber-500/5 p-3 text-sm text-foreground/80"
+          className="block rounded border border-status-warn/20 bg-status-warn/5 p-3 text-sm text-foreground/80"
         >
-          <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
+          <span className="mb-1 block text-xs uppercase tracking-widest text-muted-foreground">
             {correction.source}
           </span>
           {correction.correction_text}
@@ -181,7 +181,7 @@ const LineageRelationBadges = (
         <Badge
           key={relation}
           variant="outline"
-          className="border-white/10 bg-black/20 text-[10px] uppercase tracking-widest"
+          className="border-white/10 bg-black/20 text-xs uppercase tracking-widest"
         >
           {relationLabel(relation)}: {count}
         </Badge>
@@ -282,7 +282,7 @@ const StoryLineageHeader = (props: Readonly<{ readonly edgeCount: number }>) => 
     </div>
     <Badge
       variant="outline"
-      className="border-white/10 bg-black/20 text-[10px] uppercase tracking-widest"
+      className="border-white/10 bg-black/20 text-xs uppercase tracking-widest"
     >
       {props.edgeCount} edges
     </Badge>
@@ -290,7 +290,7 @@ const StoryLineageHeader = (props: Readonly<{ readonly edgeCount: number }>) => 
 );
 
 const StoryLineageTitle = () => (
-  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-foreground">
+  <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-foreground">
     <GitBranch className="h-4 w-4 text-primary" />
     Story Lineage
   </div>
@@ -303,7 +303,7 @@ interface LineageSummaryCardProps {
 
 const LineageSummaryCard = (props: Readonly<LineageSummaryCardProps>) => (
   <div className="rounded border border-white/10 bg-black/20 p-3">
-    <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{props.label}</div>
+    <div className="text-xs uppercase tracking-widest text-muted-foreground">{props.label}</div>
     <div className="mt-1 text-sm text-foreground">{props.children}</div>
   </div>
 );

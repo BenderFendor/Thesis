@@ -33,7 +33,7 @@ const expandedArticleCountryLabel = (article: NewsArticle): string => {
 };
 
 const ExpandedArticleMeta = (props: Readonly<Pick<ExpandedArticleRowProps, "article">>) => (
-  <div className="mb-2 flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+  <div className="mb-2 flex items-center gap-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
     <Badge
       variant="outline"
       className="rounded-full border-primary/20 bg-primary/10 px-2 py-0.5 text-primary"
@@ -55,7 +55,7 @@ const ExpandedArticleBody = (props: Readonly<Pick<ExpandedArticleRowProps, "arti
     </p>
     <Badge
       variant="outline"
-      className="rounded-full border-white/10 bg-white/5 px-2 py-0.5 text-[9px] uppercase tracking-widest text-muted-foreground"
+      className="rounded-full border-white/10 bg-white/5 px-2 py-0.5 text-xs uppercase tracking-widest text-muted-foreground"
     >
       {expandedArticleCountryLabel(props.article)}
     </Badge>

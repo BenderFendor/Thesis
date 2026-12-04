@@ -25,5 +25,10 @@ const COLOR_FIELDS: readonly ColorField[] = [
     { label: "Roomy", scale: 1.1, value: "Roomy" },
   ];
 
-export type { ColorField, DensityOption };
-export { COLOR_FIELDS, DENSITY_OPTIONS };
+export type {
+  ColorField,
+};
+export {
+  COLOR_FIELDS,
+  DENSITY_OPTIONS,
+};

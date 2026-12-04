@@ -116,10 +116,10 @@ const FloatingHeaderMeta = (
   }
   return (
     <div className="flex items-center gap-2 lg:gap-3">
-      <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.2em] text-primary">
+      <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-xs uppercase tracking-widest text-primary">
         Global Desk
       </span>
-      <span className="font-mono text-[9px] lg:text-[10px] uppercase tracking-widest text-muted-foreground">
+      <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         {countLabel}
       </span>
     </div>
@@ -130,7 +130,7 @@ const FloatingHeaderReset = (props: Readonly<Pick<FloatingHeaderProps, "onResetF
   <button
     type="button"
     onClick={props.onResetFocus}
-    className="group mt-2 flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.3em] text-muted-foreground transition-colors hover:text-primary"
+    className="group mt-2 flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-muted-foreground transition-colors hover:text-primary"
   >
     <X size={ICON_SIZE - 2} className="transition-transform group-hover:rotate-90" />
     Reset Focus
@@ -220,13 +220,13 @@ const IntensityLegend = (props: Readonly<Pick<IntensityPanelProps, "heatLabel">>
   <div className="flex items-center gap-6">
     <div className="flex items-center gap-2">
       <div className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" />
-      <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-foreground/80">
+      <span className="text-xs font-mono uppercase tracking-widest text-foreground/80">
         {props.heatLabel}
       </span>
     </div>
     <div className="h-4 w-px bg-white/10" />
     <div className="flex items-center gap-3">
-      <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">
+      <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Intensity
       </span>
       <IntensitySegments />
@@ -253,7 +253,7 @@ const LightingButtons = (props: Readonly<LightingButtonsProps>) => (
       type="button"
       onClick={props.onAllLit}
       className={cn(
-        "rounded-full px-3 py-1 text-[9px] font-mono uppercase tracking-[0.18em] transition-colors",
+        "rounded-full px-3 py-1 text-xs font-mono uppercase tracking-widest transition-colors",
         lightingButtonClassName(props.lightingMode === "all-lit"),
       )}
     >
@@ -263,7 +263,7 @@ const LightingButtons = (props: Readonly<LightingButtonsProps>) => (
       type="button"
       onClick={props.onDayNight}
       className={cn(
-        "rounded-full px-3 py-1 text-[9px] font-mono uppercase tracking-[0.18em] transition-colors",
+        "rounded-full px-3 py-1 text-xs font-mono uppercase tracking-widest transition-colors",
         lightingButtonClassName(props.lightingMode === "day-night"),
       )}
     >
@@ -327,11 +327,11 @@ const BriefingArticleMeta = (props: Readonly<{ readonly article: NewsArticle }>)
   <div className="mb-2 flex items-center gap-2">
     <Badge
       variant="outline"
-      className="h-4 rounded-full border-white/10 py-0 text-[8px] uppercase tracking-wider text-muted-foreground group-hover:border-white/40 group-hover:text-foreground"
+      className="h-4 rounded-full border-white/10 py-0 text-xs uppercase tracking-wider text-muted-foreground group-hover:border-white/40 group-hover:text-foreground"
     >
       {sourceLabel(props.article)}
     </Badge>
-    <span className="text-[9px] text-muted-foreground">
+    <span className="text-xs text-muted-foreground">
       {formatArticleDateTime(props.article.publishedAt)}
     </span>
   </div>
@@ -350,7 +350,7 @@ const BriefingArticleTags = (props: Readonly<{ readonly article: NewsArticle }>)
       {hasGeoSignal && (
         <Badge
           variant="outline"
-          className="rounded-full border-white/10 bg-white/5 text-[9px] uppercase tracking-wider text-muted-foreground"
+          className="rounded-full border-white/10 bg-white/5 text-xs uppercase tracking-wider text-muted-foreground"
         >
           {article.geo_signal?.label}
         </Badge>
@@ -360,7 +360,7 @@ const BriefingArticleTags = (props: Readonly<{ readonly article: NewsArticle }>)
           <Badge
             key={`${article.id}-${countryCode}`}
             variant="outline"
-            className="rounded-full border-white/10 bg-white/5 text-[9px] uppercase tracking-wider text-muted-foreground"
+            className="rounded-full border-white/10 bg-white/5 text-xs uppercase tracking-wider text-muted-foreground"
           >
             {countryCode}
           </Badge>

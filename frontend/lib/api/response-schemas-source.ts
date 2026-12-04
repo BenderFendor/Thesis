@@ -223,25 +223,6 @@ const WikiIndexTriggerResponseSchema = z
   .object({ job_id: z.number().int(), message: z.string(), status: z.literal("queued") })
   .passthrough();
 
-const WikiReporterCardSchema = z
-  .object({
-    article_count: z.number(),
-    id: z.number(),
-    name: z.string(),
-  })
-  .passthrough();
-
-const WikiReporterDossierSchema = z
-  .object({
-    article_count: z.number(),
-    citations: AnyArraySchema,
-    dossier_sections: AnyArraySchema,
-    id: z.number(),
-    name: z.string(),
-    recent_articles: AnyArraySchema,
-  })
-  .passthrough();
-
 const WikiAnalysisAxisSchema = z
   .object({
     axis_name: z.string(),
@@ -291,6 +272,7 @@ const WikiSourceProfileSchema = z
     geographic_focus: z.array(z.string()),
     name: z.string(),
     organization: WikiSourceOrganizationSchema.nullable().optional(),
+    outlet_entity_id: z.string().nullable().optional(),
     ownership_chain: z.array(WikiOwnershipEntrySchema),
     reporters: z.array(WikiSourceReporterSchema),
     topic_focus: z.array(z.string()),
@@ -326,8 +308,6 @@ export {
   StorageDriftReportSchema,
   WikiIndexStatusSchema,
   WikiIndexTriggerResponseSchema,
-  WikiReporterCardSchema,
-  WikiReporterDossierSchema,
   WikiSourceProfileSchema,
   ReporterProfileSchema,
   OgImageResponseSchema,

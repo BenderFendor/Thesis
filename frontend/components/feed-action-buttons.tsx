@@ -38,7 +38,7 @@ const getFeedActionIconClassName = (action: FeedActionKind, active: boolean): st
     return "fill-primary text-primary scale-110";
   }
   if (action === "favorite") {
-    return "fill-amber-400 text-amber-400 scale-110";
+    return "fill-amber-400 text-status-warn scale-110";
   }
   return "fill-white text-white scale-110";
 };

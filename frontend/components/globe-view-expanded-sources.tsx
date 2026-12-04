@@ -27,10 +27,10 @@ const ExpandedSourceDossierHeader = (
     >
       {props.source.name}
     </Badge>
-    <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       {props.source.count} articles
     </span>
-    <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       {props.source.credibilityShare}% high credibility
     </span>
   </div>
@@ -52,7 +52,7 @@ const ExpandedSourceDossierLatest = (
       <div className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
         {source.latestArticle.summary}
       </div>
-      <div className="mt-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mt-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Latest dispatch {formatArticleDateTime(latestDate)}
       </div>
     </div>
@@ -84,7 +84,7 @@ const ExpandedSourceDossierCoverage = (
   props: Readonly<Pick<ExpandedSourceDossierProps, "source">>,
 ) => (
   <div className="w-[180px] shrink-0">
-    <div className="mb-2 text-right text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="mb-2 text-right text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Coverage Footprint
     </div>
     <div className="flex flex-wrap justify-end gap-2">
@@ -164,7 +164,7 @@ interface ExpandedSourceStatProps {
 
 const ExpandedSourceStat = (props: Readonly<ExpandedSourceStatProps>) => (
   <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
-    <div className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground">
+    <div className="text-xs uppercase tracking-widest text-muted-foreground">
       {props.label}
     </div>
     <div className="mt-2 font-serif text-2xl text-foreground">{props.value}</div>
@@ -190,7 +190,7 @@ const ExpandedSourceWorkspaceIntro = (
   props: Readonly<Pick<ExpandedSourcesTabProps, "focusLabel">>,
 ) => (
   <div>
-    <div className="mb-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="mb-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Source Workspace
     </div>
     <h2 className="font-serif text-3xl text-foreground">
@@ -220,10 +220,10 @@ const ExpandedSourceWorkspaceHeader = (
 
 const ExpandedSourceDossierHeaderBar = () => (
   <div className="mb-5 flex items-center justify-between">
-    <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Source Dossiers
     </div>
-    <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Live Data
     </div>
   </div>
@@ -283,7 +283,7 @@ const ExpandedSourceLeaderboard = (
   props: Readonly<Pick<ExpandedSourcesTabProps, "sourceCoverageLeaders">>,
 ) => (
   <div className="rounded-[24px] border border-white/10 bg-black/20 p-6">
-    <div className="mb-5 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="mb-5 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Source Leaderboard
     </div>
     <div className="space-y-4">
@@ -296,7 +296,7 @@ const ExpandedSourceLeaderboard = (
 
 const ExpandedSourceMetric = (props: Readonly<ExpandedSourceStatProps>) => (
   <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-    <div className="text-[9px] uppercase tracking-[0.16em] text-muted-foreground">
+    <div className="text-xs uppercase tracking-widest text-muted-foreground">
       {props.label}
     </div>
     <div className="mt-2 font-serif text-2xl text-foreground">{props.value}</div>
@@ -314,7 +314,7 @@ const ExpandedSourceBreakdown = (
   const { sourceBreakdownRef } = props;
   return (
     <div ref={sourceBreakdownRef} className="rounded-[24px] border border-white/10 bg-black/20 p-6">
-      <div className="mb-5 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mb-5 text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Source Breakdown
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -379,7 +379,7 @@ const ExpandedCoverageMap = (
   const [leadEntry] = props.coverageBreakdown;
   return (
     <div ref={coverageMapRef} className="rounded-[24px] border border-white/10 bg-black/20 p-6">
-      <div className="mb-5 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mb-5 text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Coverage Map
       </div>
       <ExpandedCoverageMapContent

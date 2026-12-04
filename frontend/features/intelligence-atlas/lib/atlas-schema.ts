@@ -231,10 +231,15 @@ const AtlasEntityRecordSchema = z.object({
   subtitle: z.string().nullable().optional(),
 });
 const AtlasFacetSchema = z.record(z.string(), z.number());
+const AtlasIndexProfileSchema = z.object({
+  description: z.string().nullable(),
+  thumb_url: z.string().nullable(),
+});
 const AtlasIndexResponseSchema = z.object({
   facets: z.record(z.string(), AtlasFacetSchema),
   items: z.array(AtlasNodeSchema),
   next_cursor: z.string().nullable().optional(),
+  profiles: z.record(z.string(), AtlasIndexProfileSchema).default({}),
   total: z.number().int().nonnegative(),
 });
 const EvidenceIngestRunSchema = z.object({
@@ -440,6 +445,7 @@ type AtlasSearchItem = DeepReadonly<z.infer<typeof AtlasSearchItemSchema>>;
 type AtlasSearchResponse = DeepReadonly<z.infer<typeof AtlasSearchResponseSchema>>;
 type AtlasEntityRecord = DeepReadonly<z.infer<typeof AtlasEntityRecordSchema>>;
 type AtlasIndexResponse = DeepReadonly<z.infer<typeof AtlasIndexResponseSchema>>;
+type AtlasIndexProfile = DeepReadonly<z.infer<typeof AtlasIndexProfileSchema>>;
 type AtlasIngestStatusResponse = DeepReadonly<z.infer<typeof AtlasIngestStatusResponseSchema>>;
 
 const AtlasMeasurementRecordSchema = z.object({
@@ -474,6 +480,7 @@ export {
   AtlasGraphFiltersSchema,
   type AtlasGraphResponse,
   AtlasGraphResponseSchema,
+  type AtlasIndexProfile,
   type AtlasIndexResponse,
   AtlasIndexResponseSchema,
   type AtlasIngestStatusResponse,

@@ -41,7 +41,7 @@ const ModalSourceContent = ({
     );
   }
   if (source === undefined) {
-    return <p className="text-gray-400 text-sm">Source info unavailable</p>;
+    return <p className="text-muted-foreground text-sm">Source info unavailable</p>;
   }
   return (
     <SourceTransparencyDetails
@@ -110,7 +110,7 @@ const SourceTransparencyHeader = ({
 }: Readonly<{ showSourceDetails: boolean; onToggleDetails: () => void }>) => (
   <div className="flex items-center justify-between mb-4">
     <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-      <AlertTriangle className="h-5 w-5 text-yellow-400" />
+      <AlertTriangle className="h-5 w-5 text-status-warn" />
       Source
     </h3>
     <Button variant="outline" size="sm" onClick={onToggleDetails}>
@@ -123,8 +123,8 @@ const SourceFundingRow = ({
   source,
 }: Readonly<{ source: SourceTransparencyDetailsProps["source"] }>) => (
   <div className="flex items-center gap-2 text-sm">
-    <DollarSign className="h-4 w-4 text-green-400" />
-    <span className="text-gray-400">Funding:</span>
+    <DollarSign className="h-4 w-4 text-status-ok" />
+    <span className="text-muted-foreground">Funding:</span>
     <span className="text-white text-xs">{source.funding?.join(", ") || "N/A"}</span>
   </div>
 );
@@ -133,7 +133,7 @@ const SourcePublishedRow = ({
   article,
 }: Readonly<{ article: SourceTransparencyDetailsProps["article"] }>) => (
   <div className="flex items-center gap-2 text-sm">
-    <span className="text-gray-400">Published:</span>
+    <span className="text-muted-foreground">Published:</span>
     <span className="text-white text-xs">{formatArticleDate(article.publishedAt)}</span>
   </div>
 );
@@ -143,7 +143,7 @@ const SourceReporterRow = ({
   onAction,
 }: Readonly<{ reporterName: string; onAction: (event: PropagationClickEvent) => void }>) => (
   <div className="flex items-center gap-2 text-sm">
-    <span className="text-gray-400">Reporter:</span>
+    <span className="text-muted-foreground">Reporter:</span>
     <button
       type="button"
       className="text-white text-xs hover:text-primary hover:underline transition-colors"
@@ -172,7 +172,7 @@ const SourcePublisherRow = ({
   onAction: (event: PropagationClickEvent) => void;
 }>) => (
   <div className="flex items-center gap-2">
-    <span className="text-gray-400">Publisher:</span>
+    <span className="text-muted-foreground">Publisher:</span>
     <button
       type="button"
       className="text-white hover:text-primary hover:underline transition-colors"
@@ -197,7 +197,7 @@ const SourceCountryRow = ({
   source,
 }: Readonly<{ source: SourceTransparencyDetailsProps["source"] }>) => (
   <div>
-    <span className="text-gray-400">Country:</span>
+    <span className="text-muted-foreground">Country:</span>
     <span className="text-white ml-2">{source.country}</span>
   </div>
 );
@@ -224,7 +224,7 @@ const SourcePublisherDetails = ({
   source: SourceTransparencyDetailsProps["source"];
   onAction: (event: PropagationClickEvent) => void;
 }>) => (
-  <div className="space-y-3 pt-3 border-t border-gray-700 text-sm">
+  <div className="space-y-3 pt-3 border-t border-border text-sm">
     <SourcePublisherRow source={source} onAction={onAction} />
     <SourceCountryRow source={source} />
   </div>
@@ -265,7 +265,7 @@ const ModalSourceTransparency = ({
   onOpenReporterWiki,
   onClose,
 }: ModalSourceTransparencyProps) => (
-  <div className="bg-gray-900/50 rounded-lg p-6 border border-gray-800">
+  <div className="bg-muted/50 rounded-lg p-6 border border-border">
     <SourceTransparencyHeader
       showSourceDetails={showSourceDetails}
       onToggleDetails={onToggleDetails}
@@ -301,7 +301,7 @@ const SourceDebugPanel = ({
   data: Readonly<Pick<SourceDebugData, "feed_status" | "image_analysis">> | undefined;
   matchedEntryIndex: number | undefined;
 }>) => {
-  let content = <div className="text-gray-400 text-xs">No debug data</div>;
+  let content = <div className="text-muted-foreground text-xs">No debug data</div>;
   if (loading) {
     content = (
       <div className="flex items-center justify-center p-4">
@@ -311,8 +311,8 @@ const SourceDebugPanel = ({
   } else if (data !== undefined) {
     content = (
       <div className="space-y-2 text-xs">
-        <div className="text-gray-400">Entries: {data.feed_status?.entries_count}</div>
-        <div className="text-gray-400">
+        <div className="text-muted-foreground">Entries: {data.feed_status?.entries_count}</div>
+        <div className="text-muted-foreground">
           Has Images: {data.image_analysis?.entries_with_images}
           {data.image_analysis?.total_entries}
         </div>
@@ -322,7 +322,7 @@ const SourceDebugPanel = ({
       </div>
     );
   }
-  return <div className="mt-4 p-4 bg-black/40 rounded border border-gray-800">{content}</div>;
+  return <div className="mt-4 p-4 bg-black/40 rounded border border-border">{content}</div>;
 };
 
 const SourceTransparencyDetails = ({

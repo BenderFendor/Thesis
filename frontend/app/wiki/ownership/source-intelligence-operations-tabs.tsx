@@ -242,7 +242,7 @@ const WikiIndexJobRow = ({ job }: Readonly<{ job: WikiIndexJob }>) => (
   <li className="rounded-lg border border-white/5 bg-black/20 p-3 text-xs">
     <WikiIndexJobHeading job={job} />
     {job.detail !== null && <p className="mt-1 text-muted-foreground">{job.detail}</p>}
-    {job.retryable && <p className="mt-1 text-amber-100">Retryable</p>}
+    {job.retryable && <p className="mt-1 text-status-warn">Retryable</p>}
   </li>
 );
 
@@ -259,7 +259,7 @@ const WikiIndexJobList = ({ jobs }: Readonly<{ jobs: readonly WikiIndexJob[] }>)
 
 const RecentWikiIndexJobs = ({ jobs }: Readonly<{ jobs: readonly WikiIndexJob[] }>) => (
   <section aria-label="Recent wiki index jobs" className="mt-4 border-t border-white/10 pt-3">
-    <h3 className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Recent index jobs</h3>
+    <h3 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Recent index jobs</h3>
     <WikiIndexJobList jobs={jobs} />
   </section>
 );

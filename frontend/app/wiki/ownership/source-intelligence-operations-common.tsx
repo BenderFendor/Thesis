@@ -47,7 +47,7 @@ const SourceTableHeaderRow = () => (
 );
 
 const Th = (props: TextChildProps) => (
-  <TableHead className="h-8 px-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+  <TableHead className="h-8 px-3 text-xs uppercase tracking-widest text-muted-foreground">
     {props.children}
   </TableHead>
 );
@@ -85,7 +85,7 @@ const SourceIdentityCell = ({ source }: Readonly<{ source: ReadonlySourceStats }
 
 const SourceIdentity = ({ source }: Readonly<{ source: ReadonlySourceStats }>) => (
   <div className="flex items-center gap-2">
-    <span className="flex h-5 w-5 items-center justify-center rounded border border-white/10 bg-black/40 text-[9px] text-muted-foreground">
+    <span className="flex h-5 w-5 items-center justify-center rounded border border-white/10 bg-black/40 text-xs text-muted-foreground">
       {(source.country || source.name).slice(0, 2).toUpperCase()}
     </span>
     {source.name}
@@ -94,17 +94,17 @@ const SourceIdentity = ({ source }: Readonly<{ source: ReadonlySourceStats }>) =
 
 const SourceStatus = ({ status }: Readonly<{ status: SourceStats["status"] }>) => {
   const statusDetails = {
-    error: { className: "text-red-400", label: "Issue" },
+    error: { className: "text-status-error", label: "Issue" },
     pending: { className: "text-muted-foreground", label: "Awaiting refresh" },
-    success: { className: "text-emerald-400", label: "Healthy" },
-    warning: { className: "text-amber-400", label: "Needs review" },
-  }[status] ?? { className: "text-red-400", label: "Issue" };
+    success: { className: "text-status-ok", label: "Healthy" },
+    warning: { className: "text-status-warn", label: "Needs review" },
+  }[status] ?? { className: "text-status-error", label: "Issue" };
   return <span className={statusDetails.className}>{statusDetails.label}</span>;
 };
 
 const StatCard = ({ label, value }: Readonly<{ label: string; value: string | number }>) => (
   <div className="rounded-xl border border-white/10 bg-black/10 p-3">
-    <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
+    <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       {label}
     </div>
     <div className="mt-1 text-lg text-foreground">{value}</div>
@@ -112,7 +112,7 @@ const StatCard = ({ label, value }: Readonly<{ label: string; value: string | nu
 );
 
 const PanelTitle = (props: TextChildProps) => (
-  <div className="mb-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+  <div className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
     {props.children}
   </div>
 );

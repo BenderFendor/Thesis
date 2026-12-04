@@ -121,7 +121,6 @@ interface UseNewsStreamResult {
 const ARTICLE_FLUSH_DELAY_MS = 80;
 const DEFAULT_MAX_RETRIES = 3;
 const EMPTY_COUNT = 0;
-const FIRST_INDEX = 0;
 const RANDOM_SUFFIX_LENGTH = 6;
 const RANDOM_SUFFIX_RADIX = 36;
 const RANDOM_SUFFIX_START = 2;
@@ -485,17 +484,11 @@ const abortActiveStream = (context: Readonly<StreamLifecycleContext>, immediate:
   };
 
 export {
-  type ArticleIdTracker,
   ARTICLE_FLUSH_DELAY_MS,
   DEFAULT_MAX_RETRIES,
   EMPTY_COUNT,
-  FIRST_INDEX,
-  type MutableRef,
-  type NewsStreamCompletion,
   type NewsStreamResult,
-  type ReadonlyRefValue,
   type StateSetter,
-  type StreamCallbacks,
   type StreamLifecycleContext,
   type StreamOptionsOverride,
   type StreamRefValues,

@@ -96,7 +96,7 @@ const AvailableDisclosureSignals = ({ data, error, isLoading }: DeepReadonly<{
     return <output className="mt-4 text-sm text-muted-foreground">Checking disclosure signals in the available article text…</output>;
   }
   if (error instanceof Error) {
-    return <p className="mt-4 text-sm text-amber-100" role="alert">Disclosure check unavailable: {error.message}</p>;
+    return <p className="mt-4 text-sm text-status-warn" role="alert">Disclosure check unavailable: {error.message}</p>;
   }
   if (data === undefined) {
     return null;
@@ -356,9 +356,9 @@ const ModalWikiBody = ({
   },
   getWikiTabClassName = (active: boolean): string => {
     if (active) {
-      return "rounded-md border px-3 py-1.5 text-xs font-mono uppercase tracking-[0.18em] transition-colors border-white/20 bg-white/10 text-foreground";
+      return "rounded-md border px-3 py-1.5 text-xs font-mono uppercase tracking-widest transition-colors border-white/20 bg-white/10 text-foreground";
     }
-    return "rounded-md border px-3 py-1.5 text-xs font-mono uppercase tracking-[0.18em] transition-colors border-white/10 bg-transparent text-muted-foreground hover:bg-white/5";
+    return "rounded-md border px-3 py-1.5 text-xs font-mono uppercase tracking-widest transition-colors border-white/10 bg-transparent text-muted-foreground hover:bg-white/5";
   };
 
 export { ModalWikiOverlay };

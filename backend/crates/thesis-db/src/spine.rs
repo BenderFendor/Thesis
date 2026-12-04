@@ -189,6 +189,31 @@ impl Database {
         .map(|_| ())
     }
 
+    /// Every identifier in one of `schemes`: `(scheme, value, entity id)`.
+    pub async fn external_ids_in_schemes(
+        &self,
+        schemes: &[&str],
+    ) -> Result<Vec<(String, String, String)>, sqlx::Error> {
+        sqlx::query_as(
+            "SELECT scheme, value, entity_id FROM entity_external_ids WHERE scheme = ANY($1) \
+             ORDER BY scheme, value",
+        )
+        .bind(schemes)
+        .fetch_all(&self.pool)
+        .await
+    }
+
+    /// Whether `source` has ever recorded a check of `key`.
+    pub async fn source_checked(&self, source: &str, key: &str) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM source_checks WHERE source = $1 AND key = $2)",
+        )
+        .bind(source)
+        .bind(key)
+        .fetch_one(&self.pool)
+        .await
+    }
+
     /// Canonical names of the given entities, keyed by entity id.
     pub async fn entity_names(
         &self,
@@ -200,6 +225,26 @@ impl Database {
                 .fetch_all(&self.pool)
                 .await?;
         Ok(rows.into_iter().collect())
+    }
+
+    /// Replace an entity name that is only an identifier placeholder (such as a bare QID recorded
+    /// before a label was known). A real name is never overwritten.
+    pub async fn replace_placeholder_name(
+        &self,
+        entity_id: &str,
+        placeholder: &str,
+        name: &str,
+    ) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query(
+            "UPDATE evidence_entities SET canonical_name = $3, updated_at = (now() AT TIME ZONE 'utc') \
+             WHERE id = $1 AND canonical_name = $2",
+        )
+        .bind(entity_id)
+        .bind(placeholder)
+        .bind(name)
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected() > 0)
     }
 
     /// Record the classes (Wikidata "instance of" items) a source gives an entity.
@@ -557,6 +602,30 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
+    async fn a_placeholder_name_is_replaced_but_a_real_name_is_kept(pool: PgPool) {
+        let database = Database::from_pool(pool.clone());
+        let entity = database
+            .resolve_external_entity("wikidata_qid", "Q49653", "legal_entity", "Q49653")
+            .await
+            .expect("entity");
+        assert!(database
+            .replace_placeholder_name(&entity, "Q49653", "ARD")
+            .await
+            .expect("rename"));
+        assert!(!database
+            .replace_placeholder_name(&entity, "Q49653", "Other")
+            .await
+            .expect("second rename"));
+        let name: String =
+            sqlx::query_scalar("SELECT canonical_name FROM evidence_entities WHERE id = $1")
+                .bind(&entity)
+                .fetch_one(&pool)
+                .await
+                .expect("name");
+        assert_eq!(name, "ARD");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
     async fn recording_is_idempotent_and_a_referenced_claim_materializes_under_the_real_policy(
         pool: PgPool,
     ) {
@@ -708,6 +777,33 @@ mod tests {
             refused.is_err(),
             "third-party assessment evidence cannot establish an accepted fact"
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn bridge_identifiers_are_listed_by_scheme_and_checks_are_remembered(pool: PgPool) {
+        let database = Database::from_pool(pool);
+        let outlet = database
+            .resolve_external_entity("domain", "example.org", "publication", "Outlet")
+            .await
+            .expect("outlet");
+        database
+            .resolve_external_entity("wikidata_qid", "Q9", "legal_entity", "Other")
+            .await
+            .expect("other");
+        let listed = database
+            .external_ids_in_schemes(&["domain", "cik"])
+            .await
+            .expect("list");
+        assert_eq!(
+            listed,
+            vec![("domain".to_owned(), "example.org".to_owned(), outlet)]
+        );
+        assert!(!database.source_checked("test", "k").await.expect("check"));
+        database
+            .mark_checked("test", "k", "imported", None)
+            .await
+            .expect("mark");
+        assert!(database.source_checked("test", "k").await.expect("check"));
     }
 
     #[sqlx::test(migrations = "./migrations")]

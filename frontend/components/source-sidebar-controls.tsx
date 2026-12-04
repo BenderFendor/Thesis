@@ -28,7 +28,7 @@ const SourceSidebarHeader = ({
   onSourceAdded: () => void;
 }>) => (
   <div className="flex items-center justify-between border-b border-white/10 p-4">
-    <h2 className="text-sm font-mono uppercase tracking-[0.3em] text-muted-foreground">Sources</h2>
+    <h2 className="text-sm font-mono uppercase tracking-widest text-muted-foreground">Sources</h2>
     <SourceSidebarHeaderActions onClose={onClose} onSourceAdded={onSourceAdded} />
   </div>
 );
@@ -64,7 +64,7 @@ const ActiveFilterBadge = ({
     <div className="px-4 pb-1 pt-2">
       <Badge
         variant="outline"
-        className="cursor-pointer border-white/10 bg-white/5 text-[10px] font-mono uppercase tracking-[0.3em] text-foreground/80"
+        className="cursor-pointer border-white/10 bg-white/5 text-xs font-mono uppercase tracking-widest text-foreground/80"
         onClick={onClear}
       >
         {label}
@@ -136,7 +136,7 @@ const LensButton = ({
       type="button"
       onClick={handleClick}
       title={preset.description}
-      className={`rounded-md border px-2 py-2 text-left text-[10px] font-mono uppercase tracking-[0.16em] transition-colors ${getLensButtonClassName(lens === preset.id)}`}
+      className={`rounded-md border px-2 py-2 text-left text-xs font-mono uppercase tracking-widest transition-colors ${getLensButtonClassName(lens === preset.id)}`}
     >
       {preset.label}
     </button>
@@ -151,7 +151,7 @@ const LensSection = ({
   onSetLens: (lens: NewsLensId) => void;
 }>) => (
   <div className="border-b border-white/10 px-4 py-3">
-    <div className="mb-2 text-[10px] font-mono uppercase tracking-[0.25em] text-muted-foreground">
+    <div className="mb-2 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       News Lens
     </div>
     <div className="grid grid-cols-2 gap-1.5">
@@ -190,7 +190,7 @@ const WikiLink = ({
 
 const WikiSection = ({ onClose }: Readonly<{ onClose: () => void }>) => (
   <div className="border-b border-white/10 px-4 py-3">
-    <div className="mb-2 text-[10px] font-mono uppercase tracking-[0.25em] text-muted-foreground">
+    <div className="mb-2 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Wiki
     </div>
     <div className="space-y-2">

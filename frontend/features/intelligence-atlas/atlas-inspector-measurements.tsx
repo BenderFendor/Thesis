@@ -89,7 +89,7 @@ const MeasurementWindow = ({
   measurement,
   result,
 }: Readonly<{ measurement: AtlasMeasurement; result: MeasurementResult }>) => (
-  <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[#77736a]">
+  <div className="mt-1 font-mono text-xs uppercase tracking-wider text-[#77736a]">
     {measurement.algorithm_version} · <WindowDate value={result.corpus_window?.start} /> to{" "}
     <WindowDate value={result.corpus_window?.end} />
   </div>

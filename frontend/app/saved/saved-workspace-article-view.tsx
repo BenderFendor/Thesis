@@ -313,14 +313,14 @@ const CardActionButtons = (props: Readonly<ArticleActionProps>): ReactElement =>
       </Button>
       <SavedToggleButton
         active={isLiked}
-        activeClassName="text-red-400"
+        activeClassName="text-status-error"
         icon={Heart}
         label="Like"
         onClick={handleLike}
       />
       <SavedToggleButton
         active={isBookmarked}
-        activeClassName="text-yellow-400"
+        activeClassName="text-status-warn"
         icon={Bookmark}
         label="Bookmark"
         onClick={handleBookmark}

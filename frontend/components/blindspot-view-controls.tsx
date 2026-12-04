@@ -29,7 +29,7 @@ const BlindspotSelect = (
   <select
     value={props.value}
     onChange={props.onChange}
-    className="min-w-0 flex-1 cursor-pointer border-none bg-transparent px-2 py-1 font-mono text-[9px] uppercase tracking-widest text-foreground/80 focus:ring-0"
+    className="min-w-0 flex-1 cursor-pointer border-none bg-transparent px-2 py-1 font-mono text-xs uppercase tracking-widest text-foreground/80 focus:ring-0"
   >
     {props.children}
   </select>
@@ -67,7 +67,7 @@ const SortSelector = (
 );
 
 const SelectLabel = (props: DeepReadonly<{ children: string }>): ReactElement => (
-  <span className="sr-only px-1.5 text-[8px] font-mono uppercase tracking-widest text-muted-foreground/40 lg:not-sr-only lg:px-2">
+  <span className="sr-only px-1.5 text-xs font-mono uppercase tracking-widest text-muted-foreground/40 lg:not-sr-only lg:px-2">
     {props.children}
   </span>
 );

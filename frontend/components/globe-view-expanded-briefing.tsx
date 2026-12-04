@@ -64,7 +64,7 @@ const formatLatestTimestamp = (timestamp: number | undefined): string => {
 const ExpandedLensBriefHeader = () => (
   <div className="mb-4 flex items-center gap-2 text-primary">
     <MapPin size={ICON_SIZE} />
-    <span className="text-[10px] font-mono uppercase tracking-[0.2em]">Lens Brief</span>
+    <span className="text-xs font-mono uppercase tracking-widest">Lens Brief</span>
   </div>
 );
 
@@ -77,7 +77,7 @@ const ExpandedLensBriefSignal = (
   return (
     <Badge
       variant="outline"
-      className="mb-4 rounded-full border-primary/25 bg-primary/10 px-3 py-1 text-[9px] uppercase tracking-widest text-primary"
+      className="mb-4 rounded-full border-primary/25 bg-primary/10 px-3 py-1 text-xs uppercase tracking-widest text-primary"
     >
       {props.localLensData.geo_signal.label}
     </Badge>
@@ -96,7 +96,7 @@ const ExpandedLensBriefMetadata = (
 ) => {
   const matchingStrategy = props.localLensData?.matching_strategy;
   return (
-    <div className="space-y-2 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="space-y-2 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       <div>Match: {matchingStrategyLabel(matchingStrategy)}</div>
       <div>Latest Indexed: {formatLatestTimestamp(props.latestLensTimestamp)}</div>
     </div>
@@ -162,7 +162,7 @@ const ExpandedArticleListControls = (
     Pick<ExpandedBriefingTabProps, "expandedSort" | "latestLensTimestamp" | "onCycleSort">
   >,
 ) => (
-  <div className="flex items-center gap-4 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+  <div className="flex items-center gap-4 text-xs font-mono uppercase tracking-widest text-muted-foreground">
     <ExpandedArticleUpdated timestampLabel={formatLatestTimestamp(props.latestLensTimestamp)} />
     <button
       type="button"
@@ -188,7 +188,7 @@ const ExpandedArticleListHeader = (
       ref={topStoriesRef}
       className="mb-4 flex items-center justify-between border-b border-white/10 pb-4"
     >
-      <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         {props.articleCount} Articles
       </div>
       <ExpandedArticleListControls
@@ -242,7 +242,7 @@ const ExpandedTopicSignalList = (
         <Badge
           key={topic.label}
           variant="outline"
-          className="rounded-full border-primary/20 bg-primary/10 px-3 py-1 text-[10px] uppercase tracking-wider text-primary"
+          className="rounded-full border-primary/20 bg-primary/10 px-3 py-1 text-xs uppercase tracking-wider text-primary"
         >
           {topic.label} · {topic.count}
         </Badge>
@@ -260,7 +260,7 @@ const ExpandedTopicSignals = (
       ref={trendingTopicsRef}
       className="mt-8 rounded-2xl border border-white/10 bg-black/30 p-6 backdrop-blur-xl"
     >
-      <div className="mb-4 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mb-4 text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Trending Topics
       </div>
       <ExpandedTopicSignalList topicSignals={props.topicSignals} />
@@ -290,7 +290,7 @@ const ExpandedSourceSummary = (
       ref={sourceBreakdownRef}
       className="rounded-2xl border border-white/10 bg-black/30 p-6 backdrop-blur-xl"
     >
-      <div className="mb-4 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mb-4 text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Source Breakdown
       </div>
       <ExpandedSourceSummaryRows sourceSummary={props.sourceSummary} />
@@ -302,7 +302,7 @@ const ExpandedSnapshotMetric = (
   props: Readonly<{ readonly label: string; readonly value: string }>,
 ) => (
   <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-    <div className="text-[9px] uppercase tracking-widest text-muted-foreground">{props.label}</div>
+    <div className="text-xs uppercase tracking-widest text-muted-foreground">{props.label}</div>
     <div className="mt-2 font-serif text-2xl text-foreground">{props.value}</div>
   </div>
 );
@@ -311,7 +311,7 @@ const ExpandedLensSnapshot = (
   props: Readonly<Pick<ExpandedBriefingTabProps, "intensityScore" | "selectedCountryCoverage">>,
 ) => (
   <div className="rounded-2xl border border-white/10 bg-black/30 p-6 backdrop-blur-xl">
-    <div className="mb-4 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="mb-4 text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Lens Snapshot
     </div>
     <div className="grid grid-cols-2 gap-4">
@@ -334,7 +334,7 @@ const ExpandedCoverageMapCard = (
       ref={coverageMapRef}
       className="mt-8 rounded-2xl border border-white/10 bg-black/30 p-6 backdrop-blur-xl"
     >
-      <div className="mb-4 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mb-4 text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Coverage Map
       </div>
       <ExpandedCoverageMapContent

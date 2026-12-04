@@ -24,11 +24,6 @@ type ReadonlyOwnershipChain = DeepReadonly<ReturnType<typeof parseOwnershipChain
 type ReadonlySourceLedger = DeepReadonly<SourceLedger>;
 type ReadonlySourceLedgerMetric = DeepReadonly<SourceLedgerMetric>;
 type ReadonlySourceProfile = DeepReadonly<WikiSourceProfile>;
-type ReadonlyBylineCard = DeepReadonly<BylineCard>;
-type ReadonlySourceDisclosure = DeepReadonly<SourceDisclosureResponse>;
-type ReadonlyEntityFunders = DeepReadonly<EntityFundersResponse>;
-type ReadonlyOwnershipCategory = DeepReadonly<AtlasOwnershipCategory>;
-type ReadonlyRevenueMix = DeepReadonly<AtlasRevenueMix>;
 type SourceWikiResearch = DeepReadonly<{
   bylines: readonly BylineCard[] | undefined;
   bylinesError: Error | null;
@@ -52,11 +47,6 @@ export type {
   ReadonlySourceLedger,
   ReadonlySourceLedgerMetric,
   ReadonlySourceProfile,
-  ReadonlyBylineCard,
-  ReadonlyEntityFunders,
-  ReadonlyOwnershipCategory,
-  ReadonlyRevenueMix,
-  ReadonlySourceDisclosure,
   SourceWikiResearch,
   SourceWikiViewProps,
 };

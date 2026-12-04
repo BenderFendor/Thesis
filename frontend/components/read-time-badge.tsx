@@ -32,13 +32,13 @@ const NO_MEASUREMENT = 0,
   ReadTimeDetails = ({ estimatedMinutes, wordCount }: Readonly<ReadTimeBadgeProps>) => (
     <div className="space-y-1">
       {isPositiveMeasurement(estimatedMinutes) && (
-        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Clock className="h-4 w-4" />
           <span>{estimatedMinutes} minute read</span>
         </div>
       )}
       {isPositiveMeasurement(wordCount) && (
-        <div className="text-xs text-gray-500 dark:text-gray-500">
+        <div className="text-xs text-muted-foreground">
           {wordCount.toLocaleString()} words
         </div>
       )}

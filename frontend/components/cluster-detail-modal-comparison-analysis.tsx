@@ -29,9 +29,9 @@ const getEntityBadgeVariant = (outline: boolean): "default" | "outline" => {
 
 const getEntityBadgeClass = (outline: boolean): string => {
   if (outline) {
-    return "text-[9px] mr-1";
+    return "text-xs mr-1";
   }
-  return "text-[10px] bg-green-500/20 text-green-400 border-green-500/40";
+  return "text-xs bg-status-ok/20 text-status-ok border-status-ok/40";
 };
 
 const EntityBadgeList = ({
@@ -118,7 +118,7 @@ const UniqueEntitiesGrid = ({
 const EntitiesHeading = ({ count }: Readonly<{ count: number }>) => (
   <h4 className="font-bold mb-4 flex items-center gap-2">
     <span>Named Entities</span>
-    <Badge variant="outline" className="text-[10px]">
+    <Badge variant="outline" className="text-xs">
       {count} shared
     </Badge>
   </h4>
@@ -190,7 +190,7 @@ const KeywordEmphasisBadge = ({
     source = primarySource;
   }
   return (
-    <Badge className={`text-[9px] ${getKeywordEmphasisClass(keyword.emphasis)}`}>
+    <Badge className={`text-xs ${getKeywordEmphasisClass(keyword.emphasis)}`}>
       {source.slice(0, 8)}
     </Badge>
   );
@@ -208,7 +208,7 @@ const CommonKeywordRow = ({
   <div className="flex items-center gap-2 text-xs">
     <span className="w-20 font-medium">{keyword.keyword}</span>
     <KeywordShareBar keyword={keyword} />
-    <span className="w-8 text-right text-[10px] text-muted-foreground">
+    <span className="w-8 text-right text-xs text-muted-foreground">
       {keyword.source_1_freq} vs {keyword.source_2_freq}
     </span>
     <KeywordEmphasisBadge
@@ -254,7 +254,7 @@ const UniqueKeywordList = ({
 }: Readonly<{ keywords: readonly UniqueKeyword[]; prefix: string }>) => (
   <div className="flex flex-wrap gap-1 mt-1">
     {keywords.slice(0, 6).map((keyword) => (
-      <Badge key={`${prefix}-${keyword.keyword}`} variant="outline" className="text-[9px]">
+      <Badge key={`${prefix}-${keyword.keyword}`} variant="outline" className="text-xs">
         {keyword.keyword} ({keyword.frequency})
       </Badge>
     ))}
@@ -352,7 +352,7 @@ const ComparisonSummaryGrid = ({
     <ComparisonSummaryMetric
       value={comparisonData.summary.common_entities_count}
       label="Common Entities"
-      className="text-green-400"
+      className="text-status-ok"
     />
     <ComparisonSummaryMetric
       value={comparisonData.summary.unique_entities_source_1}

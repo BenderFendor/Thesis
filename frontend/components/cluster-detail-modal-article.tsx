@@ -3,7 +3,10 @@
 import { ArticleContent } from "@/components/article-content";
 import { TabsContent } from "@/components/ui/tabs";
 import { Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import type { ClusterArticle } from "@/lib/api";
+import { articleContentQueryKey, describeUnavailableText, fetchArticleExtraction } from "@/lib/article-content";
+import { ARTICLE_CONTENT_STALE_MS } from "./cluster-detail-modal-controller";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 import { ArticleTabActions } from "./cluster-detail-modal-article-actions";
 import { ArticleTabHeader } from "./cluster-detail-modal-article-header";
@@ -88,21 +91,34 @@ const ArticleTabBody = ({
   }
   return (
     <div ref={contentRef} className="prose prose-invert max-w-none">
-      <ArticleTabTextContent content={activeContent} />
+      <ArticleTabTextContent articleUrl={article.url} content={activeContent} />
     </div>
   );
 };
 
-const ArticleTabTextContent = ({ content }: Readonly<{ content: string | null | undefined }>) => {
+const ArticleUnavailableNotice = ({ articleUrl }: Readonly<{ articleUrl: string }>) => {
+  const { data } = useQuery({
+    queryFn: ({ signal }) => fetchArticleExtraction(articleUrl, signal),
+    queryKey: articleContentQueryKey(articleUrl),
+    retry: false,
+    staleTime: ARTICLE_CONTENT_STALE_MS,
+  });
+  return (
+    <p className="text-sm text-muted-foreground">
+      {describeUnavailableText(data?.error)} Use Read Original to view it on the publisher’s site.
+    </p>
+  );
+};
+
+const ArticleTabTextContent = ({
+  articleUrl,
+  content,
+}: Readonly<{ articleUrl: string; content: string | null | undefined }>) => {
   if (content === undefined) {
     return <ArticleLoadingState />;
   }
   if (content === null) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Full article text is unavailable from this publisher. Use Read Original to view it on the publisher’s site.
-      </p>
-    );
+    return <ArticleUnavailableNotice articleUrl={articleUrl} />;
   }
   return <ArticleContent content={content} highlights={EMPTY_HIGHLIGHTS} className="text-base space-y-4" />;
 };

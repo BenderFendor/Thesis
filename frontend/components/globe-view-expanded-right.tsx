@@ -31,9 +31,9 @@ interface ExpandedRightSidebarProps {
 
 const expandedLensButtonClassName = (isActive: boolean): string => {
   if (isActive) {
-    return "min-w-0 rounded-xl px-3 py-2.5 text-[9px] uppercase tracking-[0.1em] leading-none text-center whitespace-nowrap transition-colors bg-[rgba(186,137,63,0.18)] text-[#e5c27a]";
+    return "min-w-0 rounded-xl px-3 py-2.5 text-xs uppercase tracking-wider leading-none text-center whitespace-nowrap transition-colors bg-[rgba(186,137,63,0.18)] text-[#e5c27a]";
   }
-  return "min-w-0 rounded-xl px-3 py-2.5 text-[9px] uppercase tracking-[0.1em] leading-none text-center whitespace-nowrap transition-colors text-muted-foreground hover:bg-white/5 hover:text-foreground";
+  return "min-w-0 rounded-xl px-3 py-2.5 text-xs uppercase tracking-wider leading-none text-center whitespace-nowrap transition-colors text-muted-foreground hover:bg-white/5 hover:text-foreground";
 };
 
 const expandedLightingButtonClassName = (isActive: boolean, hasBorder: boolean): string => {
@@ -45,7 +45,7 @@ const expandedLightingButtonClassName = (isActive: boolean, hasBorder: boolean):
   if (isActive) {
     stateClass = " bg-primary/10 text-primary";
   }
-  return `px-2 py-3 text-[9px] uppercase tracking-[0.18em] whitespace-nowrap transition-colors${borderClass}${stateClass}`;
+  return `px-2 py-3 text-xs uppercase tracking-widest whitespace-nowrap transition-colors${borderClass}${stateClass}`;
 };
 
 type ExpandedTopSourcesProps = Readonly<
@@ -58,7 +58,7 @@ const ExpandedTopSources = (props: ExpandedTopSourcesProps) => (
       <Badge
         variant="outline"
         key={source.name}
-        className="text-[9px] uppercase tracking-wider rounded-full border-primary/20 bg-primary/10 text-primary px-2 py-0.5"
+        className="text-xs uppercase tracking-wider rounded-full border-primary/20 bg-primary/10 text-primary px-2 py-0.5"
       >
         {source.name} · {source.count}
       </Badge>
@@ -66,7 +66,7 @@ const ExpandedTopSources = (props: ExpandedTopSourcesProps) => (
     {props.sourceCount > TOP_SOURCE_LIMIT && (
       <Badge
         variant="outline"
-        className="text-[9px] uppercase tracking-wider rounded-full border-white/10 bg-white/5 text-muted-foreground px-2 py-0.5"
+        className="text-xs uppercase tracking-wider rounded-full border-white/10 bg-white/5 text-muted-foreground px-2 py-0.5"
       >
         + {props.sourceCount - TOP_SOURCE_LIMIT} More
       </Badge>
@@ -100,11 +100,11 @@ type ExpandedRightSidebarFocusProps = Readonly<
 
 const ExpandedRightSidebarFocus = (props: ExpandedRightSidebarFocusProps) => (
   <>
-    <h3 className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground mb-3">
+    <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">
       Focus
     </h3>
     <h2 className="font-serif text-2xl mb-2 text-foreground">{props.focusLabel}</h2>
-    <div className="text-[10px] text-muted-foreground mb-5">
+    <div className="text-xs text-muted-foreground mb-5">
       {props.articleCount} articles · {props.sourceCount} sources · {props.selectedCountryCoverage} coverage heat
     </div>
     <div className="p-5 rounded-2xl border border-white/10 bg-black/30 text-sm text-muted-foreground leading-relaxed mb-5">
@@ -126,7 +126,7 @@ const ExpandedLensControls = (props: ExpandedLensControlsProps) => {
   } = props;
   return (
     <>
-      <h3 className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground mb-3">
+      <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">
         Lens Controls
       </h3>
       <div className="grid grid-cols-2 gap-0 rounded-2xl border border-white/10 overflow-hidden mb-8 bg-black/30 p-1">
@@ -155,7 +155,7 @@ const ExpandedGuideLink = (props: ExpandedGuideLinkProps) => {
   const { onGuideClick: handleGuideClick } = props;
   return (
     <>
-      <h3 className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground mb-3 flex items-center gap-2">
+      <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
         <Globe2 size={12} /> How to use it
       </h3>
       <p className="text-xs text-muted-foreground leading-relaxed mb-2">
@@ -164,7 +164,7 @@ const ExpandedGuideLink = (props: ExpandedGuideLinkProps) => {
       </p>
       <button
         onClick={handleGuideClick}
-        className="text-primary border-b border-primary/60 text-[10px] uppercase tracking-widest mb-6 inline-block pb-0.5 hover:opacity-80 w-max"
+        className="text-primary border-b border-primary/60 text-xs uppercase tracking-widest mb-6 inline-block pb-0.5 hover:opacity-80 w-max"
       >
         View guide →
       </button>
@@ -180,7 +180,7 @@ type ExpandedCoverageMeterProps = Readonly<{
 const ExpandedCoverageMeter = (props: ExpandedCoverageMeterProps) => (
   <>
     <div className="flex justify-between items-end mb-3">
-      <h3 className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Coverage Heat
       </h3>
       <span className="text-sm font-mono text-foreground">{props.selectedCountryCoverage}</span>
@@ -193,7 +193,7 @@ const ExpandedCoverageMeter = (props: ExpandedCoverageMeterProps) => (
         />
       ))}
     </div>
-    <div className="flex justify-between text-[8px] uppercase tracking-widest text-muted-foreground mb-6">
+    <div className="flex justify-between text-xs uppercase tracking-widest text-muted-foreground mb-6">
       <span>Low</span>
       <span>High</span>
     </div>
@@ -203,7 +203,7 @@ const ExpandedCoverageMeter = (props: ExpandedCoverageMeterProps) => (
 const ExpandedIntensityMeter = (props: Readonly<{ readonly intensityScore: number }>) => (
   <>
     <div className="flex justify-between items-end mb-3">
-      <h3 className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         Intensity
       </h3>
       <span className="text-sm font-mono text-foreground">{props.intensityScore}/5</span>

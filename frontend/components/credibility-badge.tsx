@@ -32,8 +32,8 @@ const ICON_SIZE_CLASSES = {
   ] as const,
   TEXT_SIZE_CLASSES = {
     lg: "text-xs",
-    md: "text-[11px]",
-    sm: "text-[10px]",
+    md: "text-xs",
+    sm: "text-xs",
   } as const satisfies Record<BadgeSize, string>;
 
 interface CredibilityBadgeProps {
@@ -118,9 +118,9 @@ const DimensionProvenance = ({
     dimension,
   }: Readonly<{ dimension: ReadonlyCredibilityDimension }>) => (
     <div className="space-y-1">
-      <span className="text-[9px] font-mono uppercase text-muted-foreground/50">Data Sources</span>
+      <span className="text-xs font-mono uppercase text-muted-foreground/50">Data Sources</span>
       {dimension.provenance.map((provenance) => (
-        <div key={getProvenanceKey(provenance)} className="text-[10px] text-muted-foreground">
+        <div key={getProvenanceKey(provenance)} className="text-xs text-muted-foreground">
           <DimensionProvenanceSource provenance={provenance} />
         </div>
       ))}
@@ -142,7 +142,7 @@ const DimensionScore = ({ score }: Readonly<{ score: CredibilityDimension["score
         style={scoreStyle(score)}
       />
     </div>
-    <span className="min-w-[3ch] text-[10px] font-mono text-muted-foreground">
+    <span className="min-w-[3ch] text-xs font-mono text-muted-foreground">
       {formatDimensionScore(score)}
     </span>
   </div>
@@ -156,11 +156,11 @@ const DimensionRow = ({ dimension, name }: Readonly<DimensionRowProps>) => {
           <span className="text-xs font-mono capitalize text-foreground/80">
             {name.replaceAll("_", " ")}
           </span>
-          <span className="text-[10px] font-mono text-muted-foreground">{scoreToLabel(score)}</span>
+          <span className="text-xs font-mono text-muted-foreground">{scoreToLabel(score)}</span>
         </summary>
         <div className="mt-3 space-y-2">
           <DimensionScore score={score} />
-          <p className="text-[11px] text-muted-foreground/70">{dimension.explanation}</p>
+          <p className="text-xs text-muted-foreground/70">{dimension.explanation}</p>
           {dimension.provenance.length > SCORE_PERCENT_MIN && (
             <DimensionProvenance dimension={dimension} />
           )}
@@ -191,7 +191,7 @@ const CredibilitySummary = ({
   }>) => (
     <div className="mb-2 grid grid-cols-3 gap-2">
       <div className="rounded border border-white/5 bg-muted/10 p-2 text-center">
-        <span className="block text-[10px] font-mono uppercase text-muted-foreground/60">
+        <span className="block text-xs font-mono uppercase text-muted-foreground/60">
           Domain
         </span>
         <span className="block truncate text-xs font-medium text-foreground">
@@ -199,7 +199,7 @@ const CredibilitySummary = ({
         </span>
       </div>
       <div className="rounded border border-white/5 bg-muted/10 p-2 text-center">
-        <span className="block text-[10px] font-mono uppercase text-muted-foreground/60">
+        <span className="block text-xs font-mono uppercase text-muted-foreground/60">
           Available
         </span>
         <span className="text-xs font-medium text-foreground">
@@ -207,7 +207,7 @@ const CredibilitySummary = ({
         </span>
       </div>
       <div className="rounded border border-white/5 bg-muted/10 p-2 text-center">
-        <span className="block text-[10px] font-mono uppercase text-muted-foreground/60">
+        <span className="block text-xs font-mono uppercase text-muted-foreground/60">
           Status
         </span>
         <span className="text-xs font-medium text-foreground">{profile?.status ?? "Unknown"}</span>

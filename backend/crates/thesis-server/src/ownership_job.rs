@@ -1,8 +1,12 @@
 //! Wikidata ownership walk (plan 05 section 4.2): from each outlet's Wikidata item, read the
-//! owner (P127), parent organisation (P749), founder (P112) and chief executive (P169) statements,
-//! write each through the evidence spine, and let the acceptance policy decide. A statement that
+//! owner (P127), parent organisation (P749) and founder (P112) statements, write each through
+//! the evidence spine, and let the acceptance policy decide. Owners are read too, upward through
+//! their own owners and outward through "owner of" (P1830), so a person's or a company's other
+//! holdings appear without starting from each outlet. A statement that
 //! carries a reference is attributable third-party evidence and is submitted for acceptance; one
-//! without stays a candidate, visible but not a fact.
+//! without stays a candidate, visible but not a fact. Chief executive (P169) is not read: a chief
+//! executive runs an outlet but does not own or control it, and ownership readers treat
+//! `controls` as control.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::time::Duration;
@@ -34,12 +38,15 @@ const ITEMS_PER_RUN: usize = 40;
 const MAX_DEPTH: usize = 3;
 /// An item is read again after this many days.
 const FRESH_DAYS: i32 = 7;
-/// Properties read, with the predicate they become and the kind of entity the object is.
-const PROPERTIES: [(&str, &str, &str); 4] = [
-    ("P127", "directly_owns", "legal_entity"),
-    ("P749", "directly_owns", "legal_entity"),
-    ("P112", "founded_by", "person"),
-    ("P169", "controls", "person"),
+/// Properties read, with the predicate they become, the kind of entity the object is, and whether
+/// the statement runs the other way. The spine subject "is directly owned by" its object for every
+/// ownership source, so an item's owner (P127) is the object, while for "owner of" (P1830) the
+/// owned item is the subject and the item read is the object.
+const PROPERTIES: [(&str, &str, &str, bool); 4] = [
+    ("P127", "directly_owns", "legal_entity", false),
+    ("P749", "directly_owns", "legal_entity", false),
+    ("P112", "founded_by", "person", false),
+    ("P1830", "directly_owns", "legal_entity", true),
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -47,6 +54,8 @@ struct Statement {
     property: &'static str,
     predicate: &'static str,
     object_kind: &'static str,
+    /// The object owns nothing here: it is the item owned by the item read (P1830).
+    inverse: bool,
     statement_id: String,
     object_qid: String,
     referenced: bool,
@@ -116,7 +125,7 @@ fn bridge_identifiers(claims: &Value) -> Vec<(&'static str, String)> {
 fn parse_statements(claims: &Value) -> Vec<Statement> {
     PROPERTIES
         .iter()
-        .flat_map(|(property, predicate, object_kind)| {
+        .flat_map(|(property, predicate, object_kind, inverse)| {
             claims[*property]
                 .as_array()
                 .into_iter()
@@ -133,6 +142,7 @@ fn parse_statements(claims: &Value) -> Vec<Statement> {
                         property,
                         predicate,
                         object_kind,
+                        inverse: *inverse,
                         statement_id,
                         object_qid,
                         referenced: statement["references"]
@@ -200,6 +210,7 @@ fn spine_statement(
             "object_label": object_label,
             "referenced": statement.referenced,
             "proportion_pct": statement.proportion_pct,
+            "inverse": statement.inverse,
         }),
         extractor: EXTRACTOR.to_owned(),
         extractor_version: METHOD_VERSION.to_owned(),
@@ -240,6 +251,24 @@ struct ItemData {
     classes: BTreeMap<String, Vec<String>>,
 }
 
+/// An item's English label, or its language-neutral (`mul`) label, where Wikidata now keeps
+/// most names that are the same in every language.
+fn english_label(entity: &Value) -> Option<&str> {
+    ["en", "mul"]
+        .into_iter()
+        .find_map(|language| entity["labels"][language]["value"].as_str())
+}
+
+/// The spine kind of a statement's object: a human (`P31` = `Q5`) is a person whatever the
+/// property, so an individual owner is not recorded as a company.
+fn object_kind(statement: &Statement, classes: Option<&Vec<String>>) -> &'static str {
+    if classes.is_some_and(|classes| classes.iter().any(|class| class == "Q5")) {
+        "person"
+    } else {
+        statement.object_kind
+    }
+}
+
 /// The item ids named by a claims object's "instance of" (P31) statements.
 fn instance_of(claims: &Value) -> Vec<String> {
     claims["P31"]
@@ -259,7 +288,7 @@ async fn fetch_item(http: &Client, qid: &str) -> Result<ItemData, Failure> {
             ("action", "wbgetentities"),
             ("ids", qid),
             ("props", "claims"),
-            ("languages", "en"),
+            ("languages", "en|mul"),
         ],
     )
     .await?;
@@ -278,12 +307,12 @@ async fn fetch_item(http: &Client, qid: &str) -> Result<ItemData, Failure> {
                 ("action", "wbgetentities"),
                 ("ids", &ids),
                 ("props", "labels|claims"),
-                ("languages", "en"),
+                ("languages", "en|mul"),
             ],
         )
         .await?;
         for (id, entity) in named["entities"].as_object().into_iter().flatten() {
-            if let Some(label) = entity["labels"]["en"]["value"].as_str() {
+            if let Some(label) = english_label(entity) {
                 labels.insert(id.clone(), label.to_owned());
             }
             classes.insert(id.clone(), instance_of(&entity["claims"]));
@@ -340,8 +369,8 @@ async fn submit_for_acceptance(
     }
 }
 
-/// Record one statement of `qid` about `entity_id`. Returns the object entity and whether the
-/// statement was accepted.
+/// Record one statement of `qid` about `entity_id`. Returns the object entity and
+/// whether the statement was accepted.
 async fn record_one(
     database: &Database,
     entity_id: &str,
@@ -355,29 +384,30 @@ async fn record_one(
         .get(&statement.object_qid)
         .cloned()
         .unwrap_or_else(|| statement.object_qid.clone());
+    let kind = object_kind(statement, data.classes.get(&statement.object_qid));
     let object_entity = database
-        .resolve_external_entity(
-            "wikidata_qid",
-            &statement.object_qid,
-            statement.object_kind,
-            &label,
-        )
+        .resolve_external_entity("wikidata_qid", &statement.object_qid, kind, &label)
         .await
         .map_err(retryable)?;
+    if label != statement.object_qid {
+        database
+            .replace_placeholder_name(&object_entity, &statement.object_qid, &label)
+            .await
+            .map_err(retryable)?;
+    }
     if let Some(classes) = data.classes.get(&statement.object_qid) {
         database
             .add_entity_classes(&object_entity, classes)
             .await
             .map_err(retryable)?;
     }
+    let (subject, object) = if statement.inverse {
+        (object_entity.as_str(), entity_id)
+    } else {
+        (entity_id, object_entity.as_str())
+    };
     let recorded = database
-        .record_statement(&spine_statement(
-            entity_id,
-            &object_entity,
-            qid,
-            &label,
-            statement,
-        ))
+        .record_statement(&spine_statement(subject, object, qid, &label, statement))
         .await
         .map_err(retryable)?;
     tally.statements += 1;
@@ -388,6 +418,12 @@ async fn record_one(
         false
     };
     Ok((object_entity, accepted))
+}
+
+/// Whether the walk continues to a statement's object: only to owners (P127, P749), company or
+/// person. A founder does not own the item, and an item owned through P1830 is below, not above.
+fn continues_upward(statement: &Statement) -> bool {
+    statement.predicate == "directly_owns" && !statement.inverse
 }
 
 /// Read one item, record its statements about `entity_id`, and return owner `(entity, qid)` pairs
@@ -420,7 +456,7 @@ async fn read_item(
             record_one(database, entity_id, qid, &data, &statement, tally).await?;
         seen_here += 1;
         accepted_here += i32::from(accepted);
-        if statement.object_kind == "legal_entity" {
+        if continues_upward(&statement) {
             owners.push((object_entity, statement.object_qid.clone()));
         }
     }
@@ -509,18 +545,20 @@ mod tests {
                 { "id": "Q1$C", "mainsnak": { "snaktype": "somevalue" } }
             ],
             "P112": [{ "id": "Q1$D", "mainsnak": { "datavalue": { "value": { "id": "Q20" } } }, "references": [] }],
-            "P31": [{ "id": "Q1$E", "mainsnak": { "datavalue": { "value": { "id": "Q5" } } } }]
+            "P169": [{ "id": "Q1$F", "mainsnak": { "datavalue": { "value": { "id": "Q21" } } }, "references": [{ "snaks": {} }] }],
+            "P31": [{ "id": "Q1$E", "mainsnak": { "datavalue": { "value": { "id": "Q5" } } } }],
+            "P1830": [{ "id": "Q1$G", "mainsnak": { "datavalue": { "value": { "id": "Q30" } } }, "references": [{ "snaks": {} }] }]
         })
     }
 
     #[test]
-    fn only_ownership_founder_and_executive_statements_with_an_item_are_read() {
+    fn only_ownership_and_founder_statements_with_an_item_are_read() {
         let statements = parse_statements(&claims());
         let ids: Vec<_> = statements.iter().map(|s| s.statement_id.as_str()).collect();
         assert_eq!(
             ids,
-            ["Q1$A", "Q1$B", "Q1$D"],
-            "an unknown-value snak and unrelated properties are skipped"
+            ["Q1$A", "Q1$B", "Q1$D", "Q1$G"],
+            "an unknown-value snak, a chief executive and unrelated properties are skipped"
         );
         assert!(statements[0].referenced && !statements[1].referenced);
         assert!(
@@ -533,6 +571,41 @@ mod tests {
         );
         assert!((statements[0].proportion_pct.expect("share") - 51.0).abs() < 1e-9);
         assert_eq!(proportion_pct(&json!({})), None);
+        assert!(statements[3].inverse && !statements[0].inverse);
+    }
+
+    #[test]
+    fn the_walk_continues_only_to_owners() {
+        let statements = parse_statements(&claims());
+        let continues: Vec<bool> = statements.iter().map(super::continues_upward).collect();
+        assert_eq!(
+            continues,
+            [true, true, false, false],
+            "owners continue; a founder and an owned item (P1830) do not"
+        );
+    }
+
+    #[test]
+    fn a_human_owner_is_a_person_and_other_owners_keep_the_property_kind() {
+        let statements = parse_statements(&claims());
+        let human = vec!["Q5".to_owned()];
+        let company = vec!["Q4830453".to_owned()];
+        assert_eq!(super::object_kind(&statements[0], Some(&human)), "person");
+        assert_eq!(
+            super::object_kind(&statements[0], Some(&company)),
+            "legal_entity"
+        );
+        assert_eq!(super::object_kind(&statements[0], None), "legal_entity");
+    }
+
+    #[test]
+    fn labels_fall_back_to_the_language_neutral_name() {
+        let neutral = json!({ "labels": { "mul": { "value": "ARD" } } });
+        let both =
+            json!({ "labels": { "en": { "value": "English" }, "mul": { "value": "Neutral" } } });
+        assert_eq!(super::english_label(&neutral), Some("ARD"));
+        assert_eq!(super::english_label(&both), Some("English"));
+        assert_eq!(super::english_label(&json!({})), None);
     }
 
     #[test]

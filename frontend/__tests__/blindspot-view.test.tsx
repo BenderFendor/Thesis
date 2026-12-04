@@ -110,7 +110,7 @@ const createBlindspotLanes = (lens: BlindspotLens["id"] | undefined): BlindspotL
     cluster_count: 1,
     description: "Lane A",
     id: "pole_a",
-    label: getLaneLabel(lens, "For High Credibility", "For the Left"),
+    label: getLaneLabel(lens, "Missed by high-credibility outlets", "Missed by the left"),
   },
   {
     cluster_count: 1,
@@ -122,7 +122,7 @@ const createBlindspotLanes = (lens: BlindspotLens["id"] | undefined): BlindspotL
     cluster_count: 1,
     description: "Lane B",
     id: "pole_b",
-    label: getLaneLabel(lens, "For Low Credibility", "For the Right"),
+    label: getLaneLabel(lens, "Missed by low-credibility outlets", "Missed by the right"),
   },
 ];
 
@@ -133,6 +133,8 @@ const createSelectedLens = (lens: BlindspotLens["id"] | undefined): BlindspotLen
       description: "Credibility lens",
       id: "credibility",
       label: "Credible vs Uncredible",
+      pole_a_label: "High credibility",
+      pole_b_label: "Low credibility",
       unavailable_reason: null,
     };
   }
@@ -141,6 +143,8 @@ const createSelectedLens = (lens: BlindspotLens["id"] | undefined): BlindspotLen
     description: "Bias lens",
     id: "bias",
     label: "Left vs Right",
+    pole_a_label: "Left",
+    pole_b_label: "Right",
     unavailable_reason: null,
   };
 };
@@ -151,6 +155,8 @@ const AVAILABLE_BLINDSPOT_LENSES: BlindspotLens[] = [
     description: "Bias lens",
     id: "bias",
     label: "Left vs Right",
+    pole_a_label: "Left",
+    pole_b_label: "Right",
     unavailable_reason: null,
   },
   {
@@ -158,6 +164,8 @@ const AVAILABLE_BLINDSPOT_LENSES: BlindspotLens[] = [
     description: "Credibility lens",
     id: "credibility",
     label: "Credible vs Uncredible",
+    pole_a_label: "High credibility",
+    pole_b_label: "Low credibility",
     unavailable_reason: null,
   },
 ];
@@ -212,7 +220,7 @@ const rendersCardsAndSwitchesLenses = async (): Promise<void> => {
     );
   });
   await expectTextCount("Verification push");
-  expect(screen.getAllByText(/For High Credibility/iu).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Missed by high-credibility outlets/iu).length).toBeGreaterThan(0);
 };
 
 const revealsAdditionalLaneCards = async (): Promise<void> => {
@@ -233,6 +241,16 @@ describe("blindspotView", () => {
   it("renders cards and switches lenses", async () => {
     await rendersCardsAndSwitchesLenses();
     expect(fetchBlindspotViewer).toHaveBeenCalledWith(expect.objectContaining({ category: "all" }));
+  });
+
+  it("shows a story under the pole whose outlets covered it least", async () => {
+    renderBlindspot();
+    const heading = await screen.findByRole("heading", { name: "Missed by the left" });
+    const section = heading.closest("section");
+    expect(section).not.toBeNull();
+    expect(section?.textContent).toContain("Campaign rally");
+    const rightSection = screen.getByRole("heading", { name: "Missed by the right" }).closest("section");
+    expect(rightSection?.textContent).not.toContain("Campaign rally");
   });
 
   it("reveals additional lane cards on demand", async () => {

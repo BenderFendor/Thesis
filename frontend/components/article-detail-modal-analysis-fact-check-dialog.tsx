@@ -224,7 +224,7 @@ const ModalFactCheckDialog = ({
 const FactCheckSuggestionItem = ({ suggestion }: Readonly<{ suggestion: string }>) => (
   <li className="flex items-start gap-2">
     <span className="text-cyan-400 mt-1">•</span>
-    <span className="text-gray-300">{suggestion}</span>
+    <span className="text-muted-foreground">{suggestion}</span>
   </li>
 );
 

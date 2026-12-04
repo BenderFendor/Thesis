@@ -49,7 +49,7 @@ const PersonWikiErrorContent = (props: DeepReadonly<{ message: string }>): React
       <ChevronLeft className="h-4 w-4" />
       Back to Intelligence Atlas
     </Link>
-    <div className="mt-16 text-center text-red-400 font-mono text-sm">{props.message}</div>
+    <div className="mt-16 text-center text-status-error font-mono text-sm">{props.message}</div>
   </div>
 );
 

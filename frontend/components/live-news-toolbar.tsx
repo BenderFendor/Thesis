@@ -36,7 +36,7 @@ const LayoutButton = ({ layout, onChange, option }: Readonly<LayoutButtonProps>)
     <button
       type="button"
       onClick={handleClick}
-      className={`rounded-sm px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.15em] transition-colors ${getLayoutButtonClass(layout, option)}`}
+      className={`rounded-sm px-2.5 py-1 font-mono text-xs uppercase tracking-widest transition-colors ${getLayoutButtonClass(layout, option)}`}
     >
       {option}
     </button>
@@ -80,7 +80,7 @@ const MuteButton = ({
     <button
       type="button"
       onClick={handleClick}
-      className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+      className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
       title={label}
     >
       <MuteIcon muted={muted} />
@@ -93,7 +93,7 @@ const ResetButton = ({ onReset }: Readonly<Pick<LiveNewsToolbarProps, "onReset">
   <button
     type="button"
     onClick={onReset}
-    className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+    className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
     title="Reset"
   >
     <RefreshCw className="h-3.5 w-3.5" />
@@ -107,7 +107,7 @@ const AddSourceButton = ({
   <button
     type="button"
     onClick={onAddSource}
-    className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+    className="flex items-center gap-1.5 rounded-sm border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
     title="Add Source"
   >
     <Plus className="h-3.5 w-3.5" />
@@ -141,7 +141,7 @@ export const LiveNewsToolbar = ({
     <div className="flex items-center gap-3">
       <LayoutButtons layout={layout} onLayoutChange={onLayoutChange} />
 
-      <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground/60">
+      <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground/60">
         {activeCount}/{totalCount} channels
       </span>
     </div>

@@ -29,7 +29,8 @@ pub struct ArticleUpsert {
 
 impl Database {
     /// Insert new articles and refresh the feed-owned fields of known ones. Returns the id of
-    /// every URL in `articles`. A later duplicate of a URL within one batch wins.
+    /// every URL in `articles`. A later duplicate of a URL within one batch wins. A known article
+    /// whose source or authors change is marked unparsed, so its byline observations are redone.
     pub async fn upsert_articles(
         &self,
         articles: &[ArticleUpsert],
@@ -64,6 +65,11 @@ impl Database {
                  author_urls = EXCLUDED.author_urls, \
                  tags = EXCLUDED.tags, \
                  mentioned_countries = EXCLUDED.mentioned_countries, \
+                 bylines_parsed_version = CASE \
+                     WHEN articles.source IS DISTINCT FROM EXCLUDED.source \
+                       OR articles.authors IS DISTINCT FROM EXCLUDED.authors \
+                       OR articles.author IS DISTINCT FROM COALESCE(EXCLUDED.author, articles.author) \
+                     THEN NULL ELSE articles.bylines_parsed_version END, \
                  updated_at = (now() AT TIME ZONE 'utc') \
              RETURNING url, id",
         )
@@ -164,5 +170,56 @@ mod tests {
             .await
             .expect("empty")
             .is_empty());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn only_new_or_reattributed_articles_need_their_bylines_parsed(pool: PgPool) {
+        let database = Database { pool };
+        let ids = database
+            .upsert_articles(&[
+                article("https://e.org/same", "T"),
+                article("https://e.org/authors", "T"),
+                article("https://e.org/source", "T"),
+            ])
+            .await
+            .expect("insert");
+        let all: Vec<i32> = ids.values().copied().collect();
+        assert_eq!(
+            database
+                .bylines_needing_parse_among(&all, 3)
+                .await
+                .expect("needing")
+                .len(),
+            3,
+            "new articles need parsing"
+        );
+        database.mark_bylines_parsed(&all, 3).await.expect("mark");
+
+        let mut reattributed = article("https://e.org/authors", "Retitled");
+        reattributed.authors = vec!["C. Editor".to_owned()];
+        let mut moved = article("https://e.org/source", "T");
+        moved.source = "Other Wire".to_owned();
+        let mut unchanged = article("https://e.org/same", "Retitled");
+        unchanged.author = None;
+        database
+            .upsert_articles(&[unchanged, reattributed, moved])
+            .await
+            .expect("refresh");
+        let mut expected = vec![ids["https://e.org/authors"], ids["https://e.org/source"]];
+        expected.sort_unstable();
+        assert_eq!(
+            database
+                .bylines_needing_parse_among(&all, 3)
+                .await
+                .expect("needing"),
+            expected
+        );
+        assert_eq!(
+            database
+                .bylines_needing_parse_among(&[ids["https://e.org/same"]], 4)
+                .await
+                .expect("newer parser"),
+            vec![ids["https://e.org/same"]]
+        );
     }
 }

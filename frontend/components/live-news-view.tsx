@@ -215,7 +215,7 @@ const useEscapeToCloseFullscreen = (
 
 const DesktopRequiredMessage = () => (
   <div className="flex h-[60vh] w-full items-center justify-center space-y-3 px-6 text-center">
-    <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground/50">
+    <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground/50">
       Desktop Required
     </span>
     <p className="mx-auto max-w-xs font-serif text-sm leading-relaxed text-foreground/60">
@@ -227,7 +227,7 @@ const DesktopRequiredMessage = () => (
 
 const LiveNewsEmptyState = () => (
   <div className="flex flex-1 items-center justify-center space-y-2 text-center">
-    <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground/50">
+    <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground/50">
       No sources enabled
     </span>
     <p className="font-serif text-sm text-foreground/50">Use the toolbar to add sources.</p>

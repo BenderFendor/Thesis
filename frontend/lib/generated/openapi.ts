@@ -1237,6 +1237,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wiki/profiles/entities/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_entity_profile_api_wiki_profiles_entities__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiki/profiles/sources/{source_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_source_profile_api_wiki_profiles_sources__source_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wiki/reporters": {
         parameters: {
             query?: never;
@@ -3769,6 +3801,8 @@ export interface components {
             description: string;
             id: components["schemas"]["BlindspotLensId"];
             label: string;
+            pole_a_label: string;
+            pole_b_label: string;
             unavailable_reason?: string | null;
         };
         BlindspotPreviewArticleResponse: {
@@ -4203,6 +4237,29 @@ export interface components {
             entity_name: string;
             funders: components["schemas"]["FunderDisclosure"][];
             unavailable: components["schemas"]["UnavailableSignal"][];
+        };
+        EntityProfile: {
+            description?: string | null;
+            entity_id: string;
+            facts: components["schemas"]["EntityProfileFact"][];
+            fetched_at: string;
+            image?: null | components["schemas"]["EntityProfileImage"];
+            official_website?: string | null;
+            qid: string;
+            wikidata_url: string;
+            wikipedia_extract?: string | null;
+            wikipedia_url?: string | null;
+        };
+        EntityProfileFact: {
+            label: string;
+            values: string[];
+        };
+        /** @description A Commons image, hotlinked, with the credit Commons asks reusers to show. */
+        EntityProfileImage: {
+            artist?: string | null;
+            license?: string | null;
+            page_url?: string | null;
+            thumb_url: string;
         };
         EvidenceClaimRecord: {
             asserted_by: string;
@@ -5589,6 +5646,11 @@ export interface components {
             organization?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * @description Evidence entity for this outlet, keyed by its catalog key; absent until the publication
+             *     entities job has created it. Funders, ownership and Atlas details are looked up by it.
+             */
+            outlet_entity_id?: string | null;
             overview?: string | null;
             /** @default [] */
             ownership_chain: components["schemas"]["WikiFreeFormObjectSchema"][];
@@ -8358,6 +8420,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_entity_profile_api_wiki_profiles_entities__entity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Evidence entity id, bare or as an Atlas id */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityProfile"];
+                };
+            };
+            /** @description No profile read yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_source_profile_api_wiki_profiles_sources__source_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Catalog source name */
+                source_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityProfile"];
+                };
+            };
+            /** @description No profile read yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

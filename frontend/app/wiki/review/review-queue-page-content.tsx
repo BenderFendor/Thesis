@@ -197,7 +197,7 @@ const QueueNextPageError = (props: DeepReadonly<{ error: Error | null; isError: 
   if (props.error instanceof Error) {
     message = props.error.message;
   }
-  return <p className="mt-2 text-xs text-amber-100" role="alert">Could not load the next page: {message}</p>;
+  return <p className="mt-2 text-xs text-status-warn" role="alert">Could not load the next page: {message}</p>;
 };
 
 const LoadNextPageButton = (props: DeepReadonly<{ disabled: boolean; onClick: () => void }>) => (
@@ -209,7 +209,7 @@ const LoadNextPageButton = (props: DeepReadonly<{ disabled: boolean; onClick: ()
 
 const QueueNavigation = (props: DeepReadonly<{ actions: ReviewQueuePageActions; state: ReviewQueueState }>) => (
   <section className="rounded-xl border border-white/10 bg-black/20 p-4">
-    <h2 className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Queue navigation</h2>
+    <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Queue navigation</h2>
     <QueueLoadedCount count={props.state.items.length} />
     <QueueNextPageError error={props.state.queue.error} isError={props.state.queue.isFetchNextPageError} />
     <LoadNextPageButton
@@ -221,7 +221,7 @@ const QueueNavigation = (props: DeepReadonly<{ actions: ReviewQueuePageActions; 
 
 const ReviewSafeguards = () => (
   <section className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs leading-5 text-muted-foreground">
-    <h2 className="font-mono text-[10px] uppercase tracking-widest">Review safeguards</h2>
+    <h2 className="font-mono text-xs uppercase tracking-widest">Review safeguards</h2>
     <p className="mt-2">A decision is submitted only for the selected queue item. Accepting identity matches requires choosing a returned candidate. Claim policy-gate failures are displayed from the API response; evidence attachments are fetched and snapshotted before being linked.</p>
   </section>
 );

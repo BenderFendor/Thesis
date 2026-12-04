@@ -2,6 +2,8 @@ import type { ReactElement } from "react";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { GlobalNavigation } from "@/components/global-navigation";
+import { SourceProfileHeader } from "@/features/wiki/ui/entity-profile-header";
+import { SourceWikiCoverage } from "./source-wiki-coverage";
 import { SourcePageBody } from "./source-wiki-panels";
 import { SourceSidebar } from "./source-wiki-sidebar";
 import type {
@@ -79,10 +81,10 @@ const SourceWikiErrorContent = (
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-        <span className="font-mono text-[10px] tracking-widest uppercase">Back to source wiki</span>
+        <span className="font-mono text-xs tracking-widest uppercase">Back to source wiki</span>
       </Link>
     )}
-    <div className="mt-16 text-center text-red-400 font-mono" role="alert">{props.message}</div>
+    <div className="mt-16 text-center text-status-error font-mono" role="alert">{props.message}</div>
   </div>
 );
 
@@ -137,7 +139,9 @@ const SourceWikiMain = (props: SourceWikiReadyProps): ReactElement => (
       outletEntityId={props.outletEntityId}
       research={props.research}
     />
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-5">
+      <SourceProfileHeader sourceName={props.data.name} />
+      {!props.embedded && <SourceWikiCoverage sourceName={props.data.name} />}
       <SourcePageBody
         data={props.data}
         fundingAndBias={props.fundingAndBias}

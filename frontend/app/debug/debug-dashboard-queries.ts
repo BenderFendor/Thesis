@@ -262,4 +262,7 @@ const useDebugQueries = (options: DebugQueryOptions) => ({
   ...useTabDebugQueries(options),
 });
 
-export { fetchDebugLogLevel, fetchDebugSystemStatus, parseDebugResponse, useDebugQueries };
+export {
+  parseDebugResponse,
+  useDebugQueries,
+};

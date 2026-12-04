@@ -56,6 +56,15 @@
   --news-bg-primary: var(--background);
   --news-bg-secondary: #fbf7ef;
   --news-card-bg: var(--card);
+
+  /* Status and perspective roles. Text use needs 4.5:1 against --background. */
+  --status-ok: #276b4a;
+  --status-warn: #855a0c;
+  --status-error: #b8322a;
+  --status-info: #2f679e;
+  --bias-left: #2f679e;
+  --bias-center: #6f6557;
+  --bias-right: #b8322a;
 }
 
 .dark {
@@ -98,6 +107,14 @@
   --news-bg-primary: var(--background);
   --news-bg-secondary: #0a0a0a;
   --news-card-bg: var(--card);
+
+  --status-ok: #5cbf8e;
+  --status-warn: #e0b04f;
+  --status-error: #f0675c;
+  --status-info: #79aee3;
+  --bias-left: #79aee3;
+  --bias-center: #a89c8a;
+  --bias-right: #f0675c;
 }
 
 @theme inline {
@@ -124,6 +141,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-status-ok: var(--status-ok);
+  --color-status-warn: var(--status-warn);
+  --color-status-error: var(--status-error);
+  --color-status-info: var(--status-info);
+  --color-bias-left: var(--bias-left);
+  --color-bias-center: var(--bias-center);
+  --color-bias-right: var(--bias-right);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);

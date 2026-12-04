@@ -20,7 +20,7 @@ const ArticleHeaderSourceBadge = ({ source }: Readonly<{ source: string }>) => (
   <div className="absolute top-3 left-3">
     <Badge
       variant="outline"
-      className="text-[10px] font-semibold px-2 py-0.5 bg-black/70 text-white border-white/30 uppercase tracking-wider"
+      className="text-xs font-semibold px-2 py-0.5 bg-black/70 text-white border-white/30 uppercase tracking-wider"
     >
       {source}
     </Badge>
@@ -56,9 +56,7 @@ const ArticleHeaderMetadata = ({ article, onClose }: Readonly<ArticleHeaderProps
   return (
     <div className="flex items-center gap-3 text-sm text-muted-foreground">
       <Link
-        href={`/source/${encodeURIComponent(
-          article.source.toLowerCase().replaceAll(/\s+/gu, "-"),
-        )}`}
+        href={`/wiki/source/${encodeURIComponent(article.source)}`}
         className="font-medium hover:text-primary transition-colors"
         onClick={handleSourceClick}
       >
@@ -82,16 +80,16 @@ const ArticleTabHeader = ({ article, onClose }: Readonly<ArticleHeaderProps>) =>
 
 const ArticleGdeltBadges = ({ context }: Readonly<{ context: GdeltContextLike }>) => (
   <div className="mt-3 flex flex-wrap items-center gap-2">
-    <Badge variant="outline" className="border-border/60 text-[10px] uppercase tracking-[0.18em]">
+    <Badge variant="outline" className="border-border/60 text-xs uppercase tracking-widest">
       {getCameoSummary(context) ?? "GDELT"}
     </Badge>
     {context.tone_delta_vs_cluster !== undefined && context.tone_delta_vs_cluster !== null && (
       <Badge
-        className={`text-[10px] uppercase tracking-[0.18em] ${(() => {
+        className={`text-xs uppercase tracking-widest ${(() => {
           if (context.tone_delta_vs_cluster >= 0) {
-            return "bg-emerald-500/15 text-emerald-300";
+            return "bg-status-ok/15 text-status-ok";
           }
-          return "bg-red-500/15 text-red-300";
+          return "bg-status-error/15 text-status-error";
         })()}`}
       >
         Tone {formatSignedNumber(context.tone_delta_vs_cluster, 2)}

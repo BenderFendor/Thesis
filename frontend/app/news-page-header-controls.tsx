@@ -1,14 +1,6 @@
 import { useCallback } from "react";
 import { cn } from "@/lib/utils";
-import type { ViewMode } from "@/components/global-navigation";
-import { getViewFromEvent, MOBILE_VIEW_OPTIONS } from "@/app/news-page-model";
-import type { CategoryOption, SelectChangeEvent, ViewDataEvent } from "@/app/news-page-model";
-
-interface MobileViewTabsProps {
-  readonly currentView: ViewMode;
-  readonly onViewChange: (view: ViewMode) => void;
-  readonly onViewPreload: (view: ViewMode) => void;
-}
+import type { CategoryOption, SelectChangeEvent } from "@/app/news-page-model";
 
 interface CategorySelectProps {
   readonly categories: readonly CategoryOption[];
@@ -23,13 +15,6 @@ interface SortSelectProps {
   readonly sortValue: string;
   readonly onSortModeChange: (value: string) => void;
 }
-
-const getViewButtonClass = (currentView: ViewMode, view: ViewMode): string => {
-  if (currentView === view) {
-    return "border-primary text-foreground";
-  }
-  return "border-transparent text-muted-foreground/70";
-};
 
 const getSelectPaddingClass = (isGlobeView: boolean): string => {
   if (isGlobeView) {
@@ -66,54 +51,6 @@ const getSortOptions = (isTopicMode: boolean) => {
   );
 };
 
-const MobileViewTabs = (props: Readonly<MobileViewTabsProps>) => {
-  const { currentView, onViewChange, onViewPreload } = props;
-  const handlePreload = useCallback(
-    (event: ViewDataEvent) => {
-      const view = getViewFromEvent(event);
-      if (view) {
-        onViewPreload(view);
-      }
-    },
-    [onViewPreload],
-  );
-  const handleChange = useCallback(
-    (event: ViewDataEvent) => {
-      const view = getViewFromEvent(event);
-      if (view) {
-        onViewChange(view);
-      }
-    },
-    [onViewChange],
-  );
-  return (
-    <nav
-      aria-label="Mobile view tabs"
-      className={cn(
-        "flex items-center justify-center gap-5 overflow-x-auto px-1 py-0.5 no-scrollbar lg:hidden",
-        "order-first -mb-1 justify-start pr-24",
-      )}
-    >
-      {MOBILE_VIEW_OPTIONS.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          data-view={option.value}
-          onFocus={handlePreload}
-          onPointerEnter={handlePreload}
-          onClick={handleChange}
-          className={cn(
-            "shrink-0 border-b px-0.5 pb-1 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors",
-            getViewButtonClass(currentView, option.value),
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </nav>
-  );
-};
-
 const CategorySelect = (props: Readonly<CategorySelectProps>) => {
   const { categories, activeCategory, onCategoryChange, isGlobeView } = props;
   const handleChange = useCallback(
@@ -131,7 +68,7 @@ const CategorySelect = (props: Readonly<CategorySelectProps>) => {
     >
       <span
         className={cn(
-          "px-1.5 text-[8px] font-mono uppercase tracking-widest text-muted-foreground/40 sm:px-2",
+          "px-1.5 text-xs font-mono uppercase tracking-widest text-muted-foreground/40 sm:px-2",
           isGlobeView && "sr-only sm:not-sr-only",
         )}
       >
@@ -141,7 +78,7 @@ const CategorySelect = (props: Readonly<CategorySelectProps>) => {
         value={activeCategory}
         onChange={handleChange}
         className={cn(
-          "min-w-0 flex-1 cursor-pointer border-none bg-transparent px-1 font-mono text-[9px] uppercase tracking-widest text-foreground/80 focus:ring-0 sm:px-2",
+          "min-w-0 flex-1 cursor-pointer border-none bg-transparent px-1 font-mono text-xs uppercase tracking-widest text-foreground/80 focus:ring-0 sm:px-2",
           getSelectPaddingClass(isGlobeView),
         )}
       >
@@ -172,7 +109,7 @@ const SortSelect = (props: Readonly<SortSelectProps>) => {
     >
       <span
         className={cn(
-          "px-1.5 text-[8px] font-mono uppercase tracking-widest text-muted-foreground/40 sm:px-2",
+          "px-1.5 text-xs font-mono uppercase tracking-widest text-muted-foreground/40 sm:px-2",
           isGlobeView && "sr-only sm:not-sr-only",
         )}
       >
@@ -182,7 +119,7 @@ const SortSelect = (props: Readonly<SortSelectProps>) => {
         value={sortValue}
         onChange={handleChange}
         className={cn(
-          "min-w-0 flex-1 cursor-pointer border-none bg-transparent px-1 font-mono text-[9px] uppercase tracking-widest text-foreground/80 focus:ring-0 sm:px-2",
+          "min-w-0 flex-1 cursor-pointer border-none bg-transparent px-1 font-mono text-xs uppercase tracking-widest text-foreground/80 focus:ring-0 sm:px-2",
           getSelectPaddingClass(isGlobeView),
         )}
       >
@@ -194,6 +131,5 @@ const SortSelect = (props: Readonly<SortSelectProps>) => {
 
 export {
   CategorySelect,
-  MobileViewTabs,
   SortSelect,
 };

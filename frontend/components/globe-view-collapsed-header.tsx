@@ -96,7 +96,7 @@ const CollapsedPanelLatestArticle = (props: Readonly<CollapsedPanelLatestArticle
     return null;
   }
   return (
-    <div className="text-[10px] uppercase tracking-widest text-muted-foreground/60">
+    <div className="text-xs uppercase tracking-widest text-muted-foreground/60">
       Latest: {formatArticleDateTime(props.latestArticle)}
     </div>
   );
@@ -126,7 +126,7 @@ const CollapsedPanelFocusMetrics = (props: Readonly<CollapsedPanelHeaderPartProp
 
 const CollapsedPanelFocusSummary = (props: Readonly<CollapsedPanelHeaderPartProps>) => (
   <div>
-    <p className="text-[10px] font-mono uppercase tracking-[0.3em] text-muted-foreground">Focus</p>
+    <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Focus</p>
     <h3 className="mt-1 mb-1 font-serif text-2xl text-foreground lg:text-3xl xl:text-4xl">
       {props.header.focusLabel}
     </h3>
@@ -179,7 +179,7 @@ const CollapsedPanelCountryActions = (props: Readonly<CollapsedPanelCountryActio
       variant="outline"
       size="sm"
       onClick={props.onExpandFocus}
-      className="hidden rounded-full border-white/10 bg-transparent px-3 text-[10px] hover:bg-white/5 lg:flex h-8"
+      className="hidden rounded-full border-white/10 bg-transparent px-3 text-xs hover:bg-white/5 lg:flex h-8"
     >
       <ChevronDown className="mr-1.5 h-3 w-3 rotate-180" />
       Expand Focus
@@ -237,7 +237,7 @@ const CollapsedPanelSourceBadges = (props: Readonly<CollapsedPanelHeaderPartProp
         <Badge
           key={source.name}
           variant="outline"
-          className="rounded-full border-white/10 bg-white/5 px-3 py-1 text-[9px] uppercase tracking-wide"
+          className="rounded-full border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-wide"
         >
           {source.name} · {source.count}
         </Badge>
@@ -250,19 +250,19 @@ const CollapsedPanelTabList = () => (
   <TabsList className="grid w-full grid-cols-3 rounded-full border border-white/10 bg-black/20 p-1 h-auto">
     <TabsTrigger
       value="briefing"
-      className="rounded-full text-[9px] sm:text-[10px] uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+      className="rounded-full text-xs uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
     >
       Briefing
     </TabsTrigger>
     <TabsTrigger
       value="intelligence"
-      className="rounded-full text-[9px] sm:text-[10px] uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+      className="rounded-full text-xs uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
     >
       Intel
     </TabsTrigger>
     <TabsTrigger
       value="sources"
-      className="rounded-full text-[9px] sm:text-[10px] uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+      className="rounded-full text-xs uppercase tracking-widest data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
     >
       Sources
     </TabsTrigger>
@@ -301,7 +301,7 @@ const CollapsedPanelLightingControls = (props: Readonly<CollapsedPanelHeaderPart
         type="button"
         onClick={handleSetAllLit}
         className={cn(
-          "rounded-full border border-white/10 px-3 py-2 text-[9px] font-mono uppercase tracking-[0.16em]",
+          "rounded-full border border-white/10 px-3 py-2 text-xs font-mono uppercase tracking-widest",
           collapsedLightingClassName(header.lightingMode, "all-lit"),
         )}
       >
@@ -311,7 +311,7 @@ const CollapsedPanelLightingControls = (props: Readonly<CollapsedPanelHeaderPart
         type="button"
         onClick={handleSetDayNight}
         className={cn(
-          "rounded-full border border-white/10 px-3 py-2 text-[9px] font-mono uppercase tracking-[0.16em]",
+          "rounded-full border border-white/10 px-3 py-2 text-xs font-mono uppercase tracking-widest",
           collapsedLightingClassName(header.lightingMode, "day-night"),
         )}
       >

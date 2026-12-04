@@ -12,13 +12,19 @@ const OrganizationProfilePage = () => {
   }
   return params.id;
 })();
-  const entityId = (() => {
+  const evidenceEntityId = (() => {
   if (hasText(rawId)) {
-    return `organization:${decodeURIComponent(rawId)}`;
+    return decodeURIComponent(rawId);
   }
   return "";
 })();
-  return <OrganizationWikiView entityId={entityId} />;
+  const entityId = (() => {
+  if (hasText(evidenceEntityId)) {
+    return `organization:${evidenceEntityId}`;
+  }
+  return "";
+})();
+  return <OrganizationWikiView entityId={entityId} evidenceEntityId={evidenceEntityId} />;
 };
 
 export default OrganizationProfilePage;

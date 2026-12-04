@@ -1273,3 +1273,20 @@ Category sentinels need the explicit shared predicate. Google News queries may
 repeat `q`; inspect every decoded value and keep the captured site-token grammar,
 including punctuation boundaries. Use regex matches as values, not byte offsets
 into an original string after Unicode case conversion.
+
+LittleSis relationship direction depends on the category. Ownership (10):
+entity1 owns entity2. Hierarchy (11): entity1 is the child, entity2 the parent.
+Donation (5): entity1 gave to entity2. Read the `description` sentence on real
+rows before mapping a new category. The bulk files are one JSON array per file
+(JSON:API records with `attributes`); stream them with a serde `SeqAccess`
+visitor instead of loading 1.9 million records.
+
+`/news/index` and `/news/page` filter `sources` by catalog name (`CNN`), not by
+catalog id (`cnn`). A request with ids returns `total: 0` and no error, so an
+empty source feed looks like missing data. Key per-source article queries by
+name, and resolve ids through the shared `["all-sources"]` query when a route
+only has the id.
+
+`Button asChild` passes its classes to its direct child. If that child is a
+wrapper component that does not forward `className`, the button styling is
+dropped silently. Style links with `buttonVariants(...)` on the anchor itself.

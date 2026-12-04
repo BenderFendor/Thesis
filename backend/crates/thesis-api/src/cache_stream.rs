@@ -16,7 +16,7 @@
 //! and cache-refresh SSE operations use the same in-band error convention,
 //! while the updates stream emits only locally published invalidations.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::convert::Infallible;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -135,8 +135,8 @@ impl CacheSnapshot {
         }
     }
 
-    fn is_fresh_for(&self, category: Option<&str>) -> bool {
-        self.cache_age_seconds < 120.0 && !self.filtered_articles(category).is_empty()
+    fn is_fresh_for(&self, category: Option<&str>, now: &str) -> bool {
+        self.age_at(now) < 120.0 && !self.filtered_articles(category).is_empty()
     }
 
     fn category_breakdown(&self) -> BTreeMap<String, i64> {
@@ -681,6 +681,24 @@ impl CacheStreamState {
                 .and_then(|id| images.get(&id))
             {
                 article["image"] = Value::String(image.clone());
+            }
+        }
+    }
+
+    /// Write stored row ids, keyed by article link, into the current snapshot. A refresh or image
+    /// backfill committed while the ids were being stored is kept, not replaced.
+    pub fn assign_article_ids(&self, ids: &HashMap<String, i32>) {
+        if ids.is_empty() {
+            return;
+        }
+        let mut inner = self.inner.lock().expect("cache state lock");
+        for article in &mut Arc::make_mut(&mut inner.cache).articles {
+            if let Some(&id) = article
+                .get("link")
+                .and_then(Value::as_str)
+                .and_then(|link| ids.get(link.trim()))
+            {
+                article["id"] = json!(id);
             }
         }
     }
@@ -1360,6 +1378,8 @@ fn news_initial_frames(
     active_streams: u32,
 ) -> (Vec<SseFrame>, bool) {
     let snapshot = state.snapshot();
+    let now = state.clock.timestamp();
+    let cache_age_seconds = snapshot.age_at(&now);
     let articles = snapshot.filtered_articles(parameters.category.as_deref());
     let article_count = articles.len();
     let mut frames = Vec::new();
@@ -1369,7 +1389,7 @@ fn news_initial_frames(
             "stream_id": stream_id,
             "articles": articles,
             "source_stats": snapshot.source_stats.as_slice(),
-            "cache_age_seconds": snapshot.cache_age_seconds,
+            "cache_age_seconds": cache_age_seconds,
             "message": format!("Loaded {article_count} cached articles instantly"),
             "timestamp": state.clock.timestamp(),
         })));
@@ -1382,13 +1402,13 @@ fn news_initial_frames(
         "active_streams": active_streams,
     })));
     let cache_is_fresh =
-        parameters.use_cache && snapshot.is_fresh_for(parameters.category.as_deref());
+        parameters.use_cache && snapshot.is_fresh_for(parameters.category.as_deref(), &now);
     if cache_is_fresh {
         frames.push(SseFrame::data(json!({
             "status": "complete",
             "stream_id": stream_id,
             "message": "Used fresh cached data",
-            "cache_age_seconds": snapshot.cache_age_seconds,
+            "cache_age_seconds": cache_age_seconds,
             "timestamp": state.clock.timestamp(),
         })));
     }
@@ -1796,7 +1816,7 @@ mod tests {
     use axum::response::Response;
     use axum::Router;
     use serde_json::{json, Value};
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, HashMap};
     use std::future::poll_fn;
     use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -2378,13 +2398,44 @@ mod tests {
         assert!(next_chunk(&mut body).await.is_none());
     }
 
+    /// A committed snapshot as the server holds it: stored age 0, real update time.
+    fn snapshot_updated_at(last_updated: &str) -> CacheSnapshot {
+        let fixture = fixture_snapshot();
+        CacheSnapshot::new(fixture.articles, fixture.source_stats, 0.0, last_updated)
+    }
+
+    #[tokio::test]
+    async fn stale_news_cache_reports_its_age_and_launches_live_sources() {
+        let provider = Arc::new(HeldNewsProvider::new(1));
+        let state = CacheStreamState::new()
+            .with_news_provider(provider.clone())
+            .with_clock(Arc::new(FixedClock));
+        state.replace_cache(snapshot_updated_at("2026-09-18T12:00:00+00:00"));
+        let app = app(state);
+        let response = request(&app, Method::GET, "/news/stream").await;
+        let mut body = response.into_body();
+
+        let (_, initial) = next_event(&mut body).await;
+        let (_, starting) = next_event(&mut body).await;
+        assert_eq!(initial["status"], "initial");
+        assert_eq!(initial["cache_age_seconds"], 7.0 * 24.0 * 3600.0);
+        assert_eq!(starting["status"], "starting");
+        provider
+            .observer()
+            .complete()
+            .expect("news completion accepted");
+        let (_, complete) = next_event(&mut body).await;
+        assert_eq!(complete["status"], "complete");
+        assert_ne!(complete["message"], "Used fresh cached data");
+    }
+
     #[tokio::test]
     async fn fresh_news_cache_completes_without_launching_live_sources() {
         let provider = Arc::new(HeldNewsProvider::new(1));
         let state = CacheStreamState::new()
             .with_news_provider(provider.clone())
             .with_clock(Arc::new(FixedClock));
-        state.replace_cache(fixture_snapshot());
+        state.replace_cache(snapshot_updated_at("2026-09-25T11:59:45+00:00"));
         let app = app(state);
         let response = request(&app, Method::GET, "/news/stream").await;
         let mut body = response.into_body();
@@ -2590,5 +2641,34 @@ mod tests {
         assert_eq!(current.articles[1], prior.articles[1]);
         assert_eq!(prior.articles[0]["image"], Value::Null);
         assert_eq!(current.last_updated, prior.last_updated);
+    }
+
+    #[test]
+    fn stored_ids_land_on_the_newer_snapshot_committed_while_storing() {
+        let state = CacheStreamState::new();
+        state.replace_cache(CacheSnapshot::new(
+            vec![json!({"link": "https://e.org/a", "title": "Old"})],
+            Vec::new(),
+            0.0,
+            "2026-10-19T12:00:00Z",
+        ));
+        let stored = state.snapshot();
+        state.replace_cache(CacheSnapshot::new(
+            vec![
+                json!({"link": "https://e.org/a", "title": "New"}),
+                json!({"link": "https://e.org/b", "title": "Unstored"}),
+            ],
+            vec![json!({"name": "Wire"})],
+            0.0,
+            "2026-10-19T12:05:00Z",
+        ));
+        state.assign_article_ids(&HashMap::from([("https://e.org/a".to_owned(), 41)]));
+        let current = state.snapshot();
+        assert_eq!(stored.articles[0].get("id"), None);
+        assert_eq!(current.articles[0]["id"], 41);
+        assert_eq!(current.articles[0]["title"], "New");
+        assert_eq!(current.articles[1].get("id"), None);
+        assert_eq!(current.source_stats.len(), 1);
+        assert_eq!(current.last_updated, "2026-10-19T12:05:00Z");
     }
 }

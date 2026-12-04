@@ -9,8 +9,6 @@ import type { DeepReadonly } from "@/lib/deep-readonly";
 import { api } from "./api";
 import { z } from "zod";
 
-type ConfidenceLevel = "high" | "medium" | "low" | "very_low";
-
 // --- API Functions ---
 
 const VerificationSourceSchema = z
@@ -81,94 +79,7 @@ const verifyResearch = async (
   signal,
  });
 
-// --- Helpers ---
-
-/**
- * @param {ConfidenceLevel} level Confidence level.
- * @returns {string} Display color class.
- */
-const getConfidenceColor = (level: ConfidenceLevel): string => {
- switch (level) {
-  case "high": {
-   return "text-green-600 dark:text-green-400";
-  }
-  case "medium": {
-   return "text-yellow-600 dark:text-yellow-400";
-  }
-  case "low": {
-   return "text-orange-600 dark:text-orange-400";
-  }
-  case "very_low": {
-   return "text-red-600 dark:text-red-400";
-  }
-  default: {
-   return "text-gray-600 dark:text-gray-400";
-  }
- }
-};
-
-/**
- * @param {ConfidenceLevel} level Confidence level.
- * @returns {string} Display background class.
- */
-const getConfidenceBgColor = (level: ConfidenceLevel): string => {
- switch (level) {
-  case "high": {
-   return "bg-green-500/15 border-green-500/40";
-  }
-  case "medium": {
-   return "bg-yellow-500/15 border-yellow-500/40";
-  }
-  case "low": {
-   return "bg-orange-500/15 border-orange-500/40";
-  }
-  case "very_low": {
-   return "bg-red-500/15 border-red-500/40";
-  }
-  default: {
-   return "bg-gray-500/15 border-gray-500/40";
-  }
- }
-};
-
-/**
- * @param {ConfidenceLevel} level Confidence level.
- * @returns {string} Display label.
- */
-const getConfidenceLabel = (level: ConfidenceLevel): string => {
- switch (level) {
-  case "high": {
-   return "High";
-  }
-  case "medium": {
-   return "Medium";
-  }
-  case "low": {
-   return "Low";
-  }
-  case "very_low": {
-   return "Very Low";
-  }
-  default: {
-   return "Unknown";
-  }
- }
-};
-
-/**
- * @param {number} confidence Confidence from zero to one.
- * @returns {string} Percentage text.
- */
-const formatConfidence = (confidence: number): string => `${Math.round(confidence * 100)}%`;
-
-export {
- verifyResearch,
- getConfidenceColor,
- getConfidenceBgColor,
- getConfidenceLabel,
- formatConfidence,
-};
-export type { ConfidenceLevel };
+export { verifyResearch };
 export type {
  SourceInfo,
  VerifiedClaim,

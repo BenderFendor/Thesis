@@ -78,7 +78,7 @@ const useBlindspotData = (
     () => createLaneMap(query.data?.lanes ?? [], sortedCards),
     [query.data, sortedCards],
   );
-  const poleLabels = useMemo(() => getPoleLabels(query.data?.lanes), [query.data]);
+  const poleLabels = useMemo(() => getPoleLabels(query.data?.selected_lens), [query.data]);
   return {
     data: query.data,
     error: query.error,
@@ -152,6 +152,7 @@ const BlindspotLaneContent = (
   if (props.data.selected_lens.available) {
     return (
       <BlindspotLaneSections
+        lanes={props.data.lanes}
         expandedLanes={props.expandedLanes}
         laneMap={props.laneMap}
         onExpandLane={props.onExpandLane}

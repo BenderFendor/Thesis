@@ -35,8 +35,8 @@ const DashboardHeader = (props: DashboardHeaderProps) => (
 );
 
 const DashboardError = (props: Readonly<{ message: string }>) => (
-  <Card className="border-red-500/30 bg-red-500/10 bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg">
-    <CardContent className="py-4 text-sm text-red-600 dark:text-red-400">
+  <Card className="border-status-error/30 bg-status-error/10 bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg">
+    <CardContent className="py-4 text-sm text-status-error">
       {props.message}
     </CardContent>
   </Card>

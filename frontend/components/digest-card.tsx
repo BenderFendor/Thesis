@@ -73,7 +73,7 @@ const DIGEST_PREVIEW_LIMIT = 3,
       <div className="space-y-1">
         <DigestTitle />
       </div>
-      <span className="text-[11px] text-muted-foreground">{digest.digest_items.length} items</span>
+      <span className="text-xs text-muted-foreground">{digest.digest_items.length} items</span>
     </div>
   ),
   DigestItems = ({ items }: Readonly<DigestItemsProps>) => {
@@ -92,7 +92,7 @@ const DIGEST_PREVIEW_LIMIT = 3,
             className="block rounded-md border border-border/50 bg-background/40 px-3 py-2 hover:border-primary/50"
           >
             <div className="text-sm font-medium text-foreground truncate">{item.article_title}</div>
-            <div className="text-[11px] text-muted-foreground">{item.article_source}</div>
+            <div className="text-xs text-muted-foreground">{item.article_source}</div>
           </Link>
         ))}
       </div>
@@ -173,7 +173,7 @@ const DIGEST_PREVIEW_LIMIT = 3,
   ),
   DigestTitle = () => (
     <>
-      <span className="block text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
+      <span className="block text-xs uppercase tracking-widest text-muted-foreground">
         Reading Digest
       </span>
       <h3 className="flex items-center gap-2 font-semibold text-base text-foreground">

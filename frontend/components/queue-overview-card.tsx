@@ -39,7 +39,7 @@ const QueueOverviewCard = () => {
     return <QueueOverviewContent overview={overview} />;
   },
   QueueOverviewContent = ({ overview }: Readonly<{ overview: Readonly<QueueOverview> }>) => (
-    <Card className="space-y-3 p-4 bg-gradient-to-br from-primary/10 to-amber-500/10 dark:from-gray-900 dark:to-gray-800 border-primary/30 dark:border-gray-700">
+    <Card className="space-y-3 p-4 bg-gradient-to-br from-primary/10 to-amber-500/10 dark:from-gray-900 dark:to-gray-800 border-primary/30 dark:border-border">
       <QueueOverviewHeader />
       <QueueOverviewStats overview={overview} />
       <QueueOverviewSummary overview={overview} />
@@ -52,10 +52,10 @@ const QueueOverviewCard = () => {
     </div>
   ),
   QueueOverviewLoading = () => (
-    <Card className="p-4 bg-gray-50 dark:bg-gray-900">
+    <Card className="p-4 bg-muted">
       <div className="animate-pulse space-y-2">
-        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2" />
-        <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-full" />
+        <div className="h-4 bg-muted rounded w-1/2" />
+        <div className="h-3 bg-muted rounded w-full" />
       </div>
     </Card>
   ),
@@ -65,20 +65,20 @@ const QueueOverviewCard = () => {
       <QueueStat
         label="Completed"
         value={overview.completed_count}
-        valueClassName="text-green-600"
+        valueClassName="text-status-ok"
       />
       <QueueReadTime value={overview.estimated_total_read_time_minutes} />
     </div>
   ),
   QueueOverviewSummary = ({ overview }: Readonly<{ overview: Readonly<QueueOverview> }>) => (
-    <div className="text-xs text-gray-600 dark:text-gray-400 pt-2 border-t border-gray-200 dark:border-gray-700">
+    <div className="text-xs text-muted-foreground pt-2 border-t border-border">
       <p>
         Daily: {overview.daily_items} • Permanent: {overview.permanent_items}
       </p>
     </div>
   ),
   QueueReadTime = ({ value }: Readonly<QueueReadTimeProps>) => (
-    <div className="col-span-2 bg-white dark:bg-gray-800 rounded p-3">
+    <div className="col-span-2 bg-white dark:bg-muted rounded p-3">
       <div className="flex items-center gap-2">
         <Clock className="w-4 h-4 text-orange-600 dark:text-orange-400" />
         <QueueReadTimeValue value={value} />
@@ -87,13 +87,13 @@ const QueueOverviewCard = () => {
   ),
   QueueReadTimeValue = ({ value }: Readonly<QueueReadTimeProps>) => (
     <div>
-      <p className="text-xs text-gray-600 dark:text-gray-400">Est. Read Time</p>
+      <p className="text-xs text-muted-foreground">Est. Read Time</p>
       <p className="text-lg font-semibold">{value} mins</p>
     </div>
   ),
   QueueStat = ({ label, value, valueClassName }: Readonly<QueueStatProps>) => (
-    <div className="bg-white dark:bg-gray-800 rounded p-3">
-      <p className="text-xs text-gray-600 dark:text-gray-400">{label}</p>
+    <div className="bg-white dark:bg-muted rounded p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className={`text-2xl font-bold ${valueClassName ?? ""}`}>{value}</p>
     </div>
   );

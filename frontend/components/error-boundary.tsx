@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (errorState?.hasError ?? false) {
       return (
         this.props.fallback ?? (
-          <div className="p-4 bg-red-50 text-red-700 rounded-md">
+          <div className="p-4 bg-red-50 text-status-error rounded-md">
             <h2 className="font-bold">Something went wrong</h2>
             <p>{errorState.error?.message ?? "An unexpected error occurred"}</p>
             <button

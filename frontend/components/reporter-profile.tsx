@@ -75,8 +75,8 @@ const CITATION_LIMIT = 4,
     return `https://duckduckgo.com/?q=${encodeURIComponent(`${profile.name} journalist`)}`;
   },
   statusBadgeClass = {
-    ambiguous: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-    matched: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    ambiguous: "border-status-warn/30 bg-status-warn/10 text-status-warn",
+    matched: "border-status-ok/30 bg-status-ok/10 text-status-ok",
     none: "border-white/10 bg-muted/20 text-muted-foreground",
   } as const satisfies Record<"ambiguous" | "matched" | "none", string>;
 
@@ -86,7 +86,7 @@ interface ErrorProfileProps {
 }
 
 const ProfileErrorMessage = () => (
-  <div className="flex items-center gap-2 text-red-400">
+  <div className="flex items-center gap-2 text-status-error">
     <AlertTriangle className="h-5 w-5" />
     <p>Failed to load reporter profile</p>
   </div>
@@ -97,7 +97,7 @@ const ErrorProfile = ({ compact, onRetry }: Readonly<ErrorProfileProps>) => {
     return null;
   }
   return (
-    <Card className="w-full max-w-md border-red-500/30">
+    <Card className="w-full max-w-md border-status-error/30">
       <CardContent className="pt-6">
         <ProfileErrorMessage />
         <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
@@ -117,7 +117,7 @@ const DossierItem = ({
   item,
 }: Readonly<{ item: Readonly<{ label?: string; value?: string }> }>) => (
   <div>
-    <p className="text-[10px] font-mono uppercase tracking-wide text-muted-foreground">
+    <p className="text-xs font-mono uppercase tracking-wide text-muted-foreground">
       {item.label ?? "Fact"}
     </p>
     <p className="mt-1 break-words text-sm text-foreground/90">{item.value}</p>
@@ -132,7 +132,7 @@ const DossierSection = ({ profile, sectionId }: DossierSectionProps) => {
   if (section.items.length === 0) {
     return (
       <div className="rounded-lg border border-white/10 bg-muted/20 px-3 py-3 opacity-70 grayscale">
-        <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
           {section.title}
         </p>
         <p className="mt-2 text-xs text-muted-foreground">No public record found.</p>
@@ -142,7 +142,7 @@ const DossierSection = ({ profile, sectionId }: DossierSectionProps) => {
 
   return (
     <div className="rounded-lg border border-white/10 bg-[var(--news-bg-primary)] p-3">
-      <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
         {section.title}
       </p>
       <div className="mt-2 space-y-2">
@@ -239,7 +239,7 @@ const Overview = ({ profile }: Readonly<{ profile: ReadonlyReporterProfile }>) =
     }
     return (
       <div className="rounded-lg border border-white/10 bg-[var(--news-bg-primary)] p-3">
-        <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
           Overview
         </p>
         <p className="mt-2 text-sm leading-relaxed text-foreground/90">{profile.overview}</p>
@@ -253,7 +253,7 @@ const MatchExplanation = ({ profile }: Readonly<{ profile: ReadonlyReporterProfi
     }
     return (
       <div className="rounded-lg border border-white/10 bg-muted/10 px-3 py-2">
-        <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
           Match
         </p>
         <p className="mt-1 text-xs text-muted-foreground">{explanation}</p>
@@ -350,7 +350,7 @@ const Citations = ({ profile }: Readonly<{ profile: ReadonlyReporterProfile }>) 
     }
     return (
       <div className="border-t border-border pt-2">
-        <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
           Sources
         </p>
         <div className="mt-2 space-y-1">

@@ -7,6 +7,7 @@ export * from "./endpoints-search";
 export * from "./endpoints-research";
 export * from "./endpoints-bylines";
 export * from "./endpoints-review";
+export * from "./endpoints-profiles";
 export { API_BASE_URL, ENABLE_DIGEST, ENABLE_HIGHLIGHTS } from "./client";
 export { fetchOGImage } from "./og-image";
 export { mapBackendArticle, mapBackendArticles } from "./article";

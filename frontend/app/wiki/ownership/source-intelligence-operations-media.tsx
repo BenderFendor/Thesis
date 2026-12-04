@@ -19,7 +19,7 @@ const MediaTab = ({
 }>) => (
   <div className="space-y-3">
     {indexingError !== null && (
-      <p className="rounded-lg border border-red-400/20 bg-red-950/30 p-3 text-sm text-red-100" role="alert">
+      <p className="rounded-lg border border-status-error/20 bg-status-error/30 p-3 text-sm text-status-error" role="alert">
         Could not queue source indexing: {indexingError}
       </p>
     )}

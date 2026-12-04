@@ -45,7 +45,7 @@ const SearchSuggestionBadge = ({ suggestion }: { readonly suggestion: SearchSugg
   >
     <Search className="w-3 h-3 mr-1.5 opacity-50 group-hover:opacity-100" />
     {suggestion.label}
-    <span className="ml-1.5 text-[10px] opacity-50">{Math.round(suggestion.relevance * 100)}%</span>
+    <span className="ml-1.5 text-xs opacity-50">{Math.round(suggestion.relevance * 100)}%</span>
   </Badge>
 );
 

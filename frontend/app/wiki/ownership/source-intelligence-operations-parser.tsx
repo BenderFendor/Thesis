@@ -72,7 +72,7 @@ const ParserTestCard = ({
   rows: readonly { readonly label: string; readonly value: string }[];
 }>) => (
   <div className={SURFACE_CLASS}>
-    <div className="mb-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+    <div className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
       {title}
     </div>
     <ParserTestInput
@@ -130,7 +130,7 @@ const ParserResultSummary = ({
 }>) => (
   <div className="mt-4 space-y-2 text-sm text-muted-foreground">
     <ParserResultRows rows={rows} />
-    {hasText(result.error) && <div className="text-red-300">{result.error}</div>}
+    {hasText(result.error) && <div className="text-status-error">{result.error}</div>}
   </div>
 );
 

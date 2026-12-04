@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Link as LinkIcon } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { SafeImage } from "@/components/safe-image";
 import type { NewsArticle } from "../lib/article-detail-modal-data";
@@ -40,8 +40,7 @@ const ModalHeroSourceLinks = ({
       >
         {article.source}
       </button>
-      <Link href={`/source/${encodeURIComponent(article.sourceId)}`} className="text-muted-foreground transition-colors hover:text-primary" onClick={handleCloseLinkClick} title="Open source page"><LinkIcon className="h-3.5 w-3.5" /></Link>
-      <Link href={`/wiki/source/${encodeURIComponent(article.source)}`} className="text-muted-foreground transition-colors hover:text-primary" onClick={handleCloseLinkClick} title="View wiki profile"><BookOpen className="h-3.5 w-3.5" /></Link>
+      <Link href={`/wiki/source/${encodeURIComponent(article.source)}`} className="text-muted-foreground transition-colors hover:text-primary" onClick={handleCloseLinkClick} title="Open source profile"><BookOpen className="h-3.5 w-3.5" /></Link>
     </>
   );
 };

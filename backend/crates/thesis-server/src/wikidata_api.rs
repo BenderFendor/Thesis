@@ -1,5 +1,6 @@
 //! The Wikidata entity API (`wbgetentities`, `wbsearchentities`): one paced client for every job
-//! that reads it, with the rate-limit handling Wikidata asks for.
+//! that reads it, with the rate-limit handling Wikidata asks for. Commons and Wikipedia requests
+//! go through the same gate.
 
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -9,7 +10,7 @@ use serde_json::Value;
 use tokio::sync::Mutex;
 use tokio::time::Instant;
 
-const API: &str = "https://www.wikidata.org/w/api.php";
+pub(crate) const API: &str = "https://www.wikidata.org/w/api.php";
 const USER_AGENT: &str = "ScoopResearch/0.1 (local news research workstation)";
 /// Minimum gap between any two requests from this process, whichever job makes them. Jobs that
 /// each paced themselves still exceeded Wikidata's limit when they ran together.
@@ -60,9 +61,19 @@ fn gate() -> &'static Gate {
 }
 
 pub(crate) async fn get(http: &Client, params: &[(&str, &str)]) -> Result<Value, Failure> {
+    get_from(http, API, params).await
+}
+
+/// A request to another Wikimedia action API (Commons, Wikipedia). It shares the Wikidata gate:
+/// Wikimedia asks every client to keep one modest request rate across its sites.
+pub(crate) async fn get_from(
+    http: &Client,
+    api: &str,
+    params: &[(&str, &str)],
+) -> Result<Value, Failure> {
     gate().wait(REQUEST_DELAY).await;
     let request = http
-        .get(API)
+        .get(api)
         .header("User-Agent", USER_AGENT)
         .query(&[("format", "json"), ("language", "en")])
         .query(params)

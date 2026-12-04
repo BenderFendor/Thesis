@@ -110,7 +110,7 @@ const ArticleInlinePreviewImage = ({ hasPreviewImage }: ArticleInlinePreviewImag
     );
   }
   return (
-    <div className="w-full h-full flex items-center justify-center text-zinc-700">
+    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
       <ImageOff className="w-5 h-5" />
     </div>
   );
@@ -125,19 +125,19 @@ interface ArticleInlinePreviewProps {
 const ArticleInlinePreview = ({ article, hasPreviewImage, onOpen }: ArticleInlinePreviewProps) => (
   <button
     onClick={onOpen}
-    className="rounded-xl p-4 flex gap-4 items-center text-left hover:border-primary transition-all w-full shadow-lg border border-zinc-800 bg-gradient-to-br from-black via-zinc-900 to-zinc-950"
+    className="rounded-xl p-4 flex gap-4 items-center text-left hover:border-primary transition-all w-full shadow-lg border border-border bg-gradient-to-br from-black via-zinc-900 to-zinc-950"
     style={EMBED_BUTTON_STYLE}
   >
-    <div className="h-16 w-24 overflow-hidden rounded-lg bg-zinc-950 border border-zinc-900 flex-shrink-0">
+    <div className="h-16 w-24 overflow-hidden rounded-lg bg-muted border border-border flex-shrink-0">
       <ArticleInlinePreviewImage hasPreviewImage={hasPreviewImage} />
     </div>
     <div className="flex-1 min-w-0">
-      <div className="text-sm font-semibold text-slate-50 line-clamp-2">
+      <div className="text-sm font-semibold text-muted-foreground line-clamp-2">
         {truncateText(article.title, 100)}
       </div>
-      <div className="text-xs mt-1 truncate text-slate-400">{article.source}</div>
+      <div className="text-xs mt-1 truncate text-muted-foreground">{article.source}</div>
       {article.summary && (
-        <div className="text-xs mt-1 line-clamp-2 text-slate-400">
+        <div className="text-xs mt-1 line-clamp-2 text-muted-foreground">
           {truncateText(article.summary, 120)}
         </div>
       )}
@@ -170,10 +170,10 @@ export const ArticleInlineEmbed = ({
   if (loading) {
     return (
       <div className="border rounded-lg p-3 flex gap-3 items-center" style={EMBED_LOADING_STYLE}>
-        <div className="h-16 w-24 rounded-md bg-gray-800 animate-pulse" />
+        <div className="h-16 w-24 rounded-md bg-muted animate-pulse" />
         <div className="flex-1 space-y-2">
-          <div className="h-4 w-3/4 bg-gray-800 rounded animate-pulse" />
-          <div className="h-3 w-1/2 bg-gray-800 rounded animate-pulse" />
+          <div className="h-4 w-3/4 bg-muted rounded animate-pulse" />
+          <div className="h-3 w-1/2 bg-muted rounded animate-pulse" />
         </div>
       </div>
     );

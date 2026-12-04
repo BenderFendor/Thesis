@@ -56,7 +56,7 @@ interface ContradictionClaimsProps {
 
 const ContradictionClaimHeader = (props: Readonly<{ readonly claim: string }>) => (
   <div className="flex items-center gap-2 text-sm text-foreground">
-    <AlertTriangle className="h-4 w-4 text-red-300" />
+    <AlertTriangle className="h-4 w-4 text-status-error" />
     {props.claim}
   </div>
 );
@@ -103,7 +103,7 @@ const ContradictionClaims = (props: Readonly<ContradictionClaimsProps>) => {
   return (
     <div className="space-y-3">
       {claims.map((claim) => (
-        <div key={claim.claim} className="rounded-md border border-red-400/20 bg-red-500/5 p-3">
+        <div key={claim.claim} className="rounded-md border border-status-error/20 bg-status-error/5 p-3">
           <ContradictionClaimHeader claim={claim.claim} />
           <ContradictionEvidenceGrid evidence={claim.evidence} />
         </div>
@@ -168,7 +168,7 @@ const ContradictionContentHeader = (
 ) => (
   <div className="flex flex-wrap items-center justify-between gap-2">
     <div>
-      <h4 className="font-mono text-xs uppercase tracking-[0.25em] text-foreground">
+      <h4 className="font-mono text-xs uppercase tracking-widest text-foreground">
         What Sources Disagree About
       </h4>
       <p className="mt-1 text-xs text-muted-foreground">
@@ -177,7 +177,7 @@ const ContradictionContentHeader = (
     </div>
     <Badge
       variant="outline"
-      className="border-white/10 bg-black/20 text-[10px] uppercase tracking-widest"
+      className="border-white/10 bg-black/20 text-xs uppercase tracking-widest"
     >
       Evidence first
     </Badge>

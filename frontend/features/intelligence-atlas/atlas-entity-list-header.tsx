@@ -111,6 +111,7 @@ const SearchInput = ({ query, onQueryChange }: SearchInputProps) => {
 
 const SORT_OPTIONS = [
   { label: "Most connected", value: "most_connected" },
+  { label: "Most ownership links", value: "most_owned" },
   { label: "Most articles", value: "most_articles" },
   { label: "Recently indexed", value: "recently_indexed" },
   { label: "Lowest confidence", value: "lowest_confidence" },
@@ -368,14 +369,14 @@ const KindFilters = ({
   }
 
   return (
-    <div className="mt-2 flex flex-wrap gap-2 overflow-x-auto" aria-label="Filter by entity kind">
+    <div className="mt-2 flex flex-wrap gap-2 overflow-x-auto" aria-label="Filter outlets by topic">
       <button
         type="button"
         className={styles.pillButton}
         data-active={kind.length === 0}
         onClick={onClear}
       >
-        All kinds
+        All topics
       </button>
       {options.map((option) => (
         <KindOptionButton

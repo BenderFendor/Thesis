@@ -4,19 +4,14 @@ import { api, query } from "./client";
 import type {
   AgenticResearchResult,
 } from "./primitives";
-import type { DeepReadonly } from "../deep-readonly";
 import type {
-  ApiOpaqueObject,
   ArticleAnalysis,
   Highlight,
   LanguageDiagnostics,
-  ReporterCareerTimeline,
   ReporterProfile,
   SourceCredibilityProfile,
   SourceResearchProfile,
   WikiIndexStatus,
-  WikiReporterCard,
-  WikiReporterDossier,
   WikiSourceProfile,
 } from "./types";
 import {
@@ -30,8 +25,6 @@ import {
   SourceResearchProfileSchema,
   WikiIndexStatusSchema,
   WikiIndexTriggerResponseSchema,
-  WikiReporterCardSchema,
-  WikiReporterDossierSchema,
   WikiSourceProfileSchema,
 } from "./response-schemas";
 
@@ -110,62 +103,6 @@ const fetchSourceCredibility = (domain: string): Promise<SourceCredibilityProfil
 
 const fetchWikiSource = (sourceName: string): Promise<WikiSourceProfile> =>
   api(`/api/wiki/sources/${encodeURIComponent(sourceName)}`, WikiSourceProfileSchema);
-
-const fetchWikiReporters = (
-  params: Readonly<{ search?: string; outlet?: string; limit?: number; offset?: number }> = {},
-): Promise<WikiReporterCard[]> =>
-  api(`/api/wiki/reporters${query(params)}`, z.array(WikiReporterCardSchema));
-
-const fetchWikiReporter = (reporterId: number): Promise<WikiReporterDossier> =>
-  api(`/api/wiki/reporters/${reporterId}`, WikiReporterDossierSchema);
-
-const ReporterOwnershipRefSchema = z.object({
-  entity_id: z.string(),
-  entity_type: z.string().nullable().optional(),
-  label: z.string(),
-  profile_path: z.string().nullable().optional(),
-});
-
-const ReporterSharedOwnerFindingSchema = z.object({
-  claim_ids: z.array(z.string()),
-  evidence_count: z.number(),
-  outlets: z.array(ReporterOwnershipRefSchema),
-  owner: ReporterOwnershipRefSchema,
-});
-
-const ReporterTimelineEntrySchema = z.object({
-  article_count: z.number().nullable().optional(),
-  end_date: z.string().nullable().optional(),
-  evidence_url: z.string().nullable().optional(),
-  outlet: z.string(),
-  role: z.string().nullable().optional(),
-  source: z.enum(["byline", "affiliation"]),
-  start_date: z.string().nullable().optional(),
-});
-
-const ReporterCareerTimelineSchema = z.object({
-  shared_owner_findings: z.array(ReporterSharedOwnerFindingSchema),
-  timeline: z.array(ReporterTimelineEntrySchema),
-});
-
-type ReporterCareerTimelineInput = z.input<typeof ReporterCareerTimelineSchema>;
-type ReporterCareerTimelineCandidate =
-  | DeepReadonly<ReporterCareerTimelineInput>
-  | DeepReadonly<ApiOpaqueObject>
-  | null;
-
-const parseReporterCareerTimeline = (
-  raw: ReporterCareerTimelineCandidate,
-): ReporterCareerTimeline | null => {
-  if (raw === null) {
-    return null;
-  }
-  const result = ReporterCareerTimelineSchema.safeParse(raw);
-  if (!result.success) {
-    return null;
-  }
-  return result.data;
-};
 
 const fetchWikiIndexStatus = (jobId?: number): Promise<WikiIndexStatus> => {
   if (jobId === undefined) {
@@ -278,9 +215,6 @@ export {
   profileReporter,
   fetchSourceCredibility,
   fetchWikiSource,
-  fetchWikiReporters,
-  fetchWikiReporter,
-  parseReporterCareerTimeline,
   fetchWikiIndexStatus,
   triggerWikiIndex,
   triggerWikiReporterIndex,
@@ -290,4 +224,3 @@ export {
   fetchLanguageDiagnostics,
   requestInlineDefinition,
 };
-export type { WikiIndexQueuedResponse, WikiReporterIndexMode };

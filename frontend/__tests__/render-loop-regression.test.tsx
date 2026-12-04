@@ -224,7 +224,7 @@ const navigateQueueAndClose = async (): Promise<void> => {
   fireEvent.keyDown(window, { key: "ArrowRight" });
   await expect(screen.findByRole("heading", { level: 1, name: "Second Article" })).resolves.toBeInTheDocument();
   fireEvent.keyDown(window, { key: "m" });
-  expect(screen.getByRole("button", { name: "Read" })).toHaveClass("text-green-400");
+  expect(screen.getByRole("button", { name: "Read" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.keyDown(window, { key: "Escape" });
   await expect(screen.findByText("Articles to Read")).resolves.toBeInTheDocument();
 };

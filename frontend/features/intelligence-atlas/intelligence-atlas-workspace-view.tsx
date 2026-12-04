@@ -90,10 +90,10 @@ const IngestStatusBar = ({ status, stats }: Readonly<IngestStatusBarProps>) => {
         </span>
       )}
       {status.has_retryable_failures && (
-        <span className="text-amber-300">Retryable failures need attention</span>
+        <span className="text-status-warn">Retryable failures need attention</span>
       )}
       {status.missing_credentials.length > 0 && (
-        <span className="text-amber-300">
+        <span className="text-status-warn">
           Missing credentials: {status.missing_credentials.join(", ")}
         </span>
       )}

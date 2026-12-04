@@ -64,7 +64,7 @@ const JobStatusResult = (
     return <JobDetails job={props.job} />;
   }
   if (props.error instanceof Error) {
-    return <p className="mt-2 text-amber-100">Current status is unavailable: {props.error.message}</p>;
+    return <p className="mt-2 text-status-warn">Current status is unavailable: {props.error.message}</p>;
   }
   return <output className="mt-2 text-muted-foreground">Waiting for job status from the index ledger…</output>;
 };

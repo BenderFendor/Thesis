@@ -79,12 +79,11 @@ interface BlindspotLaneSectionProps {
   readonly onOpenCard: (card: ReadonlyBlindspotCard) => void;
   readonly poleLabels: BlindspotPoleLabels;
   readonly subtitle: string;
-  readonly subtitleMobile?: string;
   readonly title: string;
-  readonly titleMobile?: string;
 }
 
 interface BlindspotLaneSectionsProps {
+  readonly lanes: readonly ReadonlyBlindspotLane[];
   readonly expandedLanes: Readonly<Record<BlindspotLaneId, boolean>>;
   readonly laneMap: ReadonlyMap<BlindspotLaneId, readonly ReadonlyBlindspotCard[]>;
   readonly onExpandLane: (laneId: BlindspotLaneId) => void;
@@ -125,6 +124,7 @@ interface GeographySignalBadgesProps {
 interface BlindspotResultsProps {
   readonly data: Readonly<{
     available_lenses: readonly BlindspotLens[];
+    lanes: readonly BlindspotLane[];
     selected_lens: BlindspotLens;
   }>;
   readonly expandedLanes: Readonly<Record<BlindspotLaneId, boolean>>;

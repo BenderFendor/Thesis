@@ -71,7 +71,7 @@ const PipelineSignalsCard = (
     <Card className="bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">Pipeline Signals</CardTitle>
-        <CardDescription className="font-mono text-[10px] tracking-widest uppercase">
+        <CardDescription className="font-mono text-xs tracking-widest uppercase">
           RSS fetch cadence, cache behavior, and embeddings
         </CardDescription>
       </CardHeader>
@@ -201,7 +201,7 @@ const StartupTimelineCard = (props: DeepReadonly<StartupTimelineCardProps>) => (
   <Card className="bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg">
     <CardHeader>
       <CardTitle className="font-serif">Startup Timeline</CardTitle>
-      <CardDescription className="font-mono text-[10px] tracking-widest uppercase">
+      <CardDescription className="font-mono text-xs tracking-widest uppercase">
         Backend startup phase breakdown
       </CardDescription>
     </CardHeader>
@@ -294,7 +294,7 @@ const SystemStatusCard = (
     <Card className="bg-black/20 border-white/5 transition-all hover:bg-white/[0.03] hover:-translate-y-px hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">System Status</CardTitle>
-        <CardDescription className="font-mono text-[10px] tracking-widest uppercase">
+        <CardDescription className="font-mono text-xs tracking-widest uppercase">
           Component health and runtime information
         </CardDescription>
       </CardHeader>

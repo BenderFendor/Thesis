@@ -13,7 +13,7 @@ import {
 import type { BylineCard, WikiIndexJobStatus } from "@/lib/api";
 import { WikiIndexJobStatusNotice } from "@/components/wiki-index-job-status";
 import type { WikiIndexQueuedJob } from "@/components/wiki-index-job-status";
-import { fetchAtlasEntity, searchAtlas } from "@/features/intelligence-atlas/lib/atlas-api";
+import { fetchAtlasEntity } from "@/features/intelligence-atlas/lib/atlas-api";
 import {
   getAverageScore,
   getFundingAndBias,
@@ -35,15 +35,9 @@ const useSourceProfile = (sourceName: string) => {
     queryKey: ["wiki-source", sourceName],
     retry: 1,
   });
-  const { data: atlasSearch } = useQuery({
-    enabled: sourceName.length > 0,
-    queryFn: () => searchAtlas(sourceName),
-    queryKey: ["wiki-source-atlas-search", sourceName],
-    retry: 1,
-  });
-  const outletEntityId = atlasSearch?.outlets.find(
-    (item) => item.label.toLowerCase() === sourceName.toLowerCase(),
-  )?.id;
+  // The server resolves the outlet's evidence entity by catalog key, so feed variants such as
+  // "The Guardian - UK" reach the same funders and ownership record as the outlet itself.
+  const outletEntityId = data?.outlet_entity_id ?? undefined;
   const { data: outletAtlasEntity } = useQuery({
     enabled: outletEntityId !== undefined,
     queryFn: () => fetchAtlasEntity(outletEntityId ?? ""),
@@ -148,7 +142,7 @@ const SourceWikiStatusNotice = (props: Readonly<{
   return (
     <div className="fixed bottom-4 right-4 z-50 max-w-lg">
       {hasError && (
-        <p className="rounded-lg border border-red-400/20 bg-red-950/90 p-3 text-sm text-red-100" role="alert">
+        <p className="rounded-lg border border-status-error/20 bg-status-error/90 p-3 text-sm text-status-error" role="alert">
           Could not queue source indexing: {props.error.message}
         </p>
       )}

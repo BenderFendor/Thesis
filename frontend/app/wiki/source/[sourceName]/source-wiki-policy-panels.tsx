@@ -74,7 +74,7 @@ const PolicySignalCard = (props: Readonly<{ signal: DeepReadonly<PolicySignal> }
   <li className="rounded-xl border border-white/5 bg-black/20 p-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <h3 className="font-serif text-base">{props.signal.label}</h3>
-      <span className="rounded-full border border-white/10 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+      <span className="rounded-full border border-white/10 px-2 py-1 font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Mentioned
       </span>
     </div>

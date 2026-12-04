@@ -57,13 +57,13 @@ const NotificationHeader = ({
 const NotificationHeading = ({ unreadCount }: Readonly<{ unreadCount: number }>) => (
   <div className="flex items-center gap-2">
     <Bell className="h-5 w-5" />
-    <CardTitle className="font-mono text-sm uppercase tracking-[0.3em] text-muted-foreground">
+    <CardTitle className="font-mono text-sm uppercase tracking-widest text-muted-foreground">
       Notifications
     </CardTitle>
     {unreadCount > 0 && (
       <Badge
         variant="outline"
-        className="border-primary/40 bg-primary/15 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-primary"
+        className="border-primary/40 bg-primary/15 px-2.5 py-1 font-mono text-xs uppercase tracking-widest text-primary"
       >
         {unreadCount}
       </Badge>
@@ -190,7 +190,7 @@ const NotificationItemHeading = ({
         type="button"
         data-notification-id={notification.id}
         onClick={handleNotificationAction}
-        className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-primary hover:underline"
+        className="shrink-0 text-xs font-semibold uppercase tracking-wide text-primary hover:underline"
       >
         {notification.action.label}
       </button>
@@ -202,7 +202,7 @@ const NotificationText = ({ notification }: Readonly<{ notification: Notificatio
   <div className="min-w-0">
     <h3 className="text-sm font-semibold">{notification.title}</h3>
     {hasText(notification.timestamp) && (
-      <time className="block text-[10px] uppercase tracking-wide text-muted-foreground">
+      <time className="block text-xs uppercase tracking-wide text-muted-foreground">
         {new Date(notification.timestamp).toLocaleTimeString()}
       </time>
     )}
@@ -216,7 +216,7 @@ const NotificationMeta = ({
     return null;
   }
   return (
-    <dl className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
+    <dl className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
       {Object.entries(meta).map(([label, value]) => (
         <NotificationMetaRow key={label} label={label} value={String(value)} />
       ))}
@@ -226,8 +226,8 @@ const NotificationMeta = ({
 
 const NotificationMetaRow = ({ label, value }: Readonly<{ label: string; value: string }>) => (
   <div className="flex items-center justify-between gap-2">
-    <dt className="text-[10px] uppercase tracking-wide">{label}</dt>
-    <dd className="font-mono text-[11px]">{value}</dd>
+    <dt className="text-xs uppercase tracking-wide">{label}</dt>
+    <dd className="font-mono text-xs">{value}</dd>
   </div>
 );
 

@@ -53,7 +53,7 @@ const ResearchModelSelector = ({
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Cpu className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-      <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/60 md:inline">
+      <span className="hidden font-mono text-xs uppercase tracking-widest text-muted-foreground/60 md:inline">
         {selectorLabel}
       </span>
       <select

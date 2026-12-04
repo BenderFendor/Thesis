@@ -25,10 +25,10 @@ const llmLogDescription = (available: boolean | undefined, total: number, path: 
 
 const getLlmSummaryValueClass = (tone: "error" | "success" | undefined): string => {
   if (tone === "error") {
-    return "text-2xl font-semibold text-red-600 dark:text-red-400";
+    return "text-2xl font-semibold text-status-error";
   }
   if (tone === "success") {
-    return "text-2xl font-semibold text-emerald-600 dark:text-emerald-400";
+    return "text-2xl font-semibold text-status-ok";
   }
   return "text-2xl font-semibold";
 };
@@ -64,7 +64,7 @@ const LlmSummaryCard = (props: DeepReadonly<Pick<LlmSectionProps, "llmLogs">>) =
     <Card className="border-white/5 bg-black/20 transition-all hover:-translate-y-px hover:bg-white/[0.03] hover:shadow-lg">
       <CardHeader>
         <CardTitle className="font-serif">Call Summary</CardTitle>
-        <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
           {description}
         </p>
       </CardHeader>
@@ -80,9 +80,9 @@ const LlmSummaryCard = (props: DeepReadonly<Pick<LlmSectionProps, "llmLogs">>) =
 
 const getLlmCallStatusClass = (success: boolean | undefined): string => {
   if (success === true) {
-    return "text-emerald-600 dark:text-emerald-400";
+    return "text-status-ok";
   }
-  return "text-red-600 dark:text-red-400";
+  return "text-status-error";
 };
 
 const getLlmCallStatusLabel = (success: boolean | undefined): string => {

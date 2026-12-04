@@ -275,7 +275,6 @@ export type {
   DebugDatabaseResponse,
   DebugError,
   DebugErrorsPanelData,
-  DebugLogEventRecord,
   DebugLogFileRecord,
   DebugLlmEntry,
   DebugLlmResponse,
@@ -304,5 +303,4 @@ export type {
   StorageSnapshotSectionProps,
   SystemStatusResponse,
   SystemStatusSectionProps,
-  ControlsSectionProps,
 };

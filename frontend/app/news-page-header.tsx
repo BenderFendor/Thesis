@@ -94,7 +94,7 @@ const HeaderIdentity = (props: Readonly<HeaderIdentityProps>) => {
       <div className={cn("hidden h-4 w-px bg-white/10 sm:block", isGlobeView && "lg:block")} />
       <span
         className={cn(
-          "hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground/50 sm:inline",
+          "hidden whitespace-nowrap font-mono text-xs uppercase tracking-widest text-muted-foreground/50 sm:inline",
           isGlobeView && "lg:inline",
         )}
       >
@@ -113,7 +113,7 @@ const HeaderSourceFilterButton = (props: Readonly<HeaderActionProps>) => {
       size="sm"
       onClick={handleOpenSidebar}
       className={cn(
-        "h-8 min-w-0 border-white/5 bg-white/[0.03] px-2 font-mono text-[9px] uppercase tracking-widest hover:bg-white/10 lg:px-3",
+        "h-8 min-w-0 border-white/5 bg-white/[0.03] px-2 font-mono text-xs uppercase tracking-widest hover:bg-white/10 lg:px-3",
         isGlobeView && "h-7 bg-black/25 backdrop-blur-xl",
       )}
     >

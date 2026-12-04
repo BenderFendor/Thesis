@@ -41,7 +41,7 @@ export const InlineDefinitionPopover = ({
       onClick={closePopover}
     >
       <div className="font-semibold">{result.term}</div>
-      <div className="mt-1 text-gray-700">
+      <div className="mt-1 text-muted-foreground">
         {result.definition ?? result.error ?? "No definition available."}
       </div>
     </button>

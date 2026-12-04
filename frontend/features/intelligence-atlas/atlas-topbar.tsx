@@ -339,7 +339,7 @@ const AtlasIndexStatus = ({
   indexing,
   lastIndexed,
 }: Readonly<{ indexing: boolean; lastIndexed?: string | null }>) => (
-  <div className="hidden items-center gap-2 pr-2 text-[10px] font-mono uppercase tracking-[0.13em] text-[#77736a] xl:flex">
+  <div className="hidden items-center gap-2 pr-2 text-xs font-mono uppercase tracking-wider text-[#77736a] xl:flex">
     <span className={`h-1.5 w-1.5 rounded-full ${getIndexStatusClassName(indexing)}`} />
     <span>{getIndexStatusLabel(indexing, lastIndexed)}</span>
   </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AppShell } from "@/components/app-shell";
 import { SourceDebugView } from "@/app/sources/[source]/debug/source-debug-view";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { use, useCallback, useState } from "react";
@@ -49,7 +50,7 @@ const ErrorState = ({
   error,
   onRetry,
 }: Readonly<{ readonly error: Error; readonly onRetry: () => void }>) => (
-  <div className="flex min-h-screen flex-col items-center justify-center bg-background text-red-500 dark">
+  <div className="flex min-h-screen flex-col items-center justify-center bg-background text-status-error dark">
     <AlertTriangle className="mb-4 h-12 w-12" />
     <h1 className="mb-2 text-2xl font-bold">Error</h1>
     <p className="max-w-md text-center">{getErrorMessage(error)}</p>
@@ -98,7 +99,7 @@ const useSourceDebugPageState = (
   };
 };
 
-const SourceDebugPage = ({ params: paramsPromise }: Readonly<SourceDebugPageProps>) => {
+const SourceDebugPageContent = ({ params: paramsPromise }: Readonly<SourceDebugPageProps>) => {
   const {
     data: debugData,
     debugMode,
@@ -132,5 +133,11 @@ const SourceDebugPage = ({ params: paramsPromise }: Readonly<SourceDebugPageProp
     />
   );
 };
+
+const SourceDebugPage = (props: Readonly<SourceDebugPageProps>) => (
+  <AppShell>
+    <SourceDebugPageContent params={props.params} />
+  </AppShell>
+);
 
 export default SourceDebugPage;

@@ -468,7 +468,7 @@ const AtlasGraphHoverCard = ({ node }: Readonly<{ node: AtlasNode | null }>): Re
     <div className={styles.graphHoverCard} aria-hidden="true">
       <div className={styles.brandEyebrow}>{node.entity_type}</div>
       <div className="mt-1 font-serif text-xl text-[#f0ede4]">{node.label}</div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#77736a]">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs uppercase tracking-wider text-[#77736a]">
         <span>{node.connection_count} links</span>
         <span>{node.article_count} articles</span>
         {Boolean(node.bias_rating) && <span>{node.bias_rating}</span>}

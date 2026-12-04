@@ -18,7 +18,7 @@ interface CollapsedLensBriefProps {
 const CollapsedLensBriefHeader = () => (
   <div className="mb-2 flex items-center gap-2">
     <MapPin size={ICON_SIZE} className="text-primary" />
-    <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+    <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
       Lens brief
     </span>
   </div>
@@ -33,7 +33,7 @@ const CollapsedLensBriefSignal = (
   return (
     <Badge
       variant="outline"
-      className="mt-3 rounded-full border-white/10 bg-white/[0.04] px-3 py-1 text-[9px] uppercase tracking-[0.2em] text-muted-foreground"
+      className="mt-3 rounded-full border-white/10 bg-white/[0.04] px-3 py-1 text-xs uppercase tracking-widest text-muted-foreground"
     >
       {props.localLensData.geo_signal.label}
     </Badge>
@@ -47,12 +47,12 @@ const CollapsedLensBriefMetadata = (props: Readonly<CollapsedLensBriefProps>) =>
   return (
     <div className="space-y-3">
       {hasText(matchingStrategy) && (
-        <p className="text-[10px] font-mono uppercase tracking-[0.24em] text-muted-foreground">
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
           Match: {matchingStrategy.replaceAll("_", " ")}
         </p>
       )}
       {hasText(latestArticle) && (
-        <p className="text-[10px] font-mono uppercase tracking-[0.24em] text-muted-foreground">
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
           Latest indexed: {formatArticleDateTime(latestArticle)}
         </p>
       )}

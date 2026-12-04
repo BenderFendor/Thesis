@@ -12,5 +12,5 @@
   ],
   "project": ["**/*.{js,mjs,ts,tsx}"],
   "ignore": ["lib/generated/**", ".next/**", "coverage/**", "tools/**"],
-  "ignoreDependencies": ["tailwindcss", "tw-animate-css"]
+  "ignoreDependencies": ["@barney-media/crap-typescript", "tailwindcss", "tw-animate-css"]
 }

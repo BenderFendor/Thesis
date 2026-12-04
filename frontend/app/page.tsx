@@ -14,7 +14,6 @@ import type {
 import { NewsPageLayout } from "@/app/news-page-layout";
 import type {
   NewsPageLayoutProps,
-  PageLeadProps,
   PageNavigationProps,
   PageNotificationsProps,
   PageSourceSidebarProps,
@@ -48,7 +47,6 @@ interface PageFactoryData {
   readonly handleViewPreload: (view: ViewMode) => void;
   readonly isSidebarOpen: boolean;
   readonly isGlobeView: boolean;
-  readonly leadArticle: PageLeadProps["leadArticle"];
   readonly lens: string;
   readonly loading: boolean;
   readonly onAlertsClick: () => void;
@@ -59,7 +57,6 @@ interface PageFactoryData {
   readonly onOpenSidebar: () => void;
   readonly onSortModeChange: (value: string) => void;
   readonly notifications: ReadonlyNotificationList;
-  readonly sourceCount: number;
   readonly sourceRecency: SourceRecency;
   readonly sortMode: ArticleSortMode;
   readonly selectedSourceIds: readonly string[];
@@ -106,15 +103,6 @@ const createPageHeaderProps = (data: DeepReadonly<PageFactoryData>) => ({
   topicSortMode: data.topicSortMode,
 });
 
-const createPageLeadProps = (data: DeepReadonly<PageFactoryData>): PageLeadProps => ({
-  articleCount: data.articleCount,
-  currentView: data.currentView,
-  isBlindspotView: data.currentView === "blindspot",
-  isGlobeView: data.isGlobeView,
-  leadArticle: data.leadArticle,
-  sourceCount: data.sourceCount,
-});
-
 const createPageActiveViewProps = (data: DeepReadonly<PageFactoryData>) => ({
   activeCategory: data.activeCategory,
   articles: data.articles,
@@ -142,7 +130,6 @@ const buildNewsPageLayoutProps = (data: DeepReadonly<PageFactoryData>): NewsPage
   categories: data.categories,
   currentView: data.currentView,
   header: createPageHeaderProps(data),
-  lead: createPageLeadProps(data),
   loading: data.loading,
   navigation: createPageNavigationProps(data),
   notifications: createPageNotificationProps(data),
@@ -180,7 +167,6 @@ const useNewsPageController = (): NewsPageLayoutProps => {
     handleViewPreload: navigation.preloadView,
     isGlobeView: state.currentView === "globe",
     isSidebarOpen: state.sidebarOpen,
-    leadArticle: view.leadArticle,
     lens: state.lens,
     loading: view.loading,
     notifications: view.visibleNotifications,
@@ -194,7 +180,6 @@ const useNewsPageController = (): NewsPageLayoutProps => {
     selectedSourceIds: queries.selectedSourceIds,
     showNotifications: state.showNotifications,
     sortMode: state.sortMode,
-    sourceCount: view.sourceCount,
     sourceRecency: view.sourceRecency,
     topicSortMode: state.topicSortMode,
   });
@@ -210,7 +195,6 @@ const NewsPageController = () => {
       categories={props.categories}
       currentView={props.currentView}
       header={props.header}
-      lead={props.lead}
       loading={props.loading}
       navigation={props.navigation}
       notifications={props.notifications}

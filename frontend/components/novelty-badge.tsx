@@ -45,7 +45,7 @@ const NOVELTY_HIGH_THRESHOLD = 0.7,
       return (
         <Badge variant="outline" className={className}>
           <Loader2 className="w-3 h-3 animate-spin mr-1" />
-          <span className="text-[10px]">Checking...</span>
+          <span className="text-xs">Checking...</span>
         </Badge>
       );
     }
@@ -67,7 +67,7 @@ const NOVELTY_HIGH_THRESHOLD = 0.7,
         title={`${percentage}% novel compared to ${novelty.history_size} articles you've read`}
       >
         <Sparkles className="w-3 h-3 mr-1" />
-        <span className="text-[10px]">{label}</span>
+        <span className="text-xs">{label}</span>
       </Badge>
     );
   },
@@ -75,20 +75,20 @@ const NOVELTY_HIGH_THRESHOLD = 0.7,
   getNoveltyPresentation = (score: number): NoveltyPresentation => {
     if (score >= NOVELTY_HIGH_THRESHOLD) {
       return {
-        color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/40",
+        color: "bg-status-ok/15 text-status-ok border-status-ok/40",
         label: "New topic",
       };
     }
 
     if (score >= NOVELTY_RELATED_THRESHOLD) {
       return {
-        color: "bg-amber-500/15 text-amber-400 border-amber-500/40",
+        color: "bg-status-warn/15 text-status-warn border-status-warn/40",
         label: "Related",
       };
     }
 
     return {
-      color: "bg-slate-500/15 text-slate-400 border-slate-500/40",
+      color: "bg-muted/15 text-muted-foreground border-border/40",
       label: "Similar",
     };
   };

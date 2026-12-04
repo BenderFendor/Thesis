@@ -27,12 +27,12 @@ const SourceSidebar = (props: SourceSidebarProps): ReactElement => (
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-        <span className="font-mono text-[10px] tracking-widest uppercase">Source wiki</span>
+        <span className="font-mono text-xs tracking-widest uppercase">Source wiki</span>
       </Link>
     )}
 
     <div className="mt-5">
-      <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+      <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Source
       </div>
       <h1 className="mt-1 font-serif text-3xl">{props.data.name}</h1>
@@ -65,22 +65,22 @@ const SourceIdentityBadges = (
 ): ReactElement => (
   <div className="mt-3 flex flex-wrap gap-1.5">
     {hasText(props.data.country) && (
-      <Badge variant="outline" className="font-mono text-[10px] tracking-widest">
+      <Badge variant="outline" className="font-mono text-xs tracking-widest">
         {props.data.country}
       </Badge>
     )}
     {hasText(props.data.bias_rating) && (
-      <Badge variant="outline" className="font-mono text-[10px] tracking-widest">
+      <Badge variant="outline" className="font-mono text-xs tracking-widest">
         {props.data.bias_rating}
       </Badge>
     )}
     {hasText(props.data.funding_type) && (
-      <Badge variant="outline" className="font-mono text-[10px] tracking-widest">
+      <Badge variant="outline" className="font-mono text-xs tracking-widest">
         {props.data.funding_type}
       </Badge>
     )}
     {props.data.is_state_media === true && (
-      <Badge variant="outline" className="font-mono text-[10px] tracking-widest">
+      <Badge variant="outline" className="font-mono text-xs tracking-widest">
         State media
       </Badge>
     )}
@@ -96,7 +96,7 @@ const SourceNeighborhoodLink = (
   return (
     <Link
       href={buildAtlasNeighborhoodHref(props.outletEntityId)}
-      className="mt-3 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="mt-3 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <Network aria-hidden="true" className="h-3 w-3" />
       Explore neighborhood
@@ -148,7 +148,7 @@ const SourceIndexButton = (
       type="button"
       onClick={props.onIndex}
       disabled={props.indexing}
-      className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 font-mono text-[10px] tracking-widest uppercase"
+      className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 font-mono text-xs tracking-widest uppercase"
     >
       <RefreshCw aria-hidden="true" className={`h-4 w-4 ${getIndexButtonClassName(props.indexing)}`} />
       {getIndexButtonLabel(props.indexing)}
@@ -216,7 +216,7 @@ const OfficialPages = (
 ): ReactElement => {
   if (props.pages === undefined || props.pages.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground font-mono text-[10px] tracking-widest uppercase">
+      <p className="text-sm text-muted-foreground font-mono text-xs tracking-widest uppercase">
         No official pages extracted yet.
       </p>
     );
@@ -261,7 +261,7 @@ const OwnershipSection = (
   }
   return (
     <>
-      <div className="mb-2 font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+      <div className="mb-2 font-mono text-xs tracking-widest uppercase text-muted-foreground">
         Ownership
       </div>
       <div className="space-y-2">
@@ -283,7 +283,7 @@ const ReporterListLink = (
     className="flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-sm transition-all hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
   >
     <span className="min-w-0 truncate font-serif">{props.reporter.name}</span>
-    <span className="shrink-0 font-mono text-[10px] tracking-widest text-muted-foreground">
+    <span className="shrink-0 font-mono text-xs tracking-widest text-muted-foreground">
       {props.reporter.articles} · {props.reporter.tier?.label ?? "unmatched"}
     </span>
   </Link>
@@ -319,7 +319,7 @@ const ReporterSection = (
   props: DeepReadonly<{ research: SourceWikiResearch }>,
 ): ReactElement => (
   <>
-    <div className="mb-2 font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+    <div className="mb-2 font-mono text-xs tracking-widest uppercase text-muted-foreground">
       Bylines
     </div>
     <ReporterSectionContent research={props.research} />
@@ -343,7 +343,7 @@ const SidebarLink = (props: DeepReadonly<{ href: string; label: string }>): Reac
     className="flex items-center gap-2 text-[#b8d7ff] hover:text-white transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
   >
     <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 group-hover:opacity-100" />
-    <span className="font-mono text-[10px] tracking-widest uppercase">{props.label}</span>
+    <span className="font-mono text-xs tracking-widest uppercase">{props.label}</span>
   </a>
 );
 

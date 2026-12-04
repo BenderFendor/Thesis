@@ -78,11 +78,11 @@ const INDENT_SIZE = 14,
     const body = (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3">
           {renderEntityLabel(hop)}
-          <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+          <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
             {getRoleDescription(hop, isRoot, isSelf)}
           </span>
           {renderPercentageBadge(percentage)}
-          <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-[10px] tracking-widest text-muted-foreground">
+          <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-xs tracking-widest text-muted-foreground">
             {hop.evidence_count} evidence
           </span>
         </div>
@@ -161,7 +161,7 @@ const INDENT_SIZE = 14,
       return void 0;
     }
     return (
-      <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-[10px] tracking-widest">
+      <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-mono text-xs tracking-widest">
         {percentage}
       </span>
     );
