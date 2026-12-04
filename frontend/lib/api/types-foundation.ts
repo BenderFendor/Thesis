@@ -281,24 +281,6 @@ interface CountryListResponse {
   total_countries: number;
 }
 
-interface CredibilityDataQuality {
-  dimensions_available: number;
-  dimensions_total: number;
-  completeness_pct: number;
-  last_updated: string | null;
-}
-
-interface CredibilityDimension {
-  score: number | null;
-  confidence: number;
-  explanation: string;
-  signals_available: number;
-  signals_missing: number;
-  provenance: { source: string; url: string; last_updated?: string; provenance_tag?: string }[];
-  status: string;
-  dimension: string;
-}
-
 interface DebugErrorEntry {
   readonly timestamp?: string;
   readonly request_id?: string;
@@ -463,8 +445,6 @@ export type {
   CountryArticleCounts,
   CountryListItem,
   CountryListResponse,
-  CredibilityDataQuality,
-  CredibilityDimension,
   DebugErrorEntry,
   DebugErrorsResponse,
   FactCheckResult,

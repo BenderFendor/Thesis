@@ -9,7 +9,6 @@ import type {
   Highlight,
   LanguageDiagnostics,
   ReporterProfile,
-  SourceCredibilityProfile,
   SourceResearchProfile,
   WikiIndexStatus,
   WikiSourceProfile,
@@ -21,7 +20,6 @@ import {
   InlineDefineResponseSchema,
   LanguageDiagnosticsResponseSchema,
   ReporterProfileSchema,
-  SourceCredibilityProfileSchema,
   SourceResearchProfileSchema,
   WikiIndexStatusSchema,
   WikiIndexTriggerResponseSchema,
@@ -95,9 +93,6 @@ const profileReporter = (
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });
-
-const fetchSourceCredibility = (domain: string): Promise<SourceCredibilityProfile> =>
-  api(`/sources/${encodeURIComponent(domain)}/credibility`, SourceCredibilityProfileSchema);
 
 // --- Wiki ---
 
@@ -213,7 +208,6 @@ export {
   researchSourceProfile,
   checkSourceProfileCache,
   profileReporter,
-  fetchSourceCredibility,
   fetchWikiSource,
   fetchWikiIndexStatus,
   triggerWikiIndex,

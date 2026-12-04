@@ -68,5 +68,5 @@ const leadStory = (
   };
 };
 
-export { leadCoverage, leadStory };
+export { leadStory };
 export type { LeadCoverage, LeadStory };

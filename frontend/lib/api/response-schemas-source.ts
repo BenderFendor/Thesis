@@ -1,16 +1,7 @@
 import { z } from "zod";
-import { ApiJsonValueSchema, AnyArraySchema, AnyObjectSchema, OptionalStringSchema, DossierSectionSchema, SourceDebugHttpStatusSchema, SourceDebugUrlSchema, SourceCredibilityDataQualitySchema, SourceCredibilityDimensionSchema, SourceDebugSubFeedSchema, PolicySignalSchema, SourceResearchCitationSchema, StartupMetricEventSchema, WikiAnalysisCitationSchema, WikiSourceCitationSchema, WikiOwnershipEntrySchema } from "./response-schemas-shared";
+import { ApiJsonValueSchema, AnyArraySchema, AnyObjectSchema, OptionalStringSchema, DossierSectionSchema, SourceDebugHttpStatusSchema, SourceDebugUrlSchema, SourceDebugSubFeedSchema, PolicySignalSchema, SourceResearchCitationSchema, StartupMetricEventSchema, WikiAnalysisCitationSchema, WikiSourceCitationSchema, WikiOwnershipEntrySchema } from "./response-schemas-shared";
 
 const FeedUrlsSchema = z.union([z.string(), z.array(z.string())]);
-
-const SourceCredibilityProfileSchema = z
-  .object({
-    data_quality: SourceCredibilityDataQualitySchema,
-    dimensions: z.record(z.string(), SourceCredibilityDimensionSchema),
-    domain: z.string(),
-    status: z.string(),
-  })
-  .passthrough();
 
 const SourceDebugDataSchema = z
   .object({
@@ -300,7 +291,6 @@ const InlineDefineResponseSchema = z
   .passthrough();
 
 export {
-  SourceCredibilityProfileSchema,
   SourceDebugDataSchema,
   SourceResearchProfileSchema,
   SourceStatsListSchema,

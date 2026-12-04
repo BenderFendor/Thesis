@@ -9970,6 +9970,23 @@
           }
         }
       },
+      "AtlasIndexProfile": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thumb_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AtlasIndexResponse": {
         "type": "object",
         "properties": {
@@ -10001,6 +10018,16 @@
               "null"
             ]
           },
+          "profiles": {
+            "type": "object",
+            "description": "Photo and description of the page's entities that have a profile, by node id.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AtlasIndexProfile"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "total": {
             "type": "integer",
             "format": "int64",
@@ -10013,6 +10040,7 @@
         "enum": [
           "name",
           "most_connected",
+          "most_owned",
           "most_articles",
           "recently_indexed",
           "lowest_confidence"

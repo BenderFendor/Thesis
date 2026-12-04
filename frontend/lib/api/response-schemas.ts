@@ -39,7 +39,6 @@ export {
 } from "./response-schemas-activity";
 
 export {
-  SourceCredibilityProfileSchema,
   SourceDebugDataSchema,
   SourceResearchProfileSchema,
   SourceStatsListSchema,

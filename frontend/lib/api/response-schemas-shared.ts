@@ -93,37 +93,6 @@ const StoryLineSchema = z
   })
   .passthrough();
 
-const SourceCredibilityDataQualitySchema = z
-  .object({
-    completeness_pct: z.number(),
-    dimensions_available: z.number(),
-    dimensions_total: z.number(),
-    last_updated: z.string().nullable(),
-  })
-  .passthrough();
-
-const SourceCredibilityProvenanceSchema = z
-  .object({
-    last_updated: z.string().optional(),
-    provenance_tag: z.string().optional(),
-    source: z.string(),
-    url: z.string(),
-  })
-  .passthrough();
-
-const SourceCredibilityDimensionSchema = z
-  .object({
-    confidence: z.number(),
-    dimension: z.string(),
-    explanation: z.string(),
-    provenance: z.array(SourceCredibilityProvenanceSchema),
-    score: z.number().nullable(),
-    signals_available: z.number(),
-    signals_missing: z.number(),
-    status: z.string(),
-  })
-  .passthrough();
-
 const SourceDebugSubFeedSchema = z
   .object({
     article_count: z.number(),
@@ -192,8 +161,6 @@ export {
   GdeltTopCameoSchema,
   SourceCoverageEntrySchema,
   StoryLineSchema,
-  SourceCredibilityDataQualitySchema,
-  SourceCredibilityDimensionSchema,
   SourceDebugSubFeedSchema,
   PolicySignalSchema,
   SourceResearchCitationSchema,

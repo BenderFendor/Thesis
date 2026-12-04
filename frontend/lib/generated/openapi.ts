@@ -3591,6 +3591,10 @@ export interface components {
              */
             visible_reporters: number;
         };
+        AtlasIndexProfile: {
+            description?: string | null;
+            thumb_url?: string | null;
+        };
         AtlasIndexResponse: {
             facets?: {
                 [key: string]: {
@@ -3599,6 +3603,10 @@ export interface components {
             };
             items?: components["schemas"]["AtlasNode"][];
             next_cursor?: string | null;
+            /** @description Photo and description of the page's entities that have a profile, by node id. */
+            profiles?: {
+                [key: string]: components["schemas"]["AtlasIndexProfile"];
+            };
             /**
              * Format: int64
              * @default 0
@@ -3606,7 +3614,7 @@ export interface components {
             total: number;
         };
         /** @enum {string} */
-        AtlasIndexSort: "name" | "most_connected" | "most_articles" | "recently_indexed" | "lowest_confidence";
+        AtlasIndexSort: "name" | "most_connected" | "most_owned" | "most_articles" | "recently_indexed" | "lowest_confidence";
         /** @description Freshness and failure summary for Atlas ingestion. */
         AtlasIngestStatusResponse: {
             freshness: components["schemas"]["AtlasFreshness"];

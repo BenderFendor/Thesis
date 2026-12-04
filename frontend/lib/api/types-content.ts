@@ -3,8 +3,6 @@ import type { ApiOpaqueObject } from "./primitives";
 import type {
   AdsTxtSummary,
   ArticleAnalysis,
-  CredibilityDataQuality,
-  CredibilityDimension,
   SourceReporterSummary,
   SourceResearchValue,
 } from "./types-foundation";
@@ -246,13 +244,6 @@ interface SourceCoverageStats {
   diversity_score?: number;
 }
 
-interface SourceCredibilityProfile {
-  domain: string;
-  dimensions: Record<string, CredibilityDimension>;
-  data_quality: CredibilityDataQuality;
-  status: string;
-}
-
 interface SourceDebugData {
   readonly source_name: string;
   readonly source_config: Readonly<ApiOpaqueObject> | null;
@@ -412,7 +403,6 @@ export type {
   SellersJsonSummary,
   SemanticSearchResult,
   SourceCoverageResponse,
-  SourceCredibilityProfile,
   SourceDebugData,
   SourceLedger,
   SourceLedgerMetric,
