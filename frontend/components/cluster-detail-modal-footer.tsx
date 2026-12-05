@@ -11,7 +11,7 @@ const KeywordsFooter = ({ keywords }: Readonly<KeywordsFooterProps>) => {
     return null;
   }
   return (
-    <div className="border-t border-border/60 px-4 py-3 flex-shrink-0 flex items-center gap-2 flex-wrap">
+    <div className="border-t border-border/60 px-5 py-3 pb-[calc(0.75rem+var(--safe-bottom))] flex-shrink-0 flex items-center gap-2 flex-wrap md:px-4 md:pb-3">
       <span className="text-xs text-muted-foreground">Keywords:</span>
       {keywords.slice(0, 8).map((keyword) => (
         <Badge

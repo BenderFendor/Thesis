@@ -209,7 +209,7 @@ const ModalActionButtonContent = ({
   props: Readonly<ModalActionsProps>;
   actionStates: ModalActionStates;
 }>) => (
-  <div className="flex items-center gap-4">
+  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-md:justify-between max-md:gap-x-1">
     <LikeActionButton
       active={actionStates.liked}
       canPersist={props.canPersist}

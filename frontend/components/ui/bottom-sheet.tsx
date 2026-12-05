@@ -1,7 +1,10 @@
 "use client";
 
+import { useCallback } from "react";
 import type { ReactElement } from "react";
 import { Content, Description, Overlay, Portal, Root, Title } from "@radix-ui/react-dialog";
+
+import { useBackToClose } from "@/hooks/use-back-to-close";
 
 type SheetChildren = Readonly<ReactElement> | readonly Readonly<ReactElement>[];
 
@@ -49,12 +52,16 @@ const SheetPanel = ({ children, description, title }: Readonly<SheetPanelProps>)
 /**
  * A panel that slides up from the bottom edge, as phone apps show menus and filters: a grab
  * handle, a title, a one-line description and content that scrolls inside 85% of the screen.
- * The dialog traps focus; Escape and a tap on the dimmed page close it.
+ * The dialog traps focus; Escape, a tap on the dimmed page and the phone's Back gesture close it.
  * @param {Readonly<BottomSheetProps>} props Open state, its setter, the title, description and content.
  * @returns {ReactElement} The sheet, rendered in a portal while open.
  */
 const BottomSheet = (props: Readonly<BottomSheetProps>): ReactElement => {
   const handleOpenChange = props.onOpenChange;
+  const handleClose = useCallback(() => {
+    handleOpenChange(false);
+  }, [handleOpenChange]);
+  useBackToClose(props.open, handleClose);
   return (
     <Root onOpenChange={handleOpenChange} open={props.open}>
       <Portal>

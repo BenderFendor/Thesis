@@ -30,7 +30,9 @@ const surfaceClass = (immersive: boolean): string => {
   if (immersive) {
     return "pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 via-black/30 to-transparent pb-6";
   }
-  return "sticky top-[var(--safe-top)] border-b border-white/[0.06] bg-black/90 backdrop-blur-xl";
+  // The page's scroll container already starts below the status bar inset (the root's
+  // padding), so the header sticks at its top edge.
+  return "sticky top-0 border-b border-white/[0.06] bg-black/90 backdrop-blur-xl";
 };
 
 /**

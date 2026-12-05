@@ -124,7 +124,8 @@ const ClusterHeaderActions = ({
       variant="ghost"
       size="sm"
       onClick={onToggleExpand}
-      className="bg-[var(--news-bg-secondary)]/70 hover:bg-[var(--news-bg-secondary)] border border-border/60"
+      aria-label="Expand story view"
+      className="bg-[var(--news-bg-secondary)]/70 hover:bg-[var(--news-bg-secondary)] border border-border/60 max-md:hidden"
     >
       <ClusterExpandIcon isExpanded={isExpanded} />
     </Button>
@@ -132,7 +133,8 @@ const ClusterHeaderActions = ({
       variant="ghost"
       size="sm"
       onClick={onClose}
-      className="bg-[var(--news-bg-secondary)]/70 hover:bg-[var(--news-bg-secondary)] border border-border/60"
+      aria-label="Close story"
+      className="bg-[var(--news-bg-secondary)]/70 hover:bg-[var(--news-bg-secondary)] border border-border/60 max-md:h-11 max-md:w-11 max-md:rounded-full max-md:border-0 max-md:bg-transparent"
     >
       <X className="h-5 w-5" />
     </Button>
@@ -140,7 +142,7 @@ const ClusterHeaderActions = ({
 );
 
 const ClusterHeader = (props: DeepReadonly<ClusterHeaderProps>) => (
-  <div className="flex items-center justify-between p-4 border-b border-border/60 flex-shrink-0">
+  <div className="flex items-center justify-between gap-3 border-b border-border/60 flex-shrink-0 py-3 pl-5 pr-2 pt-[calc(0.75rem+var(--safe-top))] md:p-4">
     <ClusterHeaderInfo cluster={props.cluster} isBreaking={props.isBreaking} label={props.label} />
     <ClusterHeaderActions
       isExpanded={props.isExpanded}

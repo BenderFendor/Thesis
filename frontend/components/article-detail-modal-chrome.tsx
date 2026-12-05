@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Maximize2, Minimize2, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -52,26 +52,30 @@ const EMPTY_COUNT = 0,
       return <div className="flex-1" />;
     }
     return (
-      <div className="flex flex-1 items-center gap-2">
+      <div className="flex flex-1 items-center gap-1 md:gap-2">
         <Button
           variant="ghost"
           size="sm"
           onClick={handleNavigationClick}
           data-direction="prev"
-          className="rounded-md border border-border/40 bg-card/60 px-4 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95"
+          className="h-11 w-11 rounded-full border-0 bg-transparent px-0 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-8 md:w-auto md:rounded-md md:border md:border-border/40 md:bg-card/60 md:px-4"
           title="Previous (ArrowLeft)"
+          aria-label="Previous article"
         >
-          Prev
+          <ChevronLeft aria-hidden className="h-5 w-5 md:hidden" />
+          <span className="max-md:sr-only">Prev</span>
         </Button>
         <Button
           variant="ghost"
           size="sm"
           onClick={handleNavigationClick}
           data-direction="next"
-          className="rounded-md border border-border/40 bg-card/60 px-4 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95"
+          className="h-11 w-11 rounded-full border-0 bg-transparent px-0 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-8 md:w-auto md:rounded-md md:border md:border-border/40 md:bg-card/60 md:px-4"
           title="Next (ArrowRight)"
+          aria-label="Next article"
         >
-          Next
+          <ChevronRight aria-hidden className="h-5 w-5 md:hidden" />
+          <span className="max-md:sr-only">Next</span>
         </Button>
       </div>
     );
@@ -88,7 +92,8 @@ const EMPTY_COUNT = 0,
         variant="ghost"
         size="icon"
         onClick={onClose}
-        className="h-9 w-9 rounded-md border border-border/40 bg-card/60 text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95"
+        aria-label="Close article"
+        className="h-11 w-11 rounded-full border-0 bg-transparent text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-9 md:w-9 md:rounded-md md:border md:border-border/40 md:bg-card/60"
       >
         <X className="h-4 w-4" />
       </Button>
@@ -107,7 +112,7 @@ const EMPTY_COUNT = 0,
     onToggleExpanded: () => void;
     onClose: () => void;
   }>) => (
-    <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/40 bg-background/75 p-4 backdrop-blur-xl">
+    <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/40 bg-background/75 px-2 pb-1 pt-[calc(0.25rem+var(--safe-top))] backdrop-blur-xl md:p-4">
       <ModalArticleNavigation onNavigate={onNavigate} onArticleNavigate={onArticleNavigate} />
       <ModalHeaderExpand isExpanded={isExpanded} onToggleExpanded={onToggleExpanded} />
       <ModalHeaderClose onClose={onClose} />
@@ -122,7 +127,8 @@ const EMPTY_COUNT = 0,
         variant="ghost"
         size="icon"
         onClick={onToggleExpanded}
-        className="h-9 w-9 rounded-md border border-border/40 bg-card/60 text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95"
+        aria-label={getExpandLabel(isExpanded)}
+        className="h-11 w-11 rounded-full border-0 bg-transparent text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-9 md:w-9 md:rounded-md md:border md:border-border/40 md:bg-card/60"
       >
         <ModalExpandIcon isExpanded={isExpanded} />
       </Button>
@@ -165,16 +171,16 @@ const EMPTY_COUNT = 0,
       return false;
     }
     return (
-      <>
-        <span>•</span>
+      <span className="inline-flex items-center gap-3 max-md:basis-full">
+        <span className="max-md:hidden">•</span>
         <span className="text-xs text-foreground/80">
           {article.authors.slice(EMPTY_COUNT, MAX_AUTHOR_NAMES).join(", ")}
         </span>
-      </>
+      </span>
     );
   },
   ModalHeroBadges = ({ article }: Readonly<{ article: NewsArticle }>) => (
-    <div className="mb-6 flex flex-wrap items-center gap-3">
+    <div className="mb-4 flex flex-wrap items-center gap-2 md:mb-6 md:gap-3">
       <Badge className={getCredibilityColor(article.credibility)}>
         {article.credibility.toUpperCase()} CREDIBILITY
       </Badge>
@@ -193,7 +199,7 @@ const EMPTY_COUNT = 0,
     );
   },
   ModalHeroContent = (props: ModalHeroDetailsProps) => (
-    <div className="absolute inset-0 flex flex-col justify-end">
+    <div className="relative flex flex-col justify-end pt-44 md:absolute md:inset-0 md:pt-0">
       <ModalHeroDetails
         article={props.article}
         isExpanded={props.isExpanded}
@@ -214,7 +220,7 @@ const EMPTY_COUNT = 0,
     onOpenReporterWiki,
     onClose,
   }: ModalHeroDetailsProps) => (
-    <div className="mx-auto w-full max-w-6xl px-6 pb-10 md:px-8 md:pb-12">
+    <div className="mx-auto w-full max-w-6xl px-5 pb-2 md:px-8 md:pb-12">
       <ModalHeroBadges article={article} />
       <motion.h1
         layoutId={getModalHeroLayoutId(layoutIdPrefix, article.id, "title")}
@@ -244,23 +250,27 @@ const EMPTY_COUNT = 0,
     onOpenReporterWiki: () => void;
     onClose: () => void;
   }>) => (
-    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-      <ModalHeroSourceLinks
-        article={article}
-        onOpenSourceWiki={onOpenSourceWiki}
-        onClose={onClose}
-      />
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <span className="inline-flex items-center gap-3 max-md:basis-full">
+        <ModalHeroSourceLinks
+          article={article}
+          onOpenSourceWiki={onOpenSourceWiki}
+          onClose={onClose}
+        />
+      </span>
       <ModalHeroReporter
         reporterName={reporterName}
         onOpenReporterWiki={onOpenReporterWiki}
         onClose={onClose}
       />
       <ModalHeroAuthors article={article} reporterName={reporterName} />
-      <span>•</span>
-      <span>{formatArticleDate(article.publishedAt)}</span>
-      <span>•</span>
-      <span>{article.country}</span>
-      <ModalHeroTranslation article={article} />
+      <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="max-md:hidden">•</span>
+        <span>{formatArticleDate(article.publishedAt)}</span>
+        <span>•</span>
+        <span>{article.country}</span>
+        <ModalHeroTranslation article={article} />
+      </span>
     </div>
   ),
   ModalHeroReporter = ({
@@ -290,11 +300,11 @@ const EMPTY_COUNT = 0,
       return false;
     }
     return (
-      <>
-        <span>•</span>
+      <span className="inline-flex items-center gap-3 max-md:basis-full">
+        <span className="max-md:hidden">•</span>
         <button
           type="button"
-          className="transition-colors hover:text-primary hover:underline"
+          className="transition-colors hover:text-primary hover:underline max-md:min-h-11"
           onClick={handleReporterClick}
           title="Open reporter wiki preview"
         >
@@ -302,13 +312,14 @@ const EMPTY_COUNT = 0,
         </button>
         <Link
           href={`/wiki/reporters?search=${encodeURIComponent(reporterName)}`}
-          className="text-muted-foreground transition-colors hover:text-primary"
+          className="text-muted-foreground transition-colors hover:text-primary max-md:-m-3.5 max-md:p-3.5"
           onClick={handleCloseLinkClick}
           title="Search reporter in wiki"
+          aria-label="Search reporter in wiki"
         >
           <BookOpen className="h-3.5 w-3.5" />
         </Link>
-      </>
+      </span>
     );
   },
   ModalHeroTranslation = ({ article }: Readonly<{ article: NewsArticle }>) => {
@@ -396,6 +407,12 @@ const EMPTY_COUNT = 0,
       }
     }
   },
+  getExpandLabel = (isExpanded: boolean): string => {
+    if (isExpanded) {
+      return "Collapse article view";
+    }
+    return "Expand article view";
+  },
   getHeroImage = (src?: string): string | undefined => {
     if (isUsableImage(src)) {
       return src;
@@ -405,10 +422,10 @@ const EMPTY_COUNT = 0,
   getModalHeroClassName = (isExpanded: boolean, hasImage: boolean): string => {
     const classes = ["relative", "overflow-hidden"];
     if (isExpanded) {
-      classes.push("min-h-96 h-[60vh]");
+      classes.push("md:min-h-96 md:h-[60vh]");
     }
     if (!isExpanded) {
-      classes.push("h-56");
+      classes.push("md:h-56");
     }
     if (hasImage) {
       classes.push("bg-card");
@@ -430,24 +447,24 @@ const EMPTY_COUNT = 0,
   },
   getModalHeroTitleClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
-      return "mb-6 font-serif text-4xl leading-tight text-foreground md:text-6xl";
+      return "mb-4 font-serif text-[2rem] leading-[1.12] text-foreground text-balance md:mb-6 md:text-6xl md:leading-tight";
     }
-    return "mb-6 font-serif text-2xl leading-tight text-foreground md:text-4xl";
+    return "mb-4 font-serif text-[1.75rem] leading-[1.15] text-foreground text-balance md:mb-6 md:text-4xl md:leading-tight";
   },
   getProgressStyle = (progress: number) => ({
     height: `${Math.max(progress * PROGRESS_MAX, PROGRESS_MINIMUM_HEIGHT)}%`,
   }),
   getSummaryClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
-      return "mb-12 border-l-4 border-primary bg-card/50 px-6 py-4";
+      return "mb-8 border-l-4 border-primary bg-card/50 px-4 py-3 md:mb-12 md:px-6 md:py-4";
     }
-    return "mb-8 border-l-4 border-primary bg-card/50 px-5 py-4";
+    return "mb-6 border-l-4 border-primary bg-card/50 px-4 py-3 md:mb-8 md:px-5 md:py-4";
   },
   getSummaryTextClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
-      return "text-2xl";
+      return "text-xl md:text-2xl";
     }
-    return "text-lg";
+    return "text-[1.0625rem] md:text-lg";
   };
 
 export { ModalHeaderControls, ModalHero, ModalProgressRail, ModalSummaryQuote };

@@ -37,11 +37,11 @@ const ModalHeroSourceLinks = ({
       <button
         type="button"
         onClick={handleSourceClick}
-        className="font-medium transition-colors hover:text-primary hover:underline"
+        className="font-medium transition-colors hover:text-primary hover:underline max-md:min-h-11"
       >
         {article.source}
       </button>
-      <Link href={sourceWikiHref(article.source)} className="text-muted-foreground transition-colors hover:text-primary" onClick={handleCloseLinkClick} title="Open source profile"><BookOpen className="h-3.5 w-3.5" /></Link>
+      <Link href={sourceWikiHref(article.source)} className="text-muted-foreground transition-colors hover:text-primary max-md:-m-3.5 max-md:p-3.5" onClick={handleCloseLinkClick} title="Open source profile" aria-label="Open source profile"><BookOpen className="h-3.5 w-3.5" /></Link>
     </>
   );
 };

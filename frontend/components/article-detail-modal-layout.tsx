@@ -18,6 +18,7 @@ import { getBodyHandlers, getColumnHandlers } from "./article-detail-modal-handl
 import { ArticleDetailSidebar } from "./article-detail-modal-sidebar";
 import { ModalCompactAiSection } from "./article-detail-modal-analysis";
 import { ArticleDetailDialogOverlays } from "./article-detail-modal-overlays";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 
 interface ArticleDetailColumnProps {
   readonly columnProps: DeepReadonly<ArticleDetailDialogColumnsProps>;
@@ -76,11 +77,12 @@ const ArticleDetailDialogBody = ({
   }: Readonly<ArticleDetailBodyBoundaryProps>) => {
     const bodyHandlers = getBodyHandlers(bodyProps),
       handleNavigateArticle = bodyProps.handleNavigate;
+    useBackToClose(bodyProps.isOpen, bodyHandlers.handleClose);
     return (
       <Dialog open={bodyProps.isOpen} onOpenChange={bodyHandlers.handleDialogOpenChange}>
         <DialogContent
           showCloseButton={false}
-          className={`${getDialogBodyClassName(bodyProps.isExpanded)} gap-0 overflow-hidden border border-border/50 bg-background/95 p-0 shadow-2xl shadow-black/60`}
+          className={`${getDialogBodyClassName(bodyProps.isExpanded)} gap-0 overflow-hidden border-0 bg-background p-0 shadow-2xl shadow-black/60 md:border md:border-border/50 md:bg-background/95`}
         >
           <DialogTitle className="sr-only">{bodyProps.currentArticle.title}</DialogTitle>
           <ArticleDetailDialogOverlays bodyProps={bodyProps} />
@@ -285,10 +287,12 @@ const ArticleDetailDialogBody = ({
     />
   ),
   getDialogBodyClassName = (isExpanded: boolean): string => {
+    // Phones: the reader fills the screen like a native page. From md up: a centred dialog.
+    const phone = "h-dvh max-h-none w-screen max-w-none rounded-none sm:max-w-none";
     if (isExpanded) {
-      return "h-[calc(100vh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] rounded-2xl sm:max-w-[calc(100vw-1rem)]";
+      return `${phone} md:h-[calc(100vh-1rem)] md:w-[calc(100vw-1rem)] md:max-w-[calc(100vw-1rem)] md:rounded-2xl`;
     }
-    return "max-h-[85vh] w-full max-w-6xl rounded-2xl sm:max-w-6xl";
+    return `${phone} md:h-auto md:max-h-[85vh] md:w-full md:max-w-6xl md:rounded-2xl`;
   },
   getDialogColumnsClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
@@ -304,9 +308,9 @@ const ArticleDetailDialogBody = ({
   },
   getScrollContentClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
-      return "mx-auto max-w-6xl px-6 py-10 md:px-8 md:py-12";
+      return "mx-auto max-w-6xl px-5 pt-6 pb-[calc(2rem+var(--safe-bottom))] md:px-8 md:py-12";
     }
-    return "px-6 py-8 md:px-8";
+    return "px-5 pt-6 pb-[calc(2rem+var(--safe-bottom))] md:px-8 md:py-8";
   };
 
 export { ArticleDetailDialogBody };

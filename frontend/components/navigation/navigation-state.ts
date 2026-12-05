@@ -23,12 +23,19 @@ return null;
 const PHONE_SCREEN_QUERY = "(max-width: 47.99rem)";
 
 /**
+ * Whether the screen is below the md breakpoint, where the app uses its phone layout.
+ * @returns {boolean} True on a phone-sized screen; false without a window.
+ */
+const isPhoneScreen = (): boolean =>
+  "matchMedia" in globalThis && globalThis.matchMedia(PHONE_SCREEN_QUERY).matches;
+
+/**
  * The view to open when the address names none: phones open on the Feed, larger screens keep
  * the page's own default.
  * @returns {ViewMode | null} `scroll` on a phone, otherwise null.
  */
 const getDefaultViewForScreen = (): ViewMode | null => {
-  if ("matchMedia" in globalThis && globalThis.matchMedia(PHONE_SCREEN_QUERY).matches) {
+  if (isPhoneScreen()) {
     return "scroll";
   }
   return null;
@@ -84,6 +91,7 @@ const subscribeSidebarExpanded = (onChange: () => void): (() => void) => {
 export {
   buildViewHref,
   getDefaultViewForScreen,
+  isPhoneScreen,
   buildSearchHref,
   getViewFromSearch,
   readSidebarExpanded,

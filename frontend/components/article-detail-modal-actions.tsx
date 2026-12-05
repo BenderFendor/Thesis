@@ -19,7 +19,7 @@ const ModalPersistenceNotice = ({ canPersist }: Readonly<{ canPersist: boolean }
 };
 
 const ReadOriginalButton = ({ articleUrl }: Readonly<{ articleUrl: string }>) => (
-  <Button variant="outline" size="sm" asChild>
+  <Button variant="outline" size="sm" className="max-md:h-11" asChild>
     <a href={articleUrl} target="_blank" rel="noopener noreferrer">
       <ExternalLink className="mr-2 h-4 w-4" />
       Read Original
@@ -28,7 +28,7 @@ const ReadOriginalButton = ({ articleUrl }: Readonly<{ articleUrl: string }>) =>
 );
 
 const ModalActionFooter = ({ props }: Readonly<{ props: Readonly<ModalActionsProps> }>) => (
-  <div className="relative z-10 mb-20 flex items-center justify-between border-t border-border pt-6">
+  <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 max-md:flex-col max-md:items-stretch md:mb-20">
     <ModalActionButtons props={props} />
     <ModalPersistenceNotice canPersist={props.canPersist} />
     <ReadOriginalButton articleUrl={props.article.url} />

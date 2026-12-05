@@ -21,7 +21,8 @@ const getClusterPanelSize = (isExpanded: boolean): string => {
   if (isExpanded) {
     return "w-full h-full max-w-none max-h-none";
   }
-  return "max-w-5xl w-full max-h-[90vh]";
+  // Phones: the whole screen. From md up: a centred panel.
+  return "h-dvh w-full max-h-none md:h-auto md:max-w-5xl md:max-h-[90vh]";
 };
 
 interface ClusterTabNavigationProps {
@@ -236,7 +237,7 @@ const ClusterDetailPanel = ({ model }: ClusterDetailPanelProps) => {
   const { onClose, onToggleExpand } = model;
   return (
     <div
-      className={`bg-[var(--news-bg-primary)] border border-border/60 rounded-xl shadow-2xl shadow-black/40 transition-all duration-300 animate-in zoom-in-95 fade-in-0 duration-200 flex flex-col ${getClusterPanelSize(model.isExpanded)}`}
+      className={`bg-[var(--news-bg-primary)] md:border md:border-border/60 md:rounded-xl shadow-2xl shadow-black/40 transition-all duration-300 animate-in zoom-in-95 fade-in-0 duration-200 flex flex-col ${getClusterPanelSize(model.isExpanded)}`}
     >
       <ClusterHeader
         isBreaking={model.isBreaking}
@@ -257,7 +258,7 @@ interface ClusterDetailViewContainerProps {
 }
 
 const ClusterDetailView = ({ model }: ClusterDetailViewContainerProps) => (
-  <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in-0 duration-200">
+  <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center md:p-4 animate-in fade-in-0 duration-200">
     <ClusterDetailPanel model={model} />
   </div>
 );
