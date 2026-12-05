@@ -63,6 +63,29 @@ npx tauri android build --debug --apk --target aarch64
 adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 ```
 
+### Release build and signing
+
+A release APK (`npx tauri android build --apk --target aarch64`) is signed with the
+key named by `SCOOP_ANDROID_SIGNING`, a properties file outside the repository.
+`scripts/android-release-key` makes the key and that file under
+`~/.config/scoop/android` (mode 600); back both up, since an app signed with a lost key
+cannot be updated. Without `SCOOP_ANDROID_SIGNING` the release APK is unsigned; for
+testing, align and sign it with the debug key:
+
+```bash
+apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+zipalign -P 16 -f 4 "$apk" scoop-aligned.apk
+apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --out scoop.apk scoop-aligned.apk
+```
+
+A phone holding a debug-signed install must uninstall it (which deletes its data)
+before the first release-signed APK installs. `versionCode` follows `version` in
+`tauri.conf.json` (0.1.0 is 1000); raise the version for each release.
+
+The app bundles no AI provider: the static build (`SCOOP_APP_BUILD`) leaves out
+Research, the review queue and inline definitions. Android keeps no backup of the
+app's data (`res/xml/data_extraction_rules.xml`).
+
 `MainActivity.kt` hides the status bar, and sets `HOME` to the app's files directory
 before the Rust code runs: Android gives apps no `HOME`, and `hf-hub` (the search
 model download) panics without one. When Android recreates the activity (after

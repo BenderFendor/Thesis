@@ -3,8 +3,9 @@
 # the export (frontend/out) plus the splash page in dist/splash. Tauri runs this before
 # `tauri build` and `tauri dev` (tauri.conf.json).
 #
-# The Blender sources and GLB models in frontend/public/3dmodel are not referenced by any
-# page, so they stay out of the app.
+# The Blender sources, GLB models and full-size Earth textures in frontend/public/3dmodel are
+# not referenced by any page (the globe loads textures/optimized/*-2048), so they stay out of
+# the app: 23 MB of the APK.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 dist="$ROOT/app/dist"
@@ -13,6 +14,7 @@ npm --prefix "$ROOT/frontend" run --silent build:app
 rm -rf -- "$dist"
 cp -a "$ROOT/frontend/out" "$dist"
 find "$dist/3dmodel" -type f \( -name '*.blend' -o -name '*.blend1' -o -name '*.glb' \) -delete
+find "$dist/3dmodel/textures" -maxdepth 1 -type f -delete
 mkdir -p "$dist/splash"
 # The page only; tsconfig.json and globals.d.ts exist for the type check.
 cp -a "$ROOT/app/splash/index.html" "$ROOT/app/splash/splash.css" "$ROOT/app/splash/splash.js" "$dist/splash/"

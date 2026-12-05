@@ -14,6 +14,15 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing: SCOOP_ANDROID_SIGNING names a properties file outside the repository
+// (storeFile, storePassword, keyAlias, keyPassword); app/scripts/android-release-key makes one.
+// Without it the release APK is unsigned and is signed separately (app/README.md).
+val releaseSigning = System.getenv("SCOOP_ANDROID_SIGNING")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { path ->
+        Properties().apply { file(path).inputStream().use { load(it) } }
+    }
+
 android {
     compileSdk = 37
     namespace = "dev.thesis.scoop"
@@ -24,6 +33,16 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        releaseSigning?.let { signing ->
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +58,7 @@ android {
             }
         }
         getByName("release") {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             optimization {
                enable = true
             }

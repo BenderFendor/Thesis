@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Make the Android release signing key and its properties file, outside the repository:
+#   ${SCOOP_SIGNING_DIR:-~/.config/scoop/android}/release.jks and release.properties (mode 600).
+# Build a signed release APK with
+#   SCOOP_ANDROID_SIGNING=~/.config/scoop/android/release.properties npx tauri android build --apk
+# Back up both files: an app signed with a lost key can never be updated. Installing the first
+# release-signed APK over a debug-signed one needs an uninstall, which deletes the app's data.
+set -euo pipefail
+dir="${SCOOP_SIGNING_DIR:-$HOME/.config/scoop/android}"
+store="$dir/release.jks"
+properties="$dir/release.properties"
+if [[ -e "$store" || -e "$properties" ]]; then
+  printf 'A release key already exists in %s; not replacing it.\n' "$dir" >&2
+  exit 1
+fi
+umask 077
+mkdir -p "$dir"
+password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
+keytool -genkeypair -v -keystore "$store" -storetype PKCS12 -alias scoop -keyalg RSA \
+  -keysize 4096 -validity 10000 -storepass "$password" -keypass "$password" \
+  -dname "CN=Scoop" >/dev/null
+printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=scoop\nkeyPassword=%s\n' \
+  "$store" "$password" "$password" >"$properties"
+printf 'Release key: %s\nSigning settings: %s\n' "$store" "$properties" >&2
