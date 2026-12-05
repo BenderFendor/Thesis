@@ -10,6 +10,7 @@ import type { SourceResearchProfile } from "@/lib/api";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { sourceWikiHref as sourceWikiPath } from "@/lib/routes";
 
 interface SourceResearchPanelProps {
   readonly sourceName: string;
@@ -34,7 +35,7 @@ const selectSourceResearchData = function selectSourceResearchData(
 
 const getSourceResearchUrls = (sourceName: string) => ({
   sourceSearchUrl: `https://duckduckgo.com/?q=${encodeURIComponent(`${sourceName} media outlet`)}`,
-  sourceWikiHref: `/wiki/source/${encodeURIComponent(sourceName)}`,
+  sourceWikiHref: sourceWikiPath(sourceName),
 });
 
 const useSourceResearchCacheQuery = (

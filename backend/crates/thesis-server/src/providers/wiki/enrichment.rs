@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 use serde_json::{json, Map, Value};
+use thesis_api::profile_path;
 use thesis_api::wiki::{
     ReporterEnrichment, ReporterEnrichmentError, ReporterEnrichmentProvider,
     ReporterEnrichmentRequest, WikiIndexFuture,
@@ -260,7 +261,7 @@ fn shared_owner_findings(
             entity_id: outlet_id.clone(),
             label: first.outlet_name.clone(),
             entity_type: "outlet",
-            profile_path: format!("/wiki/source/{}", first.outlet_name),
+            profile_path: profile_path::source(&first.outlet_name),
         };
         let mut by_owned = HashMap::<String, OwnershipEdge>::new();
         for record in chain_records {
@@ -422,7 +423,7 @@ fn atlas_endpoint_ref(
             entity_id: format!("outlet:{outlet_catalog_key}"),
             label: outlet_name.to_owned(),
             entity_type: "outlet",
-            profile_path: format!("/wiki/source/{outlet_name}"),
+            profile_path: profile_path::source(outlet_name),
         });
     }
     let reference_id = atlas_endpoint_id(entity_id, record_kind, catalog_key, scoop_reporter_id)?;
@@ -453,24 +454,18 @@ fn atlas_entity_type(record_kind: &str) -> Option<&'static str> {
 }
 
 fn entity_ref(entity_id: String, label: String, entity_type: &'static str) -> AtlasEntityRef {
-    let (path_type, path_id) = match entity_type {
-        "organization" => (
-            "organization",
+    let profile_path = match entity_type {
+        "organization" => profile_path::organization(
             entity_id
                 .strip_prefix("organization:")
                 .unwrap_or(&entity_id),
         ),
-        "person" => (
-            "person",
-            entity_id.strip_prefix("person:").unwrap_or(&entity_id),
-        ),
-        "reporter" => (
-            "reporter",
-            entity_id.strip_prefix("reporter:").unwrap_or(&entity_id),
-        ),
-        _ => ("source", label.as_str()),
+        "person" => profile_path::person(entity_id.strip_prefix("person:").unwrap_or(&entity_id)),
+        "reporter" => {
+            profile_path::reporter(entity_id.strip_prefix("reporter:").unwrap_or(&entity_id))
+        }
+        _ => profile_path::source(&label),
     };
-    let profile_path = format!("/wiki/{path_type}/{path_id}");
     AtlasEntityRef {
         entity_id,
         label: label.clone(),
@@ -1166,7 +1161,7 @@ mod tests {
         assert_eq!(findings[0]["outlets"][0]["entity_id"], "outlet:key-1");
         assert_eq!(
             findings[0]["outlets"][0]["profile_path"],
-            "/wiki/source/Example One"
+            "/wiki/source?name=Example+One"
         );
 
         assert!(shared_owner_findings(&["Example One".to_owned()], &records).is_empty());
@@ -1249,11 +1244,11 @@ mod tests {
             entity_id: "organization:org-id".to_owned(),
             label: "Parent Group".to_owned(),
             entity_type: "organization",
-            profile_path: "/wiki/organization/org-id".to_owned(),
+            profile_path: "/wiki/organization?id=org-id".to_owned(),
         };
         assert_eq!(
             reference.as_value()["profile_path"],
-            "/wiki/organization/org-id"
+            "/wiki/organization?id=org-id"
         );
         assert_eq!(
             timeline_sort_key(&json!({"start_date":"2020"})),
@@ -1280,7 +1275,7 @@ mod tests {
         .expect("reporter endpoint");
         assert_eq!(reporter.entity_id, "reporter:reporter-17");
         assert_eq!(reporter.entity_type, "reporter");
-        assert_eq!(reporter.profile_path, "/wiki/reporter/reporter-17");
+        assert_eq!(reporter.profile_path, "/wiki/reporter?id=reporter-17");
 
         let outlet = atlas_endpoint_ref(
             EndpointRecord {
@@ -1298,6 +1293,6 @@ mod tests {
         )
         .expect("outlet endpoint");
         assert_eq!(outlet.entity_id, "outlet:source-key");
-        assert_eq!(outlet.profile_path, "/wiki/source/Example News");
+        assert_eq!(outlet.profile_path, "/wiki/source?name=Example+News");
     }
 }

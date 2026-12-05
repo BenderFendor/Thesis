@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { useDebugMode } from "@/hooks/use-debug-mode";
 import { useFavorites } from "@/hooks/use-favorites";
 import type { NewsSource } from "@/lib/api";
+import { sourceDebugHref } from "@/lib/routes";
 
 interface CoverageActionsProps {
   readonly source: Readonly<NewsSource>;
@@ -52,7 +53,7 @@ const SiteLink = ({ source }: CoverageActionsProps): ReactElement => (
 
 const DebugLink = ({ source }: CoverageActionsProps): ReactElement => (
   <Link
-    href={`/sources/${encodeURIComponent(source.name)}/debug`}
+    href={sourceDebugHref(source.name)}
     className={OUTLINE_LINK_CLASS}
     data-slot="button"
   >

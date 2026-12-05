@@ -32,6 +32,7 @@ import type {
   ReadonlySourceProfile,
   SourceWikiResearch,
 } from "./source-wiki-types";
+import { reporterWikiHref } from "@/lib/routes";
 
 type SourcePageBodyProps = DeepReadonly<{
   data: ReadonlySourceProfile;
@@ -150,7 +151,7 @@ const SourceBylineBadges = (props: DeepReadonly<{ byline: SourceByline }>) => (
 const SourceBylineLink = (props: DeepReadonly<{ byline: SourceByline }>) => (
   <Link
     className="group block rounded-xl border border-white/5 bg-black/20 p-4 transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    href={`/wiki/reporter/${props.byline.alias_id}`}
+    href={reporterWikiHref(props.byline.alias_id)}
   >
     <SourceBylineHeading byline={props.byline} />
     <SourceBylineBadges byline={props.byline} />

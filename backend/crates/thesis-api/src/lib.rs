@@ -36,6 +36,7 @@ mod news_cache_tests;
 pub mod news_research;
 /// Schema-hidden process resource-observability endpoints.
 pub mod observability;
+pub mod profile_path;
 mod profiling;
 pub use profiling::ProfilingState;
 mod proof_bundle;

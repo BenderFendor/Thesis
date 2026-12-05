@@ -301,7 +301,7 @@ mod tests {
         source.subtitle = Some("Daily".to_owned());
         source.country_code = Some("GB".to_owned());
         source.confidence_tier = Some(super::super::AtlasConfidenceTier::Strong);
-        source.profile_path = Some("/wiki/source/Acme News".to_owned());
+        source.profile_path = Some("/wiki/source?name=Acme+News".to_owned());
         source.current_parent = Some("Acme Holdings".to_owned());
         source.pending_change = Some("pending: Other Owner".to_owned());
         source.evidence_coverage = "4 cited observations".to_owned();
@@ -320,7 +320,10 @@ mod tests {
             item.confidence_tier,
             Some(super::super::AtlasConfidenceTier::Strong)
         ));
-        assert_eq!(item.profile_path.as_deref(), Some("/wiki/source/Acme News"));
+        assert_eq!(
+            item.profile_path.as_deref(),
+            Some("/wiki/source?name=Acme+News")
+        );
         assert_eq!(item.current_parent, None);
         assert_eq!(item.pending_change, None);
         assert_eq!(item.evidence_coverage, "not researched");

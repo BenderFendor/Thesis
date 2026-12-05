@@ -6,6 +6,7 @@ import type { NewsArticle, NewsSource, SourceDebugData } from "../lib/article-de
 import { formatArticleDate } from "@/lib/date-formatters";
 import Link from "next/link";
 import { useCallback } from "react";
+import { sourceWikiHref } from "@/lib/routes";
 
 type PropagationClickEvent = Readonly<{
   currentTarget: Readonly<{
@@ -182,7 +183,7 @@ const SourcePublisherRow = ({
       {source.name}
     </button>
     <Link
-      href={`/wiki/source/${encodeURIComponent(source.name)}`}
+      href={sourceWikiHref(source.name)}
       className="text-muted-foreground hover:text-primary transition-colors"
       onClick={onAction}
       data-action="source-link"

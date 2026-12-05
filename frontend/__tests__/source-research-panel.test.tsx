@@ -84,7 +84,7 @@ describe("sourceResearchPanel", () => {
       ).resolves.toBeInTheDocument();
       expect(screen.getByRole("link", { name: /full wiki/iu })).toHaveAttribute(
         "href",
-        "/wiki/source/Reuters",
+        "/wiki/source?name=Reuters",
       );
     } finally {
       restoreFetch();

@@ -5,13 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import Link from "next/link";
 import type { ReporterProfile } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { profileReporter } from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 import { useCallback, useState } from "react";
+import { ReporterWikiLink } from "@/components/entity-links";
 
 interface ReporterProfilePanelProps {
   readonly reporterName: string;
@@ -306,7 +306,7 @@ const ProfileLinks = ({ profile }: Readonly<{ profile: ReadonlyReporterProfile }
       <ExternalProfileLink href={profile.wikidata_url} label="Wikidata" />
       {profile.id !== null && profile.id !== undefined && profile.match_status === "matched" && (
         <Button variant="outline" size="sm" asChild>
-          <Link href={`/wiki/reporter/${profile.id}`}>Open full wiki</Link>
+          <ReporterWikiLink reporterId={profile.id}>Open full wiki</ReporterWikiLink>
         </Button>
       )}
       <PublicSearchButton profile={profile} />

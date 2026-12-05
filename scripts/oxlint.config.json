@@ -108,6 +108,7 @@
           "node:http",
           "node:os",
           "node:path",
+          "node:sqlite",
           "node:stream",
           "node:test",
           "node:url",

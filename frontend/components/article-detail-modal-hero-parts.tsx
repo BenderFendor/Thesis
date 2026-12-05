@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SafeImage } from "@/components/safe-image";
 import type { NewsArticle } from "../lib/article-detail-modal-data";
 import { useCallback } from "react";
+import { sourceWikiHref } from "@/lib/routes";
 
 type PropagationClickEvent = Readonly<{ stopPropagation: () => void }>;
 
@@ -40,7 +41,7 @@ const ModalHeroSourceLinks = ({
       >
         {article.source}
       </button>
-      <Link href={`/wiki/source/${encodeURIComponent(article.source)}`} className="text-muted-foreground transition-colors hover:text-primary" onClick={handleCloseLinkClick} title="Open source profile"><BookOpen className="h-3.5 w-3.5" /></Link>
+      <Link href={sourceWikiHref(article.source)} className="text-muted-foreground transition-colors hover:text-primary" onClick={handleCloseLinkClick} title="Open source profile"><BookOpen className="h-3.5 w-3.5" /></Link>
     </>
   );
 };

@@ -1,3 +1,17 @@
+// `NEXT_OUTPUT=export` builds the static site that the desktop and Android apps bundle (`out/`).
+const staticExport = process.env.NEXT_OUTPUT === "export";
+
+// Entity pages take their entity from a query parameter (`lib/routes.ts`); earlier links put it
+// in the path. A static export cannot redirect, so only the web server keeps these.
+const earlierEntityPaths = [
+  { destination: "/wiki/source?name=:name", source: "/wiki/source/:name" },
+  { destination: "/wiki/organization?id=:id", source: "/wiki/organization/:id" },
+  { destination: "/wiki/person?id=:id", source: "/wiki/person/:id" },
+  { destination: "/wiki/reporter?id=:id", source: "/wiki/reporter/:id" },
+  { destination: "/source?id=:id", source: "/source/:id" },
+  { destination: "/sources/debug?source=:source", source: "/sources/:source/debug" },
+].map((redirect) => Object.assign(redirect, { permanent: false }));
+
 /**
  * Next.js configuration for Scoop news reader
  *
@@ -119,5 +133,11 @@ const nextConfig = {
     },
 
   };
+
+if (staticExport) {
+  nextConfig.output = "export";
+} else {
+  nextConfig.redirects = () => Promise.resolve(earlierEntityPaths);
+}
 
 export default nextConfig;

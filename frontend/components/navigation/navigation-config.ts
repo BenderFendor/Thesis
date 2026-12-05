@@ -44,7 +44,7 @@ const LIBRARY_NAVIGATION: readonly RouteNavigationItem[] = [
       href: "/sources",
       icon: SlidersHorizontal,
       label: "Sources",
-      match: (pathname) => pathname.startsWith("/sources") || pathname.startsWith("/source/"),
+      match: (pathname) => pathname.startsWith("/sources") || pathname === "/source",
     },
     {
       description: "Tune colors, typography, spacing, and motion",
@@ -91,10 +91,7 @@ const LIBRARY_NAVIGATION: readonly RouteNavigationItem[] = [
       href: "/wiki/reporters",
       icon: Users,
       label: "Byline Directory",
-      match: (pathname) =>
-        pathname === "/wiki/reporters" ||
-        pathname === "/wiki/reporter" ||
-        pathname.startsWith("/wiki/reporter/"),
+      match: (pathname) => pathname === "/wiki/reporters" || pathname === "/wiki/reporter",
     },
     {
       description: "Research media records, ownership, reporter networks, and evidence",

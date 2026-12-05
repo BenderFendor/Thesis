@@ -81,7 +81,7 @@ void test('an earlier PostgreSQL database is copied once and its cluster is left
       '-o', `-F -h '' -k ${socket}`]);
     await execute(tool('createdb'), ['-h', socket, 'newsdb']);
     const migrations = join(repository, 'backend/crates/thesis-db/migrations-postgres');
-    for (const name of (await readdir(migrations)).sort()) {
+    for (const name of (await readdir(migrations)).toSorted()) {
       await execute(tool('psql'), ['-h', socket, '-d', 'newsdb', '-X', '-q', '-v', 'ON_ERROR_STOP=1',
         '-f', join(migrations, name)]);
     }

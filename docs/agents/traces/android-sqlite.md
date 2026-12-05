@@ -22,7 +22,11 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
 - Phase 3 (`thesis-db` port) done; see the phase 3 section. Commit `33f5d1a`.
 - Phase 4 (server library, `llm` feature, profile) done; see the plan. Smoke run:
   `THESIS_PROFILE=phone` on a copy of the local data logged the phone profile,
-  served `/news/index` and stopped cleanly on SIGINT. Next: phase 5.
+  served `/news/index` and stopped cleanly on SIGINT.
+- Phase 5 (frontend for the app) done; see the plan. Checked in Chrome against the
+  SQLite server with the static export: the map fits the world at 412x915
+  (mobile) and selecting France opens its panel; the Globe/Map switch sits below
+  the page banner at 412 and 930 px and centred at 1440 px. Next: phase 6.
 - `scripts/self-test` after phase 2: every check passes except source line
   limits. All 30 over-limit files were already over at `9f22347`; none are new
   on this branch. Phase 3 rewrites the over-limit `thesis-db` files (`lib.rs`,
@@ -141,3 +145,11 @@ PostgreSQL copy.
   kills the shell itself (exit 144); use `pkill -x`.
 - A test that starts PostgreSQL with `pg_ctl start` and no `-l` hangs `execFile`:
   the server holds the output pipe open.
+- Map focus by `getCountryIso(feature) === selectedCountry`: features without an
+  ISO code (N. Cyprus, Somaliland) give null, so "nothing selected" focused them
+  and the map zoomed about 40x. Regression test in `__tests__/country-map.test.tsx`.
+- `git stash push -- <untracked file>; ...; git stash pop` to compare before and
+  after a fix: the push refused the untracked path and the pop applied the
+  2026-09-10 stash instead. Git aborted the tracked part but wrote 5 untracked
+  files; they were removed after a byte comparison with `stash@{0}^3`, which is
+  kept. Copy the file to scratch instead.

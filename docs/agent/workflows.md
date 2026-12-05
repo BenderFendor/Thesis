@@ -11,6 +11,10 @@ Trace real callers and failure paths before editing. Preserve dirty work and
 runtime data. Use targeted tests, then `scripts/self-test`. Quality debt stays
 visible with unchanged thresholds and does not block Python removal.
 
+`npm --prefix frontend run build:app` builds the static frontend the desktop and
+Android apps bundle (`frontend/out/`). Entity pages take query parameters, so link
+to them through `frontend/lib/routes.ts` or `components/entity-links.tsx`.
+
 Refresh `backend/openapi.json` and frontend generated types with
 `./scripts/scoop schema refresh` after changing response or request types.
 Update active docs and `docs/Log.md` when behavior or setup changes. Keep substantial

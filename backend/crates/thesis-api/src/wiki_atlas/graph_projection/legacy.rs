@@ -329,7 +329,7 @@ fn outlet_node(
         ownership_connection_count: 0,
         status: status.and_then(|status| status.status.map(str::to_owned)),
         confidence_tier: Some(confidence),
-        profile_path: Some(format!("/wiki/source/{source_name}")),
+        profile_path: Some(crate::profile_path::source(source_name)),
         updated_at: status
             .and_then(|status| status.last_indexed_at)
             .or_else(|| metadata.and_then(|metadata| metadata.updated_at)),
@@ -426,7 +426,7 @@ fn reporter_node(reporter: Reporter<'_>, lookups: &Lookups<'_>) -> AtlasNodeResp
             .map(|status| status.status.map(str::to_owned))
             .unwrap_or_else(|| reporter.match_status.map(str::to_owned)),
         confidence_tier: Some(reporter_confidence(reporter)),
-        profile_path: Some(format!("/wiki/reporter/{}", reporter.id)),
+        profile_path: Some(crate::profile_path::reporter(&reporter.id.to_string())),
         updated_at: status
             .and_then(|status| status.last_indexed_at)
             .or(reporter.updated_at),

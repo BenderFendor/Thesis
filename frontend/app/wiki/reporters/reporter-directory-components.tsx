@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 import type { BylineCard } from "@/lib/api";
 import { ReporterIndexControl } from "./reporter-index-control";
+import { reporterWikiHref } from "@/lib/routes";
 
 
 interface SearchInputEvent {
@@ -57,7 +58,7 @@ const BylineBadges = (props: Readonly<{ byline: ReadonlyBylineCard }>) => (
 const BylineCardView = (props: Readonly<{ byline: ReadonlyBylineCard }>) => (
   <Link
     className="group block rounded-xl border border-white/10 bg-muted/50 p-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    href={`/wiki/reporter/${props.byline.alias_id}`}
+    href={reporterWikiHref(props.byline.alias_id)}
   >
     <BylineCardHeading byline={props.byline} />
     <BylineBadges byline={props.byline} />

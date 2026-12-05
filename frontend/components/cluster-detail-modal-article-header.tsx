@@ -10,6 +10,7 @@ import { ArticleDate, ArticleMatchBadge } from "./cluster-detail-modal-article-p
 import Link from "next/link";
 import { useCallback } from "react";
 import type { MouseEventHandler } from "react";
+import { sourceWikiHref } from "@/lib/routes";
 
 interface ArticleHeaderProps {
   readonly article: ClusterArticle;
@@ -56,7 +57,7 @@ const ArticleHeaderMetadata = ({ article, onClose }: Readonly<ArticleHeaderProps
   return (
     <div className="flex items-center gap-3 text-sm text-muted-foreground">
       <Link
-        href={`/wiki/source/${encodeURIComponent(article.source)}`}
+        href={sourceWikiHref(article.source)}
         className="font-medium hover:text-primary transition-colors"
         onClick={handleSourceClick}
       >

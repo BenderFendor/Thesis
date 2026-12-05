@@ -3,11 +3,11 @@ import { ChevronLeft, ExternalLink, Network, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { SidebarCard, SidebarFact } from "@/features/wiki/ui/wiki-primitives";
-import { buildAtlasNeighborhoodHref } from "@/features/intelligence-atlas/lib/atlas-query-state";
 import { hasText } from "@/lib/utils";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 import { formatLedgerValue } from "./source-wiki-helpers";
 import type { ReadonlySourceProfile, SourceWikiResearch } from "./source-wiki-types";
+import { AtlasNeighborhoodLink, ReporterWikiLink } from "@/components/entity-links";
 
 type SourceSidebarProps = DeepReadonly<{
   data: ReadonlySourceProfile;
@@ -94,13 +94,13 @@ const SourceNeighborhoodLink = (
     return null;
   }
   return (
-    <Link
-      href={buildAtlasNeighborhoodHref(props.outletEntityId)}
+    <AtlasNeighborhoodLink
+      entityId={props.outletEntityId}
       className="mt-3 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <Network aria-hidden="true" className="h-3 w-3" />
       Explore neighborhood
-    </Link>
+    </AtlasNeighborhoodLink>
   );
 };
 
@@ -278,15 +278,15 @@ const ReporterListLink = (
     reporter: NonNullable<SourceWikiResearch["bylines"]>[number];
   }>,
 ): ReactElement => (
-  <Link
-    href={`/wiki/reporter/${props.reporter.alias_id}`}
+  <ReporterWikiLink
+    reporterId={props.reporter.alias_id}
     className="flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-sm transition-all hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
   >
     <span className="min-w-0 truncate font-serif">{props.reporter.name}</span>
     <span className="shrink-0 font-mono text-xs tracking-widest text-muted-foreground">
       {props.reporter.articles} · {props.reporter.tier?.label ?? "unmatched"}
     </span>
-  </Link>
+  </ReporterWikiLink>
 );
 
 const ReporterList = (

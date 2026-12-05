@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { screen } from "@testing-library/react";
 
-import { SourceWikiCoverage } from "@/app/wiki/source/[sourceName]/source-wiki-coverage";
+import { SourceWikiCoverage } from "@/app/wiki/source/source-wiki-coverage";
 import { renderWithQueryClient } from "@/test-utils/render-with-query-client";
 
 interface FetchResponseFixture {

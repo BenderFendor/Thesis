@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import type { ReporterCareerTimeline } from "@/lib/api";
 import { formatMonthYear } from "@/lib/date-formatters";
+import { sourceWikiHref } from "@/lib/routes";
 
 type SharedOwnerFinding = ReporterCareerTimeline["shared_owner_findings"][number];
 type ReporterTimelineEntry = ReporterCareerTimeline["timeline"][number];
@@ -110,7 +111,7 @@ const SharedOwnerFindingCard = ({ finding }: Readonly<{ finding: SharedOwnerFind
 const TimelineSourceRow = ({ entry }: Readonly<{ entry: ReporterTimelineEntry }>) => (
   <div className="mt-1 flex items-center gap-2">
     <Link
-      href={`/wiki/source/${encodeURIComponent(entry.outlet)}`}
+      href={sourceWikiHref(entry.outlet)}
       className="truncate font-serif text-sm transition-colors hover:text-white"
     >
       {entry.outlet}

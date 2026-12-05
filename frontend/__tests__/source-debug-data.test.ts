@@ -1,6 +1,6 @@
 import type { SourceDebugData } from "@/lib/api";
 import { describe, expect, it } from "@jest/globals";
-import { filterSourceDebugData, getImagePercentage } from "@/app/sources/[source]/debug/source-debug-data";
+import { filterSourceDebugData, getImagePercentage } from "@/app/sources/debug/source-debug-data";
 
 const DEBUG_DATA: SourceDebugData = {
   cached_articles: [],

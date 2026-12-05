@@ -44,7 +44,7 @@ const CHAIN_ITEM_COUNT = 3,
       entity_id: "outlet:abc",
       entity_type: "outlet",
       label: "Daily Beacon",
-      profile_path: "/wiki/source/Daily%20Beacon",
+      profile_path: "/wiki/source?name=Daily+Beacon",
     }),
     hop({
       claim_ids: ["claim-1"],
@@ -53,7 +53,7 @@ const CHAIN_ITEM_COUNT = 3,
       evidence_count: 2,
       label: "Org A",
       percentage: 100,
-      profile_path: "/wiki/organization/org-a",
+      profile_path: "/wiki/organization?id=org-a",
     }),
     hop({
       claim_ids: ["claim-2"],
@@ -62,7 +62,7 @@ const CHAIN_ITEM_COUNT = 3,
       evidence_count: 1,
       label: "Org B",
       percentage_range: { lower: 55, upper: 65 },
-      profile_path: "/wiki/organization/org-b",
+      profile_path: "/wiki/organization?id=org-b",
     }),
   ],
   selfOnlyChain: readonly AtlasOwnershipChainHop[] = [
@@ -102,7 +102,7 @@ describe("ownershipChain", () => {
     expect.hasAssertions();
     render(<OwnershipChain chain={ownershipChain} currentEntityId="outlet:abc" />);
     const orgALink = screen.getByRole("link", { name: /Org A/u });
-    expect(orgALink).toHaveAttribute("href", "/wiki/organization/org-a");
+    expect(orgALink).toHaveAttribute("href", "/wiki/organization?id=org-a");
     expect(screen.queryByRole("link", { name: /Daily Beacon/u })).not.toBeInTheDocument();
   });
 });

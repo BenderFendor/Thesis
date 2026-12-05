@@ -1,4 +1,4 @@
-# 2026-12-04: Android app and SQLite backend, phases 1 to 4
+# 2026-12-04: Android app and SQLite backend, phases 1 to 5
 
 Plan: `docs/plans/android/00-plan.md`. Branch: `android-sqlite`.
 
@@ -48,3 +48,10 @@ Phase 4: the server is a library (`thesis_server::run`) that the binary and the
 apps call. `THESIS_PROFILE=phone` runs one background job at a time with fewer
 fetches and threads; `THESIS_JOB_SLOTS` caps concurrent job runs on any profile.
 Building `thesis-server` without its default `llm` feature removes every LLM call.
+
+Phase 5: the frontend builds as a static site for the apps (`npm run build:app`).
+Source, organization, person and reporter pages, the source redirect and the
+source debug page now take their entity from a query parameter, for example
+`/wiki/source?name=Reuters`; the web build redirects the earlier path-style URLs.
+The globe view has a Globe/Map switch. The map is a flat SVG world map with the
+globe's coverage colours and a country picker; it needs no WebGL.

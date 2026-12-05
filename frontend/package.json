@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "next build",
+    "build:app": "NEXT_OUTPUT=export next build",
     "dev": "next dev",
     "lint": "cd .. && PATH=\"$PWD/frontend/node_modules/.bin:$PATH\" frontend/node_modules/.bin/oxlint -c .oxlintrc.json frontend && frontend/node_modules/.bin/oxlint -c scripts/oxlint.config.json scripts",
     "start": "next start",

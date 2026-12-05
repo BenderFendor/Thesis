@@ -1,19 +1,16 @@
 "use client";
 
-import { use, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { getSourceById } from "@/lib/api";
+import { sourceWikiHref } from "@/lib/routes";
 
 interface RedirectRouter {
   readonly replace: (href: string) => void;
-}
-
-interface SourceRedirectProps {
-  readonly params: Promise<{ sourceId: string }>;
 }
 
 const SourceRedirectStatus = ({ missing }: Readonly<{ missing: boolean }>): ReactElement => {
@@ -32,21 +29,21 @@ const SourceRedirectStatus = ({ missing }: Readonly<{ missing: boolean }>): Reac
 };
 
 /**
- * Legacy id route: resolves a catalog source id and replaces the URL with its profile page.
- * @param {SourceRedirectProps} props Route params with the catalog source id.
+ * `/source?id=<catalog source id>` (link with `sourceByIdHref`): resolves the id and replaces
+ * the URL with the source's wiki page.
  * @returns {ReactElement} A short status while resolving, or a not-found message.
  */
-const SourceRedirectPage = (props: SourceRedirectProps): ReactElement => {
-  const { sourceId } = use(props.params);
+const SourceRedirect = (): ReactElement => {
+  const sourceId = useSearchParams().get("id") ?? "";
   const router: RedirectRouter = useRouter();
   const { replace } = router;
   const { data, isFetched } = useQuery({
-    queryFn: async () => (await getSourceById(decodeURIComponent(sourceId))) ?? null,
+    queryFn: async () => (await getSourceById(sourceId)) ?? null,
     queryKey: ["source", sourceId],
   });
   useEffect(() => {
     if (data !== undefined && data !== null) {
-      replace(`/wiki/source/${encodeURIComponent(data.name)}`);
+      replace(sourceWikiHref(data.name));
     }
   }, [data, replace]);
   return (
@@ -55,5 +52,11 @@ const SourceRedirectPage = (props: SourceRedirectProps): ReactElement => {
     </AppShell>
   );
 };
+
+const SourceRedirectPage = (): ReactElement => (
+  <Suspense fallback={null}>
+    <SourceRedirect />
+  </Suspense>
+);
 
 export default SourceRedirectPage;

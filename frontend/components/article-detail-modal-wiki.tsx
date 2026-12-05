@@ -8,7 +8,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ReporterProfilePanel } from "@/components/reporter-profile";
@@ -18,6 +17,7 @@ import type { DisclosureResponse } from "@/lib/api";
 import { DisclosureSignalsPanel } from "@/features/intelligence-atlas/evidence-panels";
 import type { DisclosureSignalEntry } from "@/features/intelligence-atlas/evidence-panels";
 import type { DeepReadonly } from "@/lib/deep-readonly";
+import { SourceWikiLink } from "@/components/entity-links";
 
 interface ModalWikiSheetProps {
   readonly open: boolean;
@@ -231,7 +231,7 @@ const ModalWikiBody = ({
     }
     return (
       <Button variant="outline" size="sm" asChild>
-        <Link href={`/wiki/source/${encodeURIComponent(source)}`}>Open full wiki</Link>
+        <SourceWikiLink sourceName={source}>Open full wiki</SourceWikiLink>
       </Button>
     );
   },

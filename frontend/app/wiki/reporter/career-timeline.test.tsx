@@ -44,20 +44,20 @@ const FIRST_LINK_INDEX = 0,
         entity_id: "outlet:beacon",
         entity_type: "outlet",
         label: "Daily Beacon",
-        profile_path: "/wiki/source/Daily%20Beacon",
+        profile_path: "/wiki/source?name=Daily+Beacon",
       },
       {
         entity_id: "outlet:ledger",
         entity_type: "outlet",
         label: "Nightly Ledger",
-        profile_path: "/wiki/source/Nightly%20Ledger",
+        profile_path: "/wiki/source?name=Nightly+Ledger",
       },
     ],
     owner: {
       entity_id: "organization:ent_org",
       entity_type: "organization",
       label: "Mega Corp",
-      profile_path: "/wiki/organization/ent_org",
+      profile_path: "/wiki/organization?id=ent_org",
     },
   },
   sharedOwnerTimeline: readonly ReadonlyTimelineEntry[] = [
@@ -112,7 +112,7 @@ describe("careerTimeline", () => {
 
     expect(screen.getByRole("link", { name: "Press Freedom Institute" })).toHaveAttribute(
       "href",
-      "/wiki/source/Press%20Freedom%20Institute",
+      "/wiki/source?name=Press+Freedom+Institute",
     );
     expect(screen.getByText("Affiliation")).toBeInTheDocument();
     expect(screen.getByText("Byline")).toBeInTheDocument();
@@ -139,8 +139,8 @@ describe("careerTimeline", () => {
 
     const outletLinks = screen.getAllByRole("link", { name: "Daily Beacon" }),
       ownerLinks = screen.getAllByRole("link", { name: "Mega Corp" });
-    expect(outletLinks[FIRST_LINK_INDEX]).toHaveAttribute("href", "/wiki/source/Daily%20Beacon");
-    expect(ownerLinks[FIRST_LINK_INDEX]).toHaveAttribute("href", "/wiki/organization/ent_org");
+    expect(outletLinks[FIRST_LINK_INDEX]).toHaveAttribute("href", "/wiki/source?name=Daily+Beacon");
+    expect(ownerLinks[FIRST_LINK_INDEX]).toHaveAttribute("href", "/wiki/organization?id=ent_org");
 
     expect(screen.getByText(/3 evidence · view ownership chain/u)).toBeInTheDocument();
   });

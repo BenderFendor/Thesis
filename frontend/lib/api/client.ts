@@ -3,7 +3,17 @@ import { z } from "zod";
 
 // One HTTP primitive for the whole frontend API layer.
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+/**
+ * The address the desktop and Android apps (`app/`) inject: they start the server on a port
+ * chosen at launch and set `window.thesisApiUrl` before any page script runs. The web build
+ * has none and uses its build-time `NEXT_PUBLIC_API_URL`.
+ * @returns {string | undefined} The injected server address, if there is one.
+ */
+const injectedApiUrl = (): string | undefined =>
+  z.string().min(1).safeParse(globalThis.thesisApiUrl).data;
+
+const API_BASE_URL =
+  injectedApiUrl() ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 const ENABLE_DIGEST = process.env.NEXT_PUBLIC_ENABLE_DIGEST === "true";
 const ENABLE_HIGHLIGHTS = true;

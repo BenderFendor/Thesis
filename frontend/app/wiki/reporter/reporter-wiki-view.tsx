@@ -9,6 +9,7 @@ import { Panel } from "@/features/wiki/ui/wiki-primitives";
 import { fetchBylineProfile } from "@/lib/api";
 import type { BylineProfile } from "@/lib/api";
 import type { DeepReadonly } from "@/lib/deep-readonly";
+import { reporterWikiHref } from "@/lib/routes";
 
 interface ReporterWikiViewProps {
   readonly reporterId: number;
@@ -113,7 +114,7 @@ const EvidenceSection = (props: Readonly<{ evidence: readonly string[] }>) => (
 
 const LinkedAliasItem = (props: Readonly<{ alias: ReadonlyBylineAlias }>) => (
   <li className="rounded-xl border border-white/5 bg-black/20 p-3">
-    <Link className="font-serif text-sky-200 hover:underline" href={`/wiki/reporter/${props.alias.alias_id}`}>
+    <Link className="font-serif text-sky-200 hover:underline" href={reporterWikiHref(props.alias.alias_id)}>
       {props.alias.name}
     </Link>
     <p className="mt-1 text-xs text-muted-foreground">{props.alias.outlet} · {props.alias.reason}</p>
@@ -150,7 +151,7 @@ const CoAuthorArticleCount = (props: Readonly<{ count: number }>) => {
 
 const CoAuthorItem = (props: Readonly<{ coauthor: ReadonlyCoAuthor }>) => (
   <li className="rounded-xl border border-white/5 bg-black/20 p-3">
-    <Link className="font-serif text-sky-200 hover:underline" href={`/wiki/reporter/${props.coauthor.alias_id}`}>
+    <Link className="font-serif text-sky-200 hover:underline" href={reporterWikiHref(props.coauthor.alias_id)}>
       {props.coauthor.name}
     </Link>
     <p className="mt-1 text-xs text-muted-foreground">

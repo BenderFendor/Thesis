@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { NewsSource } from "@/lib/api";
 import Link from "next/link";
 import type { SidebarSection, SourceSidebarState } from "./source-sidebar-state";
+import { sourceWikiHref } from "@/lib/routes";
 
 interface SourceItemProps {
   readonly favorite: boolean;
@@ -73,7 +74,7 @@ const SourceNameLink = ({
   source,
 }: Readonly<Pick<SourceItemProps, "onClose" | "source">>) => (
   <Link
-    href={`/wiki/source/${encodeURIComponent(source.name)}`}
+    href={sourceWikiHref(source.name)}
     className="group min-w-0 flex-1"
     onClick={onClose}
   >

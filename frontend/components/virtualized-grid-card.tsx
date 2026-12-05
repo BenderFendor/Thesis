@@ -7,10 +7,10 @@ import { VirtualizedGridCardActions } from "@/components/virtualized-grid-card-a
 import { isUsableImage } from "@/lib/article-image";
 import type { NewsArticle } from "@/lib/api";
 import { SafeImage } from "@/components/safe-image";
-import Link from "next/link";
 import { memo, useCallback, useMemo } from "react";
-import type { CSSProperties, MouseEventHandler, ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CARD_HEIGHT, GAP } from "./virtualized-grid-constants";
+import { SourceWikiLink } from "@/components/entity-links";
 
 interface VirtualizedGridCardProps {
   readonly article: Readonly<NewsArticle>;
@@ -113,17 +113,17 @@ const VirtualizedGridCardMedia = ({
 const VirtualizedGridCardSource = ({
   source,
 }: Readonly<Pick<NewsArticle, "source">>): React.JSX.Element => {
-  const handleSourceClick = useCallback<MouseEventHandler<HTMLAnchorElement>>((event) => {
+  const handleSourceClick = useCallback((event: Readonly<{ stopPropagation: () => void }>) => {
     event.stopPropagation();
   }, []);
   return (
-    <Link
-      href={`/wiki/source/${encodeURIComponent(source)}`}
+    <SourceWikiLink
+      sourceName={source}
       onClick={handleSourceClick}
       className="mb-2 truncate text-xs uppercase tracking-widest text-muted-foreground/70 transition-colors hover:text-primary"
     >
       {source}
-    </Link>
+    </SourceWikiLink>
   );
 };
 

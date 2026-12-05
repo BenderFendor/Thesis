@@ -6,10 +6,10 @@ import { useCallback, useMemo } from "react";
 import { ArticleCardDate } from "@/components/article-card-date";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
 import type { NewsArticle } from "@/lib/api";
 import { SafeImage } from "@/components/safe-image";
 import { isUsableImage } from "@/lib/article-image";
+import { SourceWikiLink } from "@/components/entity-links";
 
 const VERTICAL_OFFSET_KEY = "y";
 const ARTICLE_INITIAL = { opacity: 0, [VERTICAL_OFFSET_KEY]: 20 } as const;
@@ -302,12 +302,12 @@ const SourceGroupIdentity = ({
 }: Readonly<SourceGroupIdentityProps>) => (
   <div className="space-y-1 sm:space-y-3">
     <div className="flex items-center gap-2 sm:gap-4">
-      <Link
-        href={`/wiki/source/${encodeURIComponent(group.sourceName)}`}
+      <SourceWikiLink
+        sourceName={group.sourceName}
         className="min-w-0 break-words font-serif text-2xl leading-none text-foreground transition-colors hover:text-primary sm:text-4xl md:text-5xl"
       >
         {group.sourceName}
-      </Link>
+      </SourceWikiLink>
       <SourceGroupFavoriteButton
         isFavorite={isFavorite}
         onToggleFavorite={onToggleFavorite}

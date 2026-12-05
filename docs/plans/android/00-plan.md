@@ -133,8 +133,21 @@ Each phase ends with `scripts/self-test` green for what it touches.
      fetches per RSS refresh, rayon parser threads and HEAD fetches. Desktop keeps
      the earlier behaviour; phone runs 1 job, 8 feed fetches, 2 threads, 8 HEAD
      fetches.
-5. Frontend for the app: static export, query-parameter routes for the six
-   dynamic pages, 2D map view beside the globe.
+5. Frontend for the app. Done.
+   - `npm run build:app` (`NEXT_OUTPUT=export`) writes the static site to
+     `frontend/out/`; the web build stays `standalone` and redirects the earlier
+     path-style entity URLs.
+   - The six dynamic pages take their entity from a query parameter
+     (`/wiki/source?name=`, `/wiki/organization?id=`, `/wiki/person?id=`,
+     `/wiki/reporter?id=`, `/source?id=`, `/sources/debug?source=`). Links come
+     from `frontend/lib/routes.ts` and `components/entity-links.tsx`; the backend
+     writes the same `profile_path` values through `thesis-api/src/profile_path.rs`.
+   - The API address is `window.thesisApiUrl` when the app sets it, otherwise
+     `NEXT_PUBLIC_API_URL`.
+   - The globe view has a Globe/Map switch, kept per device. The map
+     (`components/country-map.tsx`, d3-geo Natural Earth projection) draws the
+     same counts and colours as the globe, needs no WebGL, and has a country
+     picker for keyboards and small countries.
 6. Tauri app (scaffold done early in `app/`: splash, wait, navigate; debug APK
    builds): desktop first, then Android (`aarch64-linux-android`, NDK 27.2).
    The server starts in-process on `127.0.0.1`; Android uses a foreground service

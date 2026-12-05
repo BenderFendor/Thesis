@@ -43,7 +43,7 @@ fn entity_nodes(
             } else {
                 AtlasConfidenceTier::Unresolved
             }),
-            profile_path: Some(format!("/wiki/organization/{}", entity.id)),
+            profile_path: Some(crate::profile_path::organization(entity.id)),
             updated_at: Some(entity.updated_at),
             flags: if entity.status == "accepted" {
                 Vec::new()
@@ -81,7 +81,7 @@ fn entity_nodes(
             } else {
                 AtlasConfidenceTier::Unresolved
             }),
-            profile_path: Some(format!("/wiki/person/{}", entity.id)),
+            profile_path: Some(crate::profile_path::person(entity.id)),
             updated_at: Some(entity.updated_at),
             flags: if entity.status == "accepted" {
                 Vec::new()
