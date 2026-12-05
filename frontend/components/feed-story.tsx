@@ -8,8 +8,6 @@ import { formatScore } from "./feed-ranking-panel";
 import { FeedActionButtons } from "./feed-action-buttons";
 import { FeedStoryImageLayer, FeedStoryText, getFeedFallbackImage } from "./feed-story-parts";
 
-const FEED_STORY_STYLE = { height: "calc(100vh - 64px)" } as const;
-
 interface FeedStoryProps {
   readonly article: NewsArticle;
   readonly index: number;
@@ -28,7 +26,7 @@ const FeedStoryBadges = ({
   article,
   breakdown,
 }: Readonly<Pick<FeedStoryProps, "article" | "breakdown">>) => (
-  <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 flex flex-wrap items-center gap-2 pr-44 md:pr-0 pointer-events-none">
+  <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 flex flex-wrap items-center gap-2 pr-44 md:pr-0 pointer-events-none max-md:hidden">
     <Badge className="bg-primary/20 text-primary border-primary/30 hover:bg-primary/30 px-2 py-0.5 md:px-3 md:py-1 font-sans text-xs uppercase tracking-wider">
       {article.category}
     </Badge>
@@ -71,9 +69,9 @@ const FeedStoryContent = ({
     | "onBookmark"
   >
 >) => (
-  <div className="pointer-events-none relative z-10 flex h-full flex-col justify-end p-6 pb-24 md:p-10 lg:p-12 md:pb-10 lg:pb-12">
+  <div className="pointer-events-none relative z-10 flex h-full flex-col justify-end px-5 pb-5 md:p-10 lg:p-12 md:pb-10 lg:pb-12">
     <FeedStoryBadges article={article} breakdown={breakdown} />
-    <div className="flex flex-col md:flex-row md:items-end gap-6 md:gap-10 max-w-7xl mx-auto w-full">
+    <div className="flex flex-row items-end gap-4 md:gap-10 max-w-7xl mx-auto w-full">
       <FeedStoryText article={article} />
       <FeedActionButtons
         article={article}
@@ -110,8 +108,7 @@ const FeedStory = ({
     <section
       key={`${article.id}-${index}`}
       data-index={index}
-      className="snap-start w-full relative group"
-      style={FEED_STORY_STYLE}
+      className="relative h-full w-full snap-start snap-always group md:h-[calc(100vh-64px)] md:snap-normal"
     >
       <button
         type="button"
@@ -120,7 +117,7 @@ const FeedStory = ({
         onClick={handlePreviewButton}
       />
       <FeedStoryImageLayer article={article} fallbackSrc={fallbackSrc} />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/30 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/25 to-black/40 pointer-events-none md:from-black/90 md:via-black/20 md:to-black/30" />
       <FeedStoryContent
         article={article}
         breakdown={breakdown}

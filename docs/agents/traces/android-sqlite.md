@@ -59,6 +59,11 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   S22 (release APK): the WebView is not edge-to-edge, so the safe-area insets are
   0 there; the tab bar sits above the gesture bar. Tests: two new cases in
   `__tests__/global-navigation.test.tsx`; full jest 68 suites, 227 tests pass.
+- Mobile UI phase 2 (Feed) done and checked on the S22: a story is 822 CSS px,
+  the tab bar starts at 821. Found on the phone: Back destroyed the activity and the
+  reopened app hung on the splash (fixed in `first_run::startup_state`); `hf-hub`
+  panicked for lack of `HOME` (fixed in `MainActivity.kt`). Both checked after
+  reinstall: relaunch opens the Feed, no panic in logcat.
 - Open in phase 6: WorkManager RSS refresh (one-shot refresh API, JNI export,
   Kotlin worker, the app taking the database over from a running worker) and the
   foreground service. Blocked on testing: no phone or emulator is attached.

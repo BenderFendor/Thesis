@@ -5,12 +5,11 @@ QueueAnalysisView,
 QueueSourceDebugView,
 QueueSourceView,
 } from "@/components/reading-queue-article-detail";
-import { Sheet,SheetContent,SheetDescription,SheetTrigger } from "@/components/ui/sheet";
+import { Sheet,SheetContent,SheetDescription } from "@/components/ui/sheet";
 import { useCallback,useEffect,useMemo,useState } from "react";
 import { useReadingQueueContext,useReadingQueueQueries } from "@/components/reading-queue-queries";
 import { ArticleDetailView } from "@/components/reading-queue-article-detail";
-import { Button } from "@/components/ui/button";
-import { List } from "lucide-react";
+import { QueueTriggerButton, useReadingQueueOpen } from "@/components/reading-queue-trigger";
 import type { NewsArticle } from "@/lib/api";
 import { QueueDigestView } from "@/components/reading-queue-digest";
 import { QueueListView } from "@/components/reading-queue-list";
@@ -343,48 +342,6 @@ type ReadingQueueController = Readonly<
   readonly source?: QueueSourceView;
 };
 
-interface QueueTriggerButtonProps {
-  readonly "aria-controls"?: string;
-  readonly "aria-expanded"?: boolean;
-  readonly "aria-haspopup"?: "dialog";
-  readonly isLoaded: boolean;
-  readonly onClick?: React.MouseEventHandler<HTMLButtonElement>;
-  readonly queuedArticleCount: number;
-  readonly type?: "button" | "reset" | "submit";
-  readonly "data-state"?: string;
-}
-
-const QueueTriggerButton = ({
-  "aria-controls": ariaControls,
-  "aria-expanded": ariaExpanded,
-  "aria-haspopup": ariaHaspopup,
-  "data-state": dataState,
-  isLoaded,
-  onClick,
-  queuedArticleCount,
-  type,
-}: QueueTriggerButtonProps): ReactElement => (
-  <Button
-    aria-controls={ariaControls}
-    aria-expanded={ariaExpanded}
-    aria-haspopup={ariaHaspopup}
-    data-state={dataState}
-    onClick={onClick}
-    type={type}
-    variant="outline"
-    size="icon"
-    className="fixed bottom-[var(--floating-bottom)] right-4 z-50 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg transition-shadow hover:shadow-xl"
-    aria-label="Open reading queue"
-  >
-    <List className="h-6 w-6 text-primary-foreground" />
-    {isLoaded && queuedArticleCount > ZERO && (
-      <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs text-white font-semibold">
-        {queuedArticleCount}
-      </span>
-    )}
-  </Button>
-);
-
 const getArticleDetails = ({
   controller,
   selectedArticle,
@@ -466,14 +423,15 @@ const QueueSheetBody = (
 
 export const ReadingQueueSidebar = (): ReactElement => {
   const controller = useReadingQueueController();
+  const { open, setOpen, show } = useReadingQueueOpen();
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <QueueTriggerButton
-          isLoaded={controller.isLoaded}
-          queuedArticleCount={controller.queuedArticles.length}
-        />
-      </SheetTrigger>
+    <Sheet onOpenChange={setOpen} open={open}>
+      <QueueTriggerButton
+        expanded={open}
+        isLoaded={controller.isLoaded}
+        onClick={show}
+        queuedArticleCount={controller.queuedArticles.length}
+      />
       <SheetContent
         className={`flex flex-col p-0 ${getSheetContentClassName(controller.selectedArticle)}`}
       >

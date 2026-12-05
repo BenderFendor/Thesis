@@ -63,6 +63,12 @@ npx tauri android build --debug --apk --target aarch64
 adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 ```
 
+`MainActivity.kt` hides the status bar, and sets `HOME` to the app's files directory
+before the Rust code runs: Android gives apps no `HOME`, and `hf-hub` (the search
+model download) panics without one. When Android recreates the activity (after
+Back) while the server keeps running, `startup_state` sends the new splash page on
+to the frontend.
+
 The phone and the desktop must share a network for the snapshot download. The
 download runs in Rust, outside the Android network stack, so the release
 network-security config (plain HTTP only to `127.0.0.1` and `localhost`, in

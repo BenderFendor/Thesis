@@ -30,7 +30,7 @@ const FeedStoryImage = ({
       alt={article.title}
       fill
       sizes="100vw"
-      className="object-cover opacity-60 transition-transform duration-700 group-hover:scale-105"
+      className="object-cover opacity-80 md:opacity-60 transition-transform duration-700 group-hover:scale-105"
     />
   </motion.div>
 );
@@ -57,10 +57,11 @@ const displayFeedSource = (source: string | null | undefined): string => {
   return source;
 };
 
-const FeedStorySource = ({ source }: Readonly<{ source: string | null | undefined }>) => (
-  <div className="flex items-center gap-3 font-sans text-xs uppercase tracking-widest text-primary font-bold">
-    <span className="w-8 h-px bg-primary" />
-    {displayFeedSource(source)}
+const FeedStorySource = ({ article }: Readonly<{ article: NewsArticle }>) => (
+  <div className="flex min-w-0 items-center gap-3 font-sans text-xs uppercase tracking-widest text-primary font-bold">
+    <span className="w-8 h-px shrink-0 bg-primary max-md:hidden" />
+    <span className="truncate">{displayFeedSource(article.source)}</span>
+    <span className="shrink-0 font-medium text-white/60 md:hidden">{article.category}</span>
   </div>
 );
 
@@ -82,24 +83,29 @@ const FeedStorySourceLink = ({ articleUrl }: Readonly<{ articleUrl: string }>) =
 );
 
 const FeedStoryMeta = ({ article }: Readonly<{ article: NewsArticle }>) => (
-  <div className="flex flex-wrap items-center gap-4 pt-2">
-    <span className="font-sans text-xs text-white/70 tracking-widest uppercase">
+  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:pt-2">
+    <span className="font-mono text-xs text-white/70 tracking-widest uppercase">
       {formatArticleDate(article.publishedAt)}
     </span>
-    <FeedStorySourceLink articleUrl={article.url} />
+    <span className="font-mono text-xs text-white/50 tracking-widest uppercase md:hidden">
+      {article.credibility} credibility
+    </span>
+    <span className="max-md:hidden">
+      <FeedStorySourceLink articleUrl={article.url} />
+    </span>
   </div>
 );
 
 const FeedStoryText = ({ article }: Readonly<{ article: NewsArticle }>) => (
-  <div className="flex-1 space-y-4">
-    <FeedStorySource source={article.source} />
+  <div className="min-w-0 flex-1 space-y-3 md:space-y-4">
+    <FeedStorySource article={article} />
     <motion.h1
       layoutId={`feed-title-${article.id}`}
-      className="text-3xl md:text-5xl lg:text-6xl font-serif leading-tight text-balance text-white drop-shadow-lg tracking-tight"
+      className="text-[2rem] leading-[1.08] line-clamp-4 md:line-clamp-none md:text-5xl md:leading-tight lg:text-6xl font-serif text-balance text-white drop-shadow-lg tracking-tight"
     >
       {article.title}
     </motion.h1>
-    <p className="text-base md:text-xl text-white/80 line-clamp-3 max-w-3xl drop-shadow font-sans leading-relaxed">
+    <p className="text-[0.9375rem] md:text-xl text-white/75 line-clamp-3 max-w-3xl drop-shadow font-sans leading-relaxed">
       {article.summary}
     </p>
     <FeedStoryMeta article={article} />

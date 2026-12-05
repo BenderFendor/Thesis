@@ -64,7 +64,7 @@ const RankingPanel = ({
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <div className="absolute top-6 right-6 z-20 flex w-80 max-w-full flex-col items-end gap-2 md:top-8 md:right-8">
+      <div className="absolute top-6 right-6 z-20 flex w-80 max-w-full flex-col items-end gap-2 max-md:hidden md:top-8 md:right-8">
         <RankingPanelTrigger isOpen={isOpen} status={status} triggerLabel={triggerLabel} />
         <RankingPanelDetails
           breakdown={breakdown}

@@ -244,7 +244,7 @@ const NewsPageLayout = (props: Readonly<NewsPageLayoutProps>) => {
     <div
       className={cn(
         "flex min-h-screen overflow-x-hidden bg-[var(--news-bg-primary)] text-foreground",
-        isCompactView && "h-[var(--app-height)] overflow-hidden",
+        isCompactView && "h-[var(--app-height)] min-h-0 overflow-hidden",
       )}
     >
       <NewsPageChrome page={props} />

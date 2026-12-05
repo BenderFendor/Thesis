@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { Bell, Bookmark, Ellipsis, GalleryVerticalEnd, Globe, LayoutGrid } from "lucide-react";
+import { Bell, Bookmark, Ellipsis, GalleryVerticalEnd, Globe, LayoutGrid, ListOrdered } from "lucide-react";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { openReadingQueue } from "@/components/reading-queue-trigger";
 import {
   LIBRARY_NAVIGATION,
   VIEW_NAVIGATION,
@@ -168,6 +169,13 @@ const SectionLabel = ({ label }: Readonly<{ label: string }>) => (
   <p className="px-3 pb-1 pt-4 font-mono text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
 );
 
+const QueueRow = ({ onSelect }: Readonly<{ onSelect: () => void }>) => (
+  <button className={ROW_CLASS} onClick={onSelect} type="button">
+    <RowIcon icon={ListOrdered} />
+    <RowText description="Articles lined up to read next" label="Reading queue" />
+  </button>
+);
+
 const AlertsRow = ({ count, onSelect }: Readonly<{ count: number; onSelect: () => void }>) => (
   <button className={ROW_CLASS} onClick={onSelect} type="button">
     <RowIcon icon={Bell} />
@@ -179,10 +187,11 @@ interface MoreListProps {
   readonly alertCount: number;
   readonly onAlerts: () => void;
   readonly onClose: () => void;
+  readonly onQueue: () => void;
   readonly onView: (view: ViewMode) => void;
 }
 
-const MoreList = ({ alertCount, onAlerts, onClose, onView }: Readonly<MoreListProps>) => (
+const MoreList = ({ alertCount, onAlerts, onClose, onQueue, onView }: Readonly<MoreListProps>) => (
   <div>
     <SectionLabel label="Views" />
     {MORE_VIEWS.map((entry) => (
@@ -192,6 +201,7 @@ const MoreList = ({ alertCount, onAlerts, onClose, onView }: Readonly<MoreListPr
     {MORE_ROUTES.map((entry) => (
       <MoreRouteRow entry={entry} key={entry.href} onSelect={onClose} />
     ))}
+    <QueueRow onSelect={onQueue} />
     <AlertsRow count={alertCount} onSelect={onAlerts} />
   </div>
 );
@@ -215,13 +225,17 @@ const MoreSheet = ({ alertCount, onAlerts, onOpenChange, onView, open }: Readonl
     },
     [onOpenChange, onView],
   );
+  const handleQueue = useCallback(() => {
+    onOpenChange(false);
+    openReadingQueue();
+  }, [onOpenChange]);
   const handleAlerts = useCallback(() => {
     onOpenChange(false);
     onAlerts?.();
   }, [onAlerts, onOpenChange]);
   return (
     <BottomSheet description="Other views, research tools and settings." onOpenChange={onOpenChange} open={open} title="More">
-      <MoreList alertCount={alertCount} onAlerts={handleAlerts} onClose={handleClose} onView={handleView} />
+      <MoreList alertCount={alertCount} onAlerts={handleAlerts} onClose={handleClose} onQueue={handleQueue} onView={handleView} />
     </BottomSheet>
   );
 };

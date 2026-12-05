@@ -51,7 +51,7 @@ const FeedActionIcon = ({
   readonly active: boolean;
 }>) => {
   const className = cn(
-    "w-5 h-5 md:w-6 md:h-6 transition-all",
+    "w-6 h-6 transition-all",
     getFeedActionIconClassName(action, active),
   );
   if (action === "like") {
@@ -75,7 +75,7 @@ const FeedActionIconButton = ({
   <Button
     variant="ghost"
     size="icon"
-    className="h-10 w-10 md:h-12 md:w-12 rounded-lg hover:bg-white/20 transition-all active:scale-95"
+    className="pointer-events-auto h-12 w-12 rounded-full bg-black/35 backdrop-blur-md hover:bg-white/20 transition-all active:scale-90 md:rounded-lg md:bg-transparent md:backdrop-blur-none"
     onClick={onClick}
     aria-label={getFeedActionLabel(action)}
   >
@@ -115,7 +115,7 @@ const FeedActionButtons = ({
   );
 
   return (
-    <div className="flex flex-row md:flex-col items-center gap-2 md:gap-4 bg-black/40 backdrop-blur-xl p-2 md:p-3 border border-white/20 rounded-xl self-start md:self-auto">
+    <div className="flex flex-col items-center gap-3 md:gap-4 md:bg-black/40 md:backdrop-blur-xl md:p-3 md:border md:border-white/20 md:rounded-xl">
       <FeedActionIconButton action="like" active={liked} onClick={handleLike} />
       <FeedActionIconButton action="favorite" active={favorite} onClick={handleFavorite} />
       <FeedActionIconButton action="bookmark" active={bookmarked} onClick={handleBookmark} />

@@ -167,7 +167,7 @@ const FeedResults = ({
   <>
     <div
       ref={containerRef}
-      className="h-full w-full overflow-y-auto snap-y snap-proximity no-scrollbar"
+      className="h-full w-full overflow-y-auto overscroll-y-contain snap-y snap-mandatory no-scrollbar md:snap-proximity"
     >
       <FeedStoryList
         visibleArticles={visibleArticles}

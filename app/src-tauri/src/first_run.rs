@@ -4,7 +4,7 @@
 
 use tauri::State;
 
-use crate::{launch, show_status, AppState, Phase};
+use crate::{launch, open_when_ready, show_status, AppState, Phase};
 
 /// Report a download's progress only when the whole percent (or, without a total, the
 /// megabyte count) changes, so the splash page is not updated for every chunk.
@@ -52,9 +52,18 @@ fn start_server(state: &AppState) -> Result<(), String> {
 }
 
 /// Whether the splash page should ask how to start (no database yet).
+///
+/// Android recreates the activity, after Back for example, with a new webview on the splash
+/// page while the process and its server keep running. When the server is already running
+/// the splash page is sent on to the frontend again; otherwise it would wait forever.
 #[tauri::command]
 pub fn startup_state(state: State<'_, AppState>) -> Result<bool, String> {
     let phase = state.phase.lock().map_err(|_| "app state is poisoned")?;
+    if matches!(*phase, Phase::Running { .. }) {
+        let window = state.window.clone();
+        let address = state.address;
+        std::thread::spawn(move || open_when_ready(&window, address));
+    }
     Ok(matches!(*phase, Phase::FirstRun))
 }
 
