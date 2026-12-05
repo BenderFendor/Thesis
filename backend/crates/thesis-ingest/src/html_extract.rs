@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use scraper::{Html, Selector};
+use scraper::{ElementRef, Html, Selector};
 
 use crate::cleaner::clean_html;
 
@@ -170,6 +170,34 @@ fn extract_images(document: &Html) -> Vec<String> {
     images
 }
 
+/// Elements whose paragraphs are page controls, not story text.
+const CONTROL_TAGS: [&str; 4] = ["button", "nav", "aside", "form"];
+/// Class name segments (split on `-` and `_`) of share, save and sign-up widgets: Al Jazeera's
+/// `rich-share` and `update-reading-list` put "Share" and "Save" labels in `<p>` elements.
+const WIDGET_CLASS_WORDS: [&str; 6] = [
+    "share",
+    "sharing",
+    "social",
+    "newsletter",
+    "reading",
+    "bookmark",
+];
+
+/// Whether `paragraph` sits in a control or a share, save or sign-up widget.
+fn is_page_control(paragraph: ElementRef<'_>) -> bool {
+    std::iter::once(paragraph)
+        .chain(paragraph.ancestors().filter_map(ElementRef::wrap))
+        .any(|element| {
+            let element = element.value();
+            CONTROL_TAGS.contains(&element.name())
+                || element.classes().any(|class| {
+                    class.split(['-', '_']).any(|word| {
+                        WIDGET_CLASS_WORDS.contains(&word.to_ascii_lowercase().as_str())
+                    })
+                })
+        })
+}
+
 fn extract_text_from_selectors(document: &Html, selectors: &[&str]) -> String {
     for selector_str in selectors {
         let Some(sel) = selector(selector_str) else {
@@ -177,6 +205,9 @@ fn extract_text_from_selectors(document: &Html, selectors: &[&str]) -> String {
         };
         let mut chunks = Vec::new();
         for el in document.select(&sel) {
+            if is_page_control(el) {
+                continue;
+            }
             let text = el.text().collect::<Vec<_>>().join(" ");
             let cleaned = clean_html(&text);
             if !cleaned.is_empty() {
@@ -339,5 +370,39 @@ mod tests {
         let extracted = extract_article_from_html(html);
 
         assert_eq!(extracted.text, "Primary story paragraph.");
+    }
+
+    /// Al Jazeera's markup (2026-12): the "Save" and "Share" labels are `<p>` elements in the
+    /// share bar inside `<main>`.
+    #[test]
+    fn share_and_save_labels_are_not_story_text() {
+        let html = r#"
+        <html><body><main>
+            <div class="rich-share">
+                <div class="rich-share__divider">
+                    <div class="rich-share__wrapper"><div class="rich-share__button-wrapper">
+                        <button aria-label="Share">icon</button>
+                        <p class="rich-share__social-text">Share</p>
+                    </div></div>
+                    <div class="rich-share__update-reading-list-wrapper">
+                        <div class="update-reading-list">
+                            <p class="update-reading-list__button-text">Save</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p>The story's first paragraph.</p>
+            <aside><p>Related: another story</p></aside>
+            <form><p>Sign up for the newsletter</p></form>
+            <p class="shared-history">Shareholders met on Monday.</p>
+        </main></body></html>
+        "#;
+
+        let extracted = extract_article_from_html(html);
+
+        assert_eq!(
+            extracted.text,
+            "The story's first paragraph.\n\nShareholders met on Monday."
+        );
     }
 }
