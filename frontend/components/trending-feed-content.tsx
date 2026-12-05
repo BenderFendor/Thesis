@@ -7,6 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ReadonlyNewsArticle } from "@/lib/api";
+import { SHELF_CLASS } from "./shelf";
 import { BreakingCard, TrendingCard } from "./trending-feed-cards";
 import type {
   MousePropagationEvent,
@@ -49,7 +50,7 @@ const TrendingFeedTitle = ({ breakingCount }: Readonly<{ breakingCount: number }
 
 const TrendingSelectTrigger = () => (
   <SelectTrigger
-    className="h-6 border-none bg-transparent px-2 text-xs font-mono uppercase tracking-widest text-muted-foreground/80 focus:ring-0"
+    className="h-6 border-none bg-transparent px-2 text-xs font-mono uppercase tracking-widest text-muted-foreground/80 focus:ring-0 max-md:px-3 max-md:data-[size=default]:h-11"
     title="Filter by time"
   >
     <SelectValue placeholder="Window" />
@@ -143,7 +144,10 @@ const TrendingClusterGrid = ({
     | "onQueueToggle"
   >
 >) => (
-  <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+  <div
+    data-shelf=""
+    className={`grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 ${SHELF_CLASS} max-md:*:w-44`}
+  >
     {breakingClusters.map((cluster) => (
       <BreakingCard
         key={`breaking-${cluster.cluster_id}`}

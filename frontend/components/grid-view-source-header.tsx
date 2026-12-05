@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { SourceWikiLink } from "@/components/entity-links";
 import { Button } from "@/components/ui/button";
 import type { NewsArticle } from "@/lib/api";
+import { SHELF_CLASS } from "./shelf";
 
 /** Cards a phone shelf shows at once; a source with no more needs no "See all". */
 const SHELF_VISIBLE_CARDS = 2;
@@ -99,6 +100,21 @@ interface SourceGroupHeaderProps extends SourceGroupIdentityProps {
   readonly onToggleExpand: () => void;
 }
 
+/** Phones: two columns once the reader asks for every story from the source. */
+const SHELF_GRID_CLASS = "max-md:grid-cols-2 max-md:gap-3";
+
+/**
+ * Phones: the source's stories as a shelf, or two columns once opened with "See all".
+ * @param {boolean} isExpanded Whether the reader opened the shelf.
+ * @returns {string} The story list's phone classes.
+ */
+const sourceArticleListClassName = (isExpanded: boolean): string => {
+  if (isExpanded) {
+    return SHELF_GRID_CLASS;
+  }
+  return SHELF_CLASS;
+};
+
 const shelfToggleLabel = (isExpanded: boolean): string => {
   if (isExpanded) {
     return "Less";
@@ -156,4 +172,4 @@ const SourceGroupHeader = ({
 );
 
 export type { GridSourceGroup };
-export { SourceGroupHeader };
+export { SourceGroupHeader, sourceArticleListClassName };

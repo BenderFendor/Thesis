@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { NewsArticle } from "@/lib/api";
 import { SafeImage } from "@/components/safe-image";
 import { isUsableImage } from "@/lib/article-image";
-import { SourceGroupHeader } from "./grid-view-source-header";
+import { SourceGroupHeader, sourceArticleListClassName } from "./grid-view-source-header";
 import type { GridSourceGroup } from "./grid-view-source-header";
 
 const VERTICAL_OFFSET_KEY = "y";
@@ -315,17 +315,6 @@ const SourceArticlePresence = ({
   </AnimatePresence>
 );
 
-/** Phones: a sideways shelf of cards, or two columns once the reader asks for all of them. */
-const SHELF_CLASS =
-  "max-md:-mx-3 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:scroll-px-3 max-md:gap-3 max-md:overflow-x-auto max-md:px-3 max-md:pb-1 max-md:[scrollbar-width:none] max-md:*:w-40 max-md:*:shrink-0 max-md:*:snap-start";
-const SHELF_GRID_CLASS = "max-md:grid-cols-2 max-md:gap-3";
-
-const sourceArticleListClassName = (isExpanded: boolean): string => {
-  if (isExpanded) {
-    return SHELF_GRID_CLASS;
-  }
-  return SHELF_CLASS;
-};
 
 const SourceGroupArticleGrid = ({
   articles,

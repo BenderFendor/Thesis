@@ -90,7 +90,7 @@ const ClusterCardActions = ({
   onLike,
   onQueueToggle,
 }: Readonly<ClusterCardActionsProps>) => (
-  <div className="pointer-events-auto absolute right-1 top-1 z-20 flex gap-1 opacity-100 transition-opacity sm:right-2 sm:top-2 sm:opacity-0 sm:group-hover:opacity-100">
+  <div className="pointer-events-auto absolute right-1 top-1 z-20 flex gap-1 opacity-100 transition-opacity [[data-shelf]_&]:max-md:hidden sm:right-2 sm:top-2 sm:opacity-0 sm:group-hover:opacity-100">
     <QueueActionButton article={article} inQueue={inQueue} onQueueToggle={onQueueToggle} />
     <LikeActionButton article={article} liked={liked} onLike={onLike} />
   </div>
@@ -111,7 +111,7 @@ const ClusterCardImage = ({
         src={imageUrl}
         alt={alt}
         fill
-        className="w-full h-full object-cover grayscale opacity-80 transition duration-700 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105"
+        className="w-full h-full object-cover grayscale opacity-80 transition duration-700 [[data-shelf]_&]:max-md:opacity-100 [[data-shelf]_&]:max-md:grayscale-0 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105"
       />
     );
   }
@@ -156,7 +156,7 @@ interface ClusterCardMediaProps {
 }
 
 const ClusterCardMedia = (props: Readonly<ClusterCardMediaProps>) => (
-  <div className="pointer-events-none relative m-1 aspect-square overflow-hidden rounded bg-white/5 sm:m-2 sm:aspect-video sm:rounded-lg">
+  <div className="pointer-events-none relative m-1 aspect-square overflow-hidden rounded bg-white/5 [[data-shelf]_&]:max-md:m-0 [[data-shelf]_&]:max-md:aspect-[4/3] [[data-shelf]_&]:max-md:rounded-none sm:m-2 sm:aspect-video sm:rounded-lg">
     <ClusterCardImage
       imageUrl={props.imageUrl}
       alt={props.article.title || props.label}
@@ -207,12 +207,12 @@ const ClusterCardBody = ({
 }: Readonly<
   Pick<ClusterCardProps, "article" | "statsText" | "footerText" | "isBreaking" | "label">
 >) => (
-  <div className="pointer-events-none flex flex-1 flex-col space-y-1.5 p-1.5 sm:space-y-3 sm:p-4">
+  <div className="pointer-events-none flex flex-1 flex-col space-y-1.5 p-1.5 [[data-shelf]_&]:max-md:space-y-2 [[data-shelf]_&]:max-md:px-3 [[data-shelf]_&]:max-md:pb-3 [[data-shelf]_&]:max-md:pt-2.5 sm:space-y-3 sm:p-4">
     <div className="space-y-1 sm:space-y-2">
-      <h3 className="line-clamp-4 font-serif text-sm leading-tight text-foreground/90 transition-colors group-hover:text-white sm:text-[15px]">
+      <h3 className="line-clamp-4 font-serif text-sm leading-tight text-foreground/90 transition-colors [[data-shelf]_&]:max-md:line-clamp-3 [[data-shelf]_&]:max-md:text-[1.0625rem] group-hover:text-white sm:text-[15px]">
         {article.title || label}
       </h3>
-      <p className="text-xs leading-relaxed text-muted-foreground/60 tracking-normal sm:font-mono sm:uppercase sm:tracking-wider">
+      <p className="text-xs leading-relaxed text-muted-foreground/60 tracking-normal [[data-shelf]_&]:max-md:font-mono [[data-shelf]_&]:max-md:text-[11px] [[data-shelf]_&]:max-md:uppercase [[data-shelf]_&]:max-md:tracking-wider sm:font-mono sm:uppercase sm:tracking-wider">
         {statsText}
       </p>
     </div>
@@ -268,7 +268,7 @@ const ClusterCard = ({
 }: Readonly<ClusterCardProps>) => {
   const actionArticle = trendingArticleToNewsArticle(article, label);
   return (
-    <article className="group relative flex min-h-48 w-full flex-col overflow-hidden rounded-md border border-white/10 bg-black/25 text-left shadow-xl transition-all duration-500 ease-out hover:bg-white/[0.03] hover:shadow-2xl sm:min-h-0 sm:rounded-lg">
+    <article className="group relative flex min-h-48 w-full flex-col overflow-hidden rounded-md border border-white/10 bg-black/25 text-left shadow-xl transition-all duration-500 ease-out [[data-shelf]_&]:max-md:min-h-0 [[data-shelf]_&]:max-md:rounded-lg [[data-shelf]_&]:max-md:border-0 [[data-shelf]_&]:max-md:bg-white/[0.04] hover:bg-white/[0.03] hover:shadow-2xl sm:min-h-0 sm:rounded-lg">
       <button
         type="button"
         aria-label={getClusterAriaLabel(isBreaking, article.title, label)}
