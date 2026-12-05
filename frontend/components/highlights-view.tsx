@@ -1,21 +1,20 @@
 "use client";
 
-import { Highlighter, X } from "lucide-react";
+import { Highlighter, Search, Trash2 } from "lucide-react";
 import type { ChangeEventHandler, Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { deleteHighlight, getAllHighlights } from "@/lib/api";
 import type { Highlight } from "@/lib/api";
 import { hasText } from "@/lib/utils";
 import { toast } from "sonner";
 
+/** The colour a highlight was made in: the bar beside its quote and its filter dot. */
 const COLOR_CLASSES = {
-  blue: "bg-blue-200 border-blue-300",
-  green: "bg-green-200 border-status-ok",
-  purple: "bg-purple-200 border-purple-300",
-  red: "bg-red-200 border-status-error",
-  yellow: "bg-yellow-200 border-status-warn",
+  blue: "bg-sky-400",
+  green: "bg-emerald-400",
+  purple: "bg-violet-400",
+  red: "bg-rose-400",
+  yellow: "bg-amber-300",
 } as const satisfies Record<Highlight["color"], string>;
 const FILTER_COLORS = ["yellow", "blue", "red"] as const;
 type FilterColor = (typeof FILTER_COLORS)[number];
@@ -73,68 +72,62 @@ interface HighlightDeleteAction {
   readonly handleDelete: (highlightId: number | undefined) => Promise<void>;
 }
 
-const HighlightCardSource = ({ highlight }: Readonly<Pick<HighlightCardProps, "highlight">>) => (
-  <p className="text-xs text-muted-foreground">
-    From:{" "}
-    <a
-      href={highlight.article_url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="truncate text-blue-600 hover:underline dark:text-blue-400"
-    >
-      {highlight.article_url.replace(/^https?:\/\//u, "")}
-    </a>
-  </p>
-);
+const sourceHost = (url: string): string => url.replace(/^https?:\/\/(?:www\.)?/u, "").split("/")[0] ?? url;
 
-const HighlightCardBody = ({ highlight }: Readonly<Pick<HighlightCardProps, "highlight">>) => (
-  <div className="min-w-0 flex-1">
-    <p className="mb-2 text-sm italic text-muted-foreground">&quot;{highlight.highlighted_text}&quot;</p>
-    {hasText(highlight.note) && (
-      <p className="mb-2 text-xs text-muted-foreground">
-        <strong>Note:</strong> {highlight.note}
-      </p>
-    )}
-    <HighlightCardSource highlight={highlight} />
-  </div>
-);
-
-const HighlightDeleteButton = ({ onDelete }: Readonly<{ onDelete: () => void }>) => (
-  <Button variant="ghost" size="sm" onClick={onDelete} className="flex-shrink-0">
-    <X className="h-4 w-4" />
-  </Button>
-);
-
-const HighlightCard = ({ highlight, onDelete }: Readonly<HighlightCardProps>) => {
+const HighlightCardFooter = ({ highlight, onDelete }: Readonly<HighlightCardProps>) => {
   const handleDelete = useCallback(() => {
     onDelete(highlight.id);
   }, [highlight.id, onDelete]);
   return (
-    <Card key={highlight.id} className={`border-2 p-4 ${COLOR_CLASSES[highlight.color]}`}>
-      <div className="flex items-start justify-between gap-4">
-        <HighlightCardBody highlight={highlight} />
-        <HighlightDeleteButton onDelete={handleDelete} />
-      </div>
-    </Card>
+    <div className="mt-4 flex items-center justify-between gap-3">
+      <a
+        href={highlight.article_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="truncate font-mono text-[11px] uppercase tracking-[0.14em] text-primary/80 hover:text-primary"
+      >
+        {sourceHost(highlight.article_url)}
+      </a>
+      <button
+        type="button"
+        onClick={handleDelete}
+        aria-label="Delete highlight"
+        title="Delete highlight"
+        className="-mr-2 inline-flex h-11 w-11 flex-none items-center justify-center rounded-full text-muted-foreground hover:bg-white/5 hover:text-foreground md:h-9 md:w-9"
+      >
+        <Trash2 aria-hidden="true" className="h-4 w-4" />
+      </button>
+    </div>
   );
 };
 
-const getFilterVariant = (active: boolean): "default" | "outline" => {
-  if (active) {
-    return "default";
-  }
-  return "outline";
-};
-
-const getFilterClassName = (color: FilterColor, active: boolean): string => {
-  if (active) {
-    return COLOR_CLASSES[color];
-  }
-  return "";
-};
+const HighlightCard = ({ highlight, onDelete }: Readonly<HighlightCardProps>) => (
+  <li className="relative break-inside-avoid rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 pl-6">
+    <span
+      aria-hidden="true"
+      className={`absolute bottom-5 left-0 top-5 w-[3px] rounded-r ${COLOR_CLASSES[highlight.color]}`}
+    />
+    <blockquote className="font-serif text-lg leading-snug text-foreground">
+      {highlight.highlighted_text}
+    </blockquote>
+    {hasText(highlight.note) && (
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{highlight.note}</p>
+    )}
+    <HighlightCardFooter highlight={highlight} onDelete={onDelete} />
+  </li>
+);
 
 const getColorLabel = (color: FilterColor): string =>
   `${color.charAt(0).toUpperCase()}${color.slice(1)}`;
+
+const filterChipClassName = (active: boolean): string => {
+  const base =
+    "inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md px-3 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors md:flex-none";
+  if (active) {
+    return `${base} bg-white/10 text-foreground shadow-sm`;
+  }
+  return `${base} text-muted-foreground hover:text-foreground`;
+};
 
 const HighlightFilterButton = ({
   active,
@@ -145,14 +138,10 @@ const HighlightFilterButton = ({
     onFilterChange(color);
   }, [color, onFilterChange]);
   return (
-    <Button
-      variant={getFilterVariant(active)}
-      size="sm"
-      onClick={handleClick}
-      className={getFilterClassName(color, active)}
-    >
+    <button type="button" aria-pressed={active} onClick={handleClick} className={filterChipClassName(active)}>
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${COLOR_CLASSES[color]}`} />
       {getColorLabel(color)}
-    </Button>
+    </button>
   );
 };
 
@@ -164,10 +153,16 @@ const HighlightsFilterButtons = ({
     onFilterChange(null);
   }, [onFilterChange]);
   return (
-    <div className="flex gap-2 flex-wrap">
-      <Button variant={getFilterVariant(filterColor === null)} size="sm" onClick={handleAllFilter}>
+    <fieldset className="flex rounded-lg border border-white/5 bg-white/5 p-1">
+      <legend className="sr-only">Colour</legend>
+      <button
+        type="button"
+        aria-pressed={filterColor === null}
+        onClick={handleAllFilter}
+        className={filterChipClassName(filterColor === null)}
+      >
         All
-      </Button>
+      </button>
       {FILTER_COLORS.map((color) => (
         <HighlightFilterButton
           key={color}
@@ -176,7 +171,7 @@ const HighlightsFilterButtons = ({
           onFilterChange={onFilterChange}
         />
       ))}
-    </div>
+    </fieldset>
   );
 };
 
@@ -193,25 +188,35 @@ const HighlightsFilterBar = ({
     [onSearchChange],
   );
   return (
-    <>
-      <HighlightsFilterButtons filterColor={filterColor} onFilterChange={onFilterChange} />
-      <div className="relative">
+    <div className="flex flex-col gap-3 md:flex-row-reverse md:items-center md:justify-between">
+      <label className="relative block md:w-72">
+        <span className="sr-only">Search highlights</span>
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        />
         <input
-          type="text"
+          type="search"
           placeholder="Search highlights..."
           value={searchTerm}
           onChange={handleSearchChange}
-          className="w-full px-4 py-2 border rounded-lg dark:bg-muted dark:border-border"
+          className="h-11 w-full rounded-lg border border-white/5 bg-white/5 pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none"
         />
-      </div>
-    </>
+      </label>
+      <HighlightsFilterButtons filterColor={filterColor} onFilterChange={onFilterChange} />
+    </div>
   );
 };
 
 const HighlightsEmptyState = () => (
-  <div className="text-center py-8 text-muted-foreground">
-    <Highlighter className="w-8 h-8 mx-auto mb-2 opacity-50" />
-    <p>No highlights yet</p>
+  <div className="flex flex-col items-center px-6 py-16 text-center md:py-24">
+    <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.03]">
+      <Highlighter aria-hidden="true" className="h-6 w-6 text-primary" />
+    </div>
+    <h2 className="font-serif text-2xl text-foreground">No highlights</h2>
+    <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+      Select text while reading an article to keep a passage and a note here.
+    </p>
   </div>
 );
 
@@ -220,11 +225,11 @@ const HighlightsResult = ({ filtered, onDelete }: Readonly<HighlightsResultProps
     return <HighlightsEmptyState />;
   }
   return (
-    <div className="space-y-3">
+    <ul className="space-y-3 md:columns-2 md:gap-4 md:space-y-0 md:[&>li]:mb-4">
       {filtered.map((highlight) => (
         <HighlightCard key={highlight.id} highlight={highlight} onDelete={onDelete} />
       ))}
-    </div>
+    </ul>
   );
 };
 
@@ -236,7 +241,7 @@ const HighlightsContent = ({
   onSearchChange,
   searchTerm,
 }: Readonly<HighlightsContentProps>) => (
-  <div className="space-y-4">
+  <div className="space-y-5">
     <HighlightsFilterBar
       filterColor={filterColor}
       onFilterChange={onFilterChange}

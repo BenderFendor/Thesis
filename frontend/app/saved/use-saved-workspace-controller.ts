@@ -8,10 +8,14 @@ import {
   mapBackendArticle,
 } from "@/lib/api";
 
-import { mergeSavedArticles, requestQueueDigest } from "@/app/saved/saved-workspace-model";
+import {
+  filterSavedArticles,
+  mergeSavedArticles,
+  requestQueueDigest,
+} from "@/app/saved/saved-workspace-model";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SavedArticle } from "@/app/saved/saved-workspace-model";
+import type { SavedArticle, SavedFilter } from "@/app/saved/saved-workspace-model";
 import { logger } from "@/lib/logger";
 import { useArticleDetail } from "@/hooks/use-article-detail";
 import { useBookmarks } from "@/hooks/use-bookmarks";
@@ -61,8 +65,19 @@ interface DigestState {
   readonly showDigest: boolean;
 }
 
-interface SavedWorkspaceController {
-  readonly activeTab: string;
+/** The page's sections. */
+type SavedSection = "articles" | "queue" | "highlights";
+
+interface ArticleFilterState {
+  readonly articleFilter: SavedFilter;
+  readonly articleQuery: string;
+  readonly setArticleFilter: (filter: SavedFilter) => void;
+  readonly setArticleQuery: (query: string) => void;
+  readonly visibleArticles: readonly SavedArticle[];
+}
+
+interface SavedWorkspaceController extends ArticleFilterState {
+  readonly activeTab: SavedSection;
   readonly allSavedArticles: readonly SavedArticle[];
   readonly bookmarkIds: ReadonlySet<number>;
   readonly bookmarks: readonly NewsArticle[];
@@ -70,7 +85,6 @@ interface SavedWorkspaceController {
   readonly createShelf: () => void;
   readonly digest: string | undefined;
   readonly digestLoading: boolean;
-  readonly expandedArticleUrl: string | undefined;
   readonly generateDigest: () => Promise<void>;
   readonly hideDigest: () => void;
   readonly highlightCount: number;
@@ -85,8 +99,7 @@ interface SavedWorkspaceController {
   readonly queuedArticles: readonly NewsArticle[];
   readonly reload: () => Promise<void>;
   readonly selectedArticle: NewsArticle | null;
-  readonly setActiveTab: (tab: string) => void;
-  readonly setExpandedArticleUrl: (articleUrl: string | undefined) => void;
+  readonly setActiveTab: (tab: SavedSection) => void;
   readonly setNewShelfName: (name: string) => void;
   readonly shelfPending: boolean;
   readonly shelves: readonly ReadingShelf[] | undefined;
@@ -238,10 +251,19 @@ const useDigestState = (queuedArticles: readonly NewsArticle[]): DigestState => 
   return { digest, generateDigest, hideDigest, loading, showDigest };
 };
 
+const useArticleFilterState = (articles: readonly SavedArticle[]): ArticleFilterState => {
+  const [articleFilter, setArticleFilter] = useState<SavedFilter>("all"),
+    [articleQuery, setArticleQuery] = useState(""),
+    visibleArticles = useMemo(
+      () => filterSavedArticles(articles, articleFilter, articleQuery),
+      [articleFilter, articleQuery, articles],
+    );
+  return { articleFilter, articleQuery, setArticleFilter, setArticleQuery, visibleArticles };
+};
+
 function useSavedWorkspaceController(): SavedWorkspaceController {
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState<SavedSection>("articles");
   const articleDetail = useArticleDetail();
-  const [expandedArticleUrl, setExpandedArticleUrl] = useState<string>();
   const library = useSavedLibraryState();
   const shelf = useShelfState();
   const {
@@ -255,6 +277,7 @@ function useSavedWorkspaceController(): SavedWorkspaceController {
       () => mergeSavedArticles(library.bookmarks, library.likedArticles),
       [library.bookmarks, library.likedArticles],
     ),
+    articleFilter = useArticleFilterState(allSavedArticles),
     toggleQueue = useCallback(
       (article: Readonly<NewsArticle>) => {
         if (isArticleInQueue(article.url)) {
@@ -272,21 +295,20 @@ function useSavedWorkspaceController(): SavedWorkspaceController {
     ...library,
     ...shelfView,
     ...digestView,
+    ...articleFilter,
     activeTab,
     allSavedArticles,
     closeArticle: articleDetail.close,
     digestLoading,
-    expandedArticleUrl,
     isArticleInQueue,
     isArticleModalOpen: articleDetail.isOpen,
     openArticle: articleDetail.open,
     queuedArticles,
     selectedArticle: articleDetail.article,
     setActiveTab,
-    setExpandedArticleUrl,
     shelfPending,
     toggleQueue,
   };
 }
 export { useSavedWorkspaceController };
-export type { SavedWorkspaceController };
+export type { SavedSection, SavedWorkspaceController };

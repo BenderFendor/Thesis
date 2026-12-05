@@ -13,6 +13,8 @@ const QueueDigestResponseSchema = z
   UNCATEGORIZED_LABEL = "Uncategorized";
 
 type SavedArticleKind = "bookmark" | "liked" | "both";
+/** Which saved articles the Articles section lists. */
+type SavedFilter = "all" | "bookmark" | "liked";
 
 interface SavedArticle extends NewsArticle {
   readonly type: SavedArticleKind;
@@ -73,6 +75,35 @@ const mergeSavedArticles = (
   return [...articlesByUrl.values()];
 };
 
+const matchesSavedFilter = (article: Readonly<SavedArticle>, filter: SavedFilter): boolean =>
+  filter === "all" || article.type === filter || article.type === "both";
+
+const matchesSavedQuery = (article: Readonly<SavedArticle>, query: string): boolean =>
+  query.length === 0 ||
+  [article.title, article.source, article.summary].some((text) =>
+    text.toLowerCase().includes(query),
+  );
+
+/**
+ * The saved articles a filter and a search keep, in saved order. The search matches title,
+ * source and summary, ignoring case and surrounding spaces.
+ * @param {readonly SavedArticle[]} articles Saved articles, tagged by kind.
+ * @param {SavedFilter} filter Which kind to keep; "both" counts as either.
+ * @param {string} query The search text.
+ * @returns {readonly SavedArticle[]} The articles to list.
+ */
+const filterSavedArticles = (
+  articles: readonly SavedArticle[],
+  filter: SavedFilter,
+  query: string,
+): readonly SavedArticle[] => {
+  const normalizedQuery = query.trim().toLowerCase();
+  return articles.filter(
+    (article) =>
+      matchesSavedFilter(article, filter) && matchesSavedQuery(article, normalizedQuery),
+  );
+};
+
 const stripStructuredArticleBlock = (digest: string): string =>
   digest.replace(STRUCTURED_ARTICLE_BLOCK, "").trim();
 
@@ -98,5 +129,5 @@ const requestQueueDigest = async (articles: readonly NewsArticle[]): Promise<str
   const digest = parsed.data.digest ?? parsed.data.content ?? "";
   return stripStructuredArticleBlock(digest);
 };
-export { mergeSavedArticles, requestQueueDigest };
-export type { SavedArticle };
+export { filterSavedArticles, mergeSavedArticles, requestQueueDigest };
+export type { SavedArticle, SavedFilter };
