@@ -1,5 +1,6 @@
 # Change log
 
+- [2026-12-05: Mobile-first UI for the phone app](Log/2026-12-05-mobile-ui.md)
 - [2026-12-04: Android app and SQLite backend, phases 1 to 7](Log/2026-12-04-android-sqlite.md)
 - [2026-10-21: UI audit phase 5 Atlas directory](Log/2026-10-21-ui-audit-phase5.md)
 - [2026-10-21: UI audit phase 4 entity profiles and readable evidence](Log/2026-10-21-ui-audit-phase4.md)

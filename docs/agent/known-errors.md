@@ -1097,3 +1097,11 @@ URL from the environment or `backend/.env`; `./runlocal.sh` then uses
 TIMESTAMP`: the handler decoded `articles.published_at` (a naive `TIMESTAMP`) as a zoned time.
 The SQLite backend stores both kinds in one form and decodes either, so the route works there
 (692 US articles on the 2026-12-04 local data). Found by the phase 3 parity run.
+
+## Next dev server serves an old `globals.css`
+
+Seen 2026-12-05 (Next 16, Turbopack dev): a variable added to `:root` in
+`frontend/app/globals.css` never reached the browser, while utilities using it
+were generated; touching the file did not help. Check the served stylesheet with
+`fetch(document.querySelector('link[rel=stylesheet]').href)` before debugging CSS.
+Fix: stop `next dev`, remove `frontend/.next/dev/cache/turbopack`, start it again.

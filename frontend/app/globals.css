@@ -65,6 +65,22 @@
   --bias-left: #2f679e;
   --bias-center: #6f6557;
   --bias-right: #b8322a;
+
+  /* Phone chrome. The page draws under the status bar and the gesture bar
+     (viewport-fit=cover); these keep content clear of them and of the bottom
+     tab bar, which only exists below the md breakpoint. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-nav-height: calc(3.75rem + var(--safe-bottom));
+  --app-height: calc(100dvh - var(--safe-top) - var(--mobile-nav-height));
+  /* Bottom offset for floating buttons and toasts: clear of the phone tab bar. */
+  --floating-bottom: calc(1rem + var(--mobile-nav-height));
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --mobile-nav-height: 0px;
+  }
 }
 
 .dark {

@@ -51,6 +51,14 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   `/proc` on Android too (it was dead code there; 7 warnings).
 - Checks: `scripts/check-rust` passed; `scripts/self-test` fails only on source
   line limits (the same 27 earlier files); app Clippy, tests and `cargo fmt` pass.
+- Mobile UI (plan `docs/plans/android/01-mobile-ui.md`), phase 1 shell done:
+  below `md` the rail and desktop header are hidden; a bottom tab bar
+  (`components/navigation/mobile-tab-bar.tsx`) and a compact header with a filter
+  sheet (`app/news-page-mobile-header.tsx`, `components/ui/bottom-sheet.tsx`) take
+  their place; phones open on the Feed. Checked in Chrome at 411x882 and on the
+  S22 (release APK): the WebView is not edge-to-edge, so the safe-area insets are
+  0 there; the tab bar sits above the gesture bar. Tests: two new cases in
+  `__tests__/global-navigation.test.tsx`; full jest 68 suites, 227 tests pass.
 - Open in phase 6: WorkManager RSS refresh (one-shot refresh API, JNI export,
   Kotlin worker, the app taking the database over from a running worker) and the
   foreground service. Blocked on testing: no phone or emulator is attached.

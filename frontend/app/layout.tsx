@@ -3,7 +3,7 @@ import "react18-json-view/src/style.css";
 import { Instrument_Serif as instrumentSerifFont, Outfit as outfitFont } from "next/font/google";
 import { BrowserTelemetry } from "@/components/observability/browser-telemetry";
 import { GeistMono } from "geist/font/mono";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Providers } from "./providers";
 import Script from "next/script";
 import { buildAppearanceBootstrapScript } from "@/lib/appearance-settings";
@@ -30,6 +30,12 @@ const metadata: Metadata = {
   title: "Scoop - Multi-perspective News",
 };
 
+// The phone app draws edge to edge; globals.css pads content by the safe-area insets.
+const viewport: Viewport = {
+  themeColor: "#000000",
+  viewportFit: "cover",
+};
+
 const isDevelopment = globalThis.process.env.NODE_ENV === "development";
 
 const RootLayout = ({ children }: Readonly<{ readonly children: React.ReactNode }>) => (
@@ -52,7 +58,7 @@ const RootLayout = ({ children }: Readonly<{ readonly children: React.ReactNode 
     >
       <Providers>
         <BrowserTelemetry />
-        <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
+        <div className="min-h-screen bg-background pb-[var(--mobile-nav-height)] pt-[var(--safe-top)] text-foreground selection:bg-primary selection:text-primary-foreground">
           {children}
         </div>
       </Providers>
@@ -60,5 +66,5 @@ const RootLayout = ({ children }: Readonly<{ readonly children: React.ReactNode 
   </html>
 );
 
-export { metadata };
+export { metadata, viewport };
 export default RootLayout;

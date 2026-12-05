@@ -1,29 +1,10 @@
-import type { ViewMode } from "@/components/global-navigation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { VIEW_OPTIONS } from "@/app/news-page-model";
-import type { ArticleSortMode, CategoryOption, TopicSortMode } from "@/app/news-page-model";
+import type { HeaderBarProps } from "@/app/news-page-model";
+import { MobileHeader } from "@/app/news-page-mobile-header";
 import { CategorySelect, SortSelect } from "@/app/news-page-header-controls";
 
-interface HeaderBarProps {
-  readonly isGlobeView: boolean;
-  readonly currentView: ViewMode;
-  readonly gridMode: "source" | "topic";
-  readonly topicSortMode: TopicSortMode;
-  readonly sortMode: ArticleSortMode;
-  readonly categories: readonly CategoryOption[];
-  readonly activeCategory: string;
-  readonly onCategoryChange: (category: string) => void;
-  readonly onSortModeChange: (value: string) => void;
-  readonly articleCount: number;
-  readonly actionableNotificationCount: number;
-  readonly onAlertsClick: () => void;
-  readonly lens: string;
-  readonly activeLensLabel: string;
-  readonly onOpenSidebar: () => void;
-  readonly onViewChange: (view: ViewMode) => void;
-  readonly onViewPreload: (view: ViewMode) => void;
-}
 
 type HeaderIdentityProps = Pick<HeaderBarProps, "isGlobeView" | "currentView" | "articleCount">;
 type HeaderFilterProps = Pick<
@@ -209,11 +190,11 @@ const HeaderIdentityGroup = ({ header }: Readonly<{ header: HeaderBarProps }>) =
   )
 ;
 
-const HeaderBar = ({ header }: Readonly<{ header: HeaderBarProps }>) =>
+const DesktopHeaderBar = ({ header }: Readonly<{ header: HeaderBarProps }>) =>
   (
     <header
       className={cn(
-        "z-40 px-3 py-3 backdrop-blur sm:px-4 lg:sticky lg:top-0 lg:border-b-0 lg:bg-[var(--news-bg-primary)]/95 lg:px-6 lg:py-4 supports-[backdrop-filter]:lg:bg-[var(--news-bg-primary)]/80",
+        "z-40 px-3 py-3 backdrop-blur max-md:hidden sm:px-4 lg:sticky lg:top-0 lg:border-b-0 lg:bg-[var(--news-bg-primary)]/95 lg:px-6 lg:py-4 supports-[backdrop-filter]:lg:bg-[var(--news-bg-primary)]/80",
         getHeaderSurfaceClass(header.isGlobeView),
       )}
     >
@@ -230,4 +211,17 @@ const HeaderBar = ({ header }: Readonly<{ header: HeaderBarProps }>) =>
   )
 ;
 
-export { HeaderBar, type HeaderBarProps };
+/**
+ * The home page header: the compact phone header below md, the desktop bar from md up.
+ * @param {Readonly<{ header: HeaderBarProps }>} props The header state and handlers.
+ * @returns {React.JSX.Element} Both headers; CSS shows one.
+ */
+const HeaderBar = ({ header }: Readonly<{ header: HeaderBarProps }>) => (
+  <>
+    <MobileHeader header={header} />
+    <DesktopHeaderBar header={header} />
+  </>
+);
+
+export { HeaderBar };
+export type { HeaderBarProps } from "@/app/news-page-model";

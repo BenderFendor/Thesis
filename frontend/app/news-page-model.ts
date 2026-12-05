@@ -3,6 +3,26 @@ import type { ViewMode } from "@/components/global-navigation";
 import type { NewsArticle, NewsSource } from "@/lib/api";
 import type { DeepReadonly } from "@/lib/deep-readonly";
 
+interface HeaderBarProps {
+  readonly isGlobeView: boolean;
+  readonly currentView: ViewMode;
+  readonly gridMode: "source" | "topic";
+  readonly topicSortMode: TopicSortMode;
+  readonly sortMode: ArticleSortMode;
+  readonly categories: readonly CategoryOption[];
+  readonly activeCategory: string;
+  readonly onCategoryChange: (category: string) => void;
+  readonly onSortModeChange: (value: string) => void;
+  readonly articleCount: number;
+  readonly actionableNotificationCount: number;
+  readonly onAlertsClick: () => void;
+  readonly lens: string;
+  readonly activeLensLabel: string;
+  readonly onOpenSidebar: () => void;
+  readonly onViewChange: (view: ViewMode) => void;
+  readonly onViewPreload: (view: ViewMode) => void;
+}
+
 const VIEW_OPTIONS: readonly { value: ViewMode; label: string }[] = [
   { label: "Globe", value: "globe" },
   { label: "Grid", value: "grid" },
@@ -320,6 +340,7 @@ export {
   VIEW_OPTIONS,
   type ArticleSortMode,
   type CategoryOption,
+  type HeaderBarProps,
   type ReadonlyNewsArticleList,
   type ReadonlyNewsSourceList,
   type ReadonlyNotificationList,

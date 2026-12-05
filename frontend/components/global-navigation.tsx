@@ -9,6 +9,7 @@ import {
 import {
   buildSearchHref,
   buildViewHref,
+  getDefaultViewForScreen,
   getViewFromSearch,
   readSidebarExpanded,
   subscribeSidebarExpanded,
@@ -17,12 +18,12 @@ import {
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
-import { SafeImage } from "@/components/safe-image";
 import { SidebarNavigationItem } from "@/components/navigation/sidebar-navigation-item";
 import { SidebarSection } from "@/components/navigation/sidebar-section";
 import type { ViewMode } from "@/components/navigation/navigation-config";
 import { WorkspaceSearch } from "@/components/navigation/workspace-search";
+import { MobileTabBar } from "@/components/navigation/mobile-tab-bar";
+import { GlobalNavigationBrand } from "@/components/navigation/navigation-brand";
 
 interface GlobalNavigationProps {
   readonly currentView?: ViewMode;
@@ -96,20 +97,6 @@ const navigationSpacerClassName = (expanded: boolean): string => {
   return "";
 };
 
-const navigationBrandClassName = (expanded: boolean): string => {
-  if (expanded) {
-    return "gap-3";
-  }
-  return "justify-center";
-};
-
-const navigationBrandLabelClassName = (expanded: boolean): string => {
-  if (expanded) {
-    return "translate-x-0 opacity-100";
-  }
-  return "pointer-events-none -translate-x-1 opacity-0";
-};
-
 const navigationToggleLabel = (expanded: boolean): string => {
   if (expanded) {
     return "Collapse navigation";
@@ -123,34 +110,6 @@ const NavigationToggleIcon = ({ expanded }: Readonly<{ expanded: boolean }>) => 
   }
   return <ChevronRight className="h-3.5 w-3.5" />;
 };
-
-const GlobalNavigationBrand = ({ expanded }: Readonly<{ expanded: boolean }>) => (
-  <Link
-    href="/"
-    className={`flex min-w-0 flex-1 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${navigationBrandClassName(expanded)}`}
-    aria-label="Scoop dashboard"
-  >
-    <SafeImage
-      src="/favicon.svg"
-      alt=""
-      width={44}
-      height={44}
-      className="h-11 w-11 shrink-0"
-      sizes="44px"
-    />
-    <span
-      className={`min-w-0 transition-[opacity,transform] duration-200 ${navigationBrandLabelClassName(expanded)}`}
-      aria-hidden={!expanded}
-    >
-      <span className="block font-mono text-xs uppercase tracking-widest text-muted-foreground">
-        Scoop
-      </span>
-      <span className="block truncate font-serif text-xl font-semibold tracking-tight text-foreground">
-        News workspace
-      </span>
-    </span>
-  </Link>
-);
 
 const GlobalNavigationToggle = ({
   expanded,
@@ -332,7 +291,8 @@ const useHomeViewLocation = (
     }
 
     const syncViewFromLocation = () => {
-      const requestedView = getViewFromSearch(globalThis.location.search);
+      const requestedView =
+        getViewFromSearch(globalThis.location.search) ?? getDefaultViewForScreen();
       if (requestedView) {
         onViewChange(requestedView);
       }
@@ -392,6 +352,49 @@ const useGlobalNavigationActions = ({
   return { expandNavigation, handleSearch, handleViewClick, toggleExpanded };
 };
 
+interface NavigationRailProps {
+  readonly alertCount: number;
+  readonly currentView?: ViewMode;
+  readonly expanded: boolean;
+  readonly onAlertsClick?: () => void;
+  readonly onExpand: () => void;
+  readonly onSearch: (query: string) => void;
+  readonly onToggle: () => void;
+  readonly onViewClick: (view: ViewMode) => void;
+  readonly onViewPreload?: (view: ViewMode) => void;
+  readonly pathname: string;
+}
+
+/**
+ * The desktop rail, from the md breakpoint up. It is fixed to the viewport so no page scroll
+ * container can carry it away; the spacer holds its width in the page flow (expanded rails
+ * overlay content below the lg breakpoint). Phones get the bottom tab bar instead.
+ * @param {Readonly<NavigationRailProps>} props Rail state and handlers.
+ * @returns {React.JSX.Element} The rail and its spacer.
+ */
+const NavigationRail = (props: Readonly<NavigationRailProps>) => (
+  <div className={`hidden w-[4.5rem] shrink-0 md:block transition-[width] duration-200 motion-reduce:transition-none ${navigationSpacerClassName(props.expanded)}`}>
+    <aside
+      className={`fixed left-0 top-0 z-50 flex h-dvh flex-col border-r border-border bg-[var(--news-bg-secondary)] shadow-[18px_0_60px_rgba(0,0,0,0.08)] transition-[width] duration-200 motion-reduce:transition-none ${navigationWidthClassName(props.expanded)}`}
+      aria-label="Primary workspace navigation"
+      data-expanded={props.expanded}
+    >
+      <GlobalNavigationHeader expanded={props.expanded} onToggle={props.onToggle} />
+      <GlobalNavigationContent
+        alertCount={props.alertCount}
+        currentView={props.currentView}
+        expanded={props.expanded}
+        onAlertsClick={props.onAlertsClick}
+        onExpand={props.onExpand}
+        onSearch={props.onSearch}
+        onViewClick={props.onViewClick}
+        onViewPreload={props.onViewPreload}
+        pathname={props.pathname}
+      />
+    </aside>
+  </div>
+);
+
 const DEFAULT_NAVIGATION_SERVICES: GlobalNavigationServices = {
   usePathname,
   useRouter,
@@ -414,28 +417,28 @@ const GlobalNavigation = ({
     useGlobalNavigationActions({ expanded, isHomeRoute, onViewChange, push, replace });
 
   return (
-    // The rail is fixed to the viewport so no page scroll container can carry it away; the spacer
-    // holds its width in the page flow (expanded rails overlay content below the lg breakpoint).
-    <div className={`w-[4.5rem] shrink-0 transition-[width] duration-200 motion-reduce:transition-none ${navigationSpacerClassName(expanded)}`}>
-    <aside
-      className={`fixed left-0 top-0 z-50 flex h-dvh flex-col border-r border-border bg-[var(--news-bg-secondary)] shadow-[18px_0_60px_rgba(0,0,0,0.08)] transition-[width] duration-200 motion-reduce:transition-none ${navigationWidthClassName(expanded)}`}
-      aria-label="Primary workspace navigation"
-      data-expanded={expanded}
-    >
-      <GlobalNavigationHeader expanded={expanded} onToggle={toggleExpanded} />
-      <GlobalNavigationContent
+    <>
+      <NavigationRail
         alertCount={alertCount}
         currentView={currentView}
         expanded={expanded}
         onAlertsClick={onAlertsClick}
         onExpand={expandNavigation}
         onSearch={handleSearch}
+        onToggle={toggleExpanded}
         onViewClick={handleViewClick}
         onViewPreload={onViewPreload}
         pathname={pathname}
       />
-    </aside>
-    </div>
+      <MobileTabBar
+        alertCount={alertCount}
+        currentView={currentView}
+        isHomeRoute={isHomeRoute}
+        onAlertsClick={onAlertsClick}
+        onViewClick={handleViewClick}
+        pathname={pathname}
+      />
+    </>
   );
 };
 export { GlobalNavigation };

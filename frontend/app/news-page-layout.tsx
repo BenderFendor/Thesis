@@ -78,7 +78,7 @@ const LoadingToastContent = () => (
 );
 
 const LoadingToast = () => (
-  <div className="fixed bottom-4 left-4 sm:bottom-8 sm:left-8 z-[100] pointer-events-none">
+  <div className="fixed bottom-[var(--floating-bottom)] left-4 md:bottom-8 sm:left-8 z-[100] pointer-events-none">
     <LoadingToastContent />
   </div>
 );
@@ -244,7 +244,7 @@ const NewsPageLayout = (props: Readonly<NewsPageLayoutProps>) => {
     <div
       className={cn(
         "flex min-h-screen overflow-x-hidden bg-[var(--news-bg-primary)] text-foreground",
-        isCompactView && "h-dvh overflow-hidden",
+        isCompactView && "h-[var(--app-height)] overflow-hidden",
       )}
     >
       <NewsPageChrome page={props} />

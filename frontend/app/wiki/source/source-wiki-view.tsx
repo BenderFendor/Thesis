@@ -140,7 +140,7 @@ const SourceWikiStatusNotice = (props: Readonly<{
     return null;
   }
   return (
-    <div className="fixed bottom-4 right-4 z-50 max-w-lg">
+    <div className="fixed bottom-[var(--floating-bottom)] right-4 z-50 max-w-lg">
       {hasError && (
         <p className="rounded-lg border border-status-error/20 bg-status-error/90 p-3 text-sm text-status-error" role="alert">
           Could not queue source indexing: {props.error.message}

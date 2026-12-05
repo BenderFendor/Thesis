@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { GlobalNavigation } from "@/components/global-navigation";
 
 import type { GlobalNavigationServices, ViewMode } from "@/components/global-navigation";
@@ -119,6 +119,50 @@ const navigationTestCases: readonly NavigationTestCase[] = [
       );
       expect(screen.queryByRole("link", { name: "Media Wiki" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Reporter Graph" })).not.toBeInTheDocument();
+    },
+  ],
+  [
+    "switches views from the phone tab bar and marks the current tab",
+    async () => {
+      const onViewChange = jest.fn<(view: ViewMode) => void>(),
+        user = userEvent.setup();
+
+      render(
+        <GlobalNavigation
+          currentView="scroll"
+          navigationServices={navigationServices}
+          onViewChange={onViewChange}
+        />,
+      );
+      const tabs = within(screen.getByRole("navigation", { name: "Primary" }));
+      expect(tabs.getByRole("button", { name: "Feed" })).toHaveAttribute("aria-current", "page");
+      await user.click(tabs.getByRole("button", { name: "Browse" }));
+
+      expect(onViewChange).toHaveBeenCalledWith("grid");
+      expect(replace).toHaveBeenCalledWith("/?view=grid", { scroll: false });
+    },
+  ],
+  [
+    "opens the other views from the More sheet and closes it",
+    async () => {
+      const onViewChange = jest.fn<(view: ViewMode) => void>(),
+        user = userEvent.setup();
+
+      render(
+        <GlobalNavigation
+          currentView="scroll"
+          navigationServices={navigationServices}
+          onViewChange={onViewChange}
+        />,
+      );
+      await user.click(
+        within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: "More" }),
+      );
+      const sheet = within(screen.getByRole("dialog", { name: "More" }));
+      await user.click(sheet.getByRole("button", { name: /Blindspot/u }));
+
+      expect(onViewChange).toHaveBeenCalledWith("blindspot");
+      expect(screen.queryByRole("dialog", { name: "More" })).not.toBeInTheDocument();
     },
   ],
 ];

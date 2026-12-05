@@ -19,6 +19,21 @@ const getViewFromSearch = (search: string): ViewMode | null => {
 return null;
 };
 
+/** Below the md breakpoint, where the bottom tab bar replaces the rail. */
+const PHONE_SCREEN_QUERY = "(max-width: 47.99rem)";
+
+/**
+ * The view to open when the address names none: phones open on the Feed, larger screens keep
+ * the page's own default.
+ * @returns {ViewMode | null} `scroll` on a phone, otherwise null.
+ */
+const getDefaultViewForScreen = (): ViewMode | null => {
+  if ("matchMedia" in globalThis && globalThis.matchMedia(PHONE_SCREEN_QUERY).matches) {
+    return "scroll";
+  }
+  return null;
+};
+
 const readSidebarExpanded = (): boolean => {
   if (globalThis.window === undefined) {
     return false;
@@ -68,6 +83,7 @@ const subscribeSidebarExpanded = (onChange: () => void): (() => void) => {
 };
 export {
   buildViewHref,
+  getDefaultViewForScreen,
   buildSearchHref,
   getViewFromSearch,
   readSidebarExpanded,

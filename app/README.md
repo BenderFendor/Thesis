@@ -23,7 +23,9 @@ With no database yet, the splash page offers two choices:
   `http://192.168.1.20:8765/snapshot/1a2b3c4d5e6f`. The share serves one compact
   copy of the database under a random code on port 8765, refuses everything after 20
   wrong codes, stops after 30 minutes or on Ctrl-C, and deletes the copy when it stops.
-  `--bind <addr>` changes the address. The app checks the file's integrity and schema
+  `--bind <addr>` changes the address. The printed address is the one on the default
+  route; with a VPN up that is the VPN's, so bind to the LAN address instead
+  (`--bind 10.0.0.53:8765`, from `ip -4 addr`). The app checks the file's integrity and schema
   before installing it; a failed download leaves no database behind.
 - Start empty. The app creates the database and fetches news itself.
 
