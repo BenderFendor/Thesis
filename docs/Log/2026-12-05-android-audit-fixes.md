@@ -45,3 +45,17 @@ Platform and release:
   Android TV entries and turns backup off.
 - Release builds sign with the key named by `SCOOP_ANDROID_SIGNING`;
   `app/scripts/android-release-key` makes one outside the repository (`app/README.md`).
+
+Checked on the S22 Ultra (release APK `2b5e82c`, debug-signed, 57.6 MB, was 79 MB):
+
+- The server applied `202612050001`, loaded 3,000 articles and listened; its log lines
+  appear in logcat under `scoop`.
+- `toybox nc` from `adb shell` to the app's port: `/health` and
+  `/api/preferences/favorite-sources` without the prefix return 404 (data before).
+- Memory a minute after launch: 417 MB PSS, native heap 188 MB (733 MB and 528 MB before).
+- CPU: 38.8 s in the 3 minutes from 5 minutes after launch, in the foreground (not broken
+  down by job), and 0.95 s in the 3 minutes after Home, when jobs pause.
+- Feed, Browse (Latest & Trending shelf), Saved and World (Earth and Dark) render as in
+  Chrome; images load.
+- The first install showed the worker and server race (`docs/agent/known-errors.md`),
+  fixed in `2b5e82c`; with the fix the app starts normally.

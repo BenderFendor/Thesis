@@ -90,6 +90,12 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   activity is paused; `RefreshWorker` (hourly) runs the refresh in the running server
   (`refresh_now`) or with no server (`refresh_news`). No foreground service: a refresh
   takes about 25 s, inside WorkManager's 10-minute limit.
+- Phone check of the audit fixes: see `docs/Log/2026-12-05-android-audit-fixes.md`
+  (PSS 733 to 417 MB, 404 without the route prefix, 0.95 s CPU in 3 background
+  minutes). WorkManager refuses forced runs of periodic work ahead of schedule
+  (`cmd jobscheduler run -f` is answered "executed before schedule"), so the worker is
+  checked on its own hourly run. `scripts/self-test`: all checks pass except source line
+  limits (the same 27 files; none touched here).
 - `scripts/self-test` after phase 2: every check passes except source line
   limits. All 30 over-limit files were already over at `9f22347`; none are new
   on this branch. Phase 3 rewrites the over-limit `thesis-db` files (`lib.rs`,
