@@ -13,7 +13,7 @@ const SavedWorkspaceView = (props: Readonly<ControllerProps>): ReactElement => {
   return (
     <div className="min-h-screen bg-[var(--news-bg-primary)]">
       <WorkspaceHeader controller={controller} />
-      <div className="container mx-auto px-4 py-6">
+      <div className="container mx-auto px-4 py-6 max-md:pt-0">
         <LoadIssuesCard controller={controller} />
         <WorkspaceTabs controller={controller} />
       </div>

@@ -37,10 +37,14 @@ const LoadIssuesCard = (props: Readonly<ControllerProps>): ReactElement | null =
   );
 };
 
+// Phones name the page after its tab and leave the description out.
 const WorkspaceTitle = (): ReactElement => (
   <div>
-    <h1 className="font-serif text-2xl font-bold text-foreground">Reader Workspace</h1>
-    <p className="text-sm text-muted-foreground">
+    <h1 className="font-serif text-2xl font-bold text-foreground max-md:text-[2rem] max-md:font-normal max-md:leading-none">
+      <span className="md:hidden">Saved</span>
+      <span className="max-md:hidden">Reader Workspace</span>
+    </h1>
+    <p className="text-sm text-muted-foreground max-md:hidden">
       Bookmarks, queue, highlights, and reading context in one place
     </p>
   </div>
@@ -48,7 +52,11 @@ const WorkspaceTitle = (): ReactElement => (
 
 const WorkspaceHeaderLeft = (): ReactElement => (
   <div className="flex items-center gap-3">
-    <Link href="/" className={buttonVariants({ size: "sm", variant: "ghost" })} data-slot="button">
+    <Link
+      href="/"
+      className={`${buttonVariants({ size: "sm", variant: "ghost" })} max-md:hidden`}
+      data-slot="button"
+    >
       <ArrowLeft className="mr-2 h-4 w-4" />
       Back to News
     </Link>
@@ -58,17 +66,23 @@ const WorkspaceHeaderLeft = (): ReactElement => (
 
 const getRefreshIconClassName = (loading: boolean): string => {
   if (loading) {
-    return "mr-2 h-4 w-4 animate-spin";
+    return "mr-2 h-4 w-4 animate-spin max-md:mr-0";
   }
-  return "mr-2 h-4 w-4";
+  return "mr-2 h-4 w-4 max-md:mr-0";
 };
 
 const WorkspaceRefreshButton = (
   props: Readonly<{ disabled: boolean; loading: boolean; onClick: () => void }>,
 ): ReactElement => (
-  <Button onClick={props.onClick} disabled={props.disabled} variant="outline" size="sm">
+  <Button
+    onClick={props.onClick}
+    disabled={props.disabled}
+    variant="outline"
+    size="sm"
+    className="max-md:h-11 max-md:w-11 max-md:rounded-full max-md:p-0"
+  >
     <Loader2 className={getRefreshIconClassName(props.loading)} />
-    Refresh
+    <span className="max-md:sr-only">Refresh</span>
   </Button>
 );
 
@@ -78,7 +92,7 @@ const WorkspaceHeaderContent = (props: Readonly<ControllerProps>): ReactElement 
     void controller.reload();
   }, [controller]);
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <WorkspaceHeaderLeft />
       <WorkspaceRefreshButton
         onClick={handleReload}
@@ -90,13 +104,13 @@ const WorkspaceHeaderContent = (props: Readonly<ControllerProps>): ReactElement 
 };
 
 const WorkspaceHeaderContainer = (props: Readonly<ControllerProps>): ReactElement => (
-  <div className="container mx-auto px-4 py-4">
+  <div className="container mx-auto px-4 py-4 max-md:pb-3 max-md:pt-4">
     <WorkspaceHeaderContent controller={props.controller} />
   </div>
 );
 
 const WorkspaceHeader = (props: Readonly<ControllerProps>): ReactElement => (
-  <header className="sticky top-0 z-50 border-b border-white/10 bg-[var(--news-bg-secondary)]/60 backdrop-blur-sm">
+  <header className="sticky top-0 z-40 border-b border-white/10 bg-[var(--news-bg-secondary)]/60 backdrop-blur-sm max-md:top-[var(--safe-top)] max-md:border-white/[0.06] max-md:bg-black/90">
     <WorkspaceHeaderContainer controller={props.controller} />
   </header>
 );

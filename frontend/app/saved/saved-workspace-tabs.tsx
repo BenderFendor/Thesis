@@ -104,7 +104,7 @@ const SavedHighlightsTab = (props: Readonly<ControllerProps>): ReactElement => (
 const WorkspaceTabTrigger = (props: Readonly<WorkspaceTabDefinition>): ReactElement => {
   const Icon = props.icon;
   return (
-    <TabsTrigger value={props.value} className="gap-2">
+    <TabsTrigger value={props.value} className="gap-2 max-md:flex-none max-md:px-3">
       <Icon className="h-4 w-4" />
       {props.label}
       <Badge variant="secondary">{props.count}</Badge>
@@ -175,7 +175,7 @@ const WorkspaceTabs = (props: Readonly<ControllerProps>): ReactElement => {
   );
   return (
     <Tabs value={controller.activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList className="mb-6 border border-white/10 bg-[var(--news-bg-secondary)]">
+      <TabsList className="mb-6 border border-white/10 bg-[var(--news-bg-secondary)] max-md:-mx-4 max-md:mb-4 max-md:h-12 max-md:w-[calc(100%+2rem)] max-md:justify-start max-md:overflow-x-auto max-md:rounded-none max-md:border-x-0 max-md:border-t-0 max-md:bg-transparent max-md:px-3 max-md:[scrollbar-width:none]">
         {getWorkspaceTabs(controller).map((tab) => (
           <WorkspaceTabTrigger
             key={tab.value}
