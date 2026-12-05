@@ -1312,3 +1312,14 @@ Gradle does not run on JDK 27; build the Android app with
 `JAVA_HOME=/usr/lib/jvm/java-21-openjdk`. The root `.gitignore` ignores `*.jar`,
 so `gradle-wrapper.jar` needs `git add -f`.
 
+
+# 2026-12-04 — SQLite compares timestamps as text
+
+SQLite has no timestamp type, so `ORDER BY`, `<` and cursor pagination compare the stored text.
+Two writers of one instant must produce identical text: `sqlx-sqlite` upstream writes a
+`DateTime` as RFC 3339 with its offset and drops trailing fraction digits, so a value read back
+and rebound no longer matches, and `T` against a space misorders rows. The fix is one form for
+every timestamp column, enforced by a `CHECK (... GLOB ...)`, and a test that rebinds a value read
+back. Keep PostgreSQL's precision (microseconds): fewer digits creates ties that reorder results.
+For a backend port, diff every route against the old server on copies of the same data; unordered
+queries (no `ORDER BY`) show up as order-only differences and should get one.

@@ -231,12 +231,12 @@ mod tests {
     use std::path::Path;
 
     use serde_json::Value;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use crate::{CapturedEvidence, Database};
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn frozen_fcc_and_sponsorship_captures_replay_as_disclosed_claims(pool: PgPool) {
+    async fn frozen_fcc_and_sponsorship_captures_replay_as_disclosed_claims(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/evidence_corpus");
         let manifest: Value =

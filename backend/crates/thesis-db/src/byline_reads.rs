@@ -29,7 +29,9 @@ pub struct BylineRow {
     pub articles: i64,
     pub first_article: Option<NaiveDateTime>,
     pub last_article: Option<NaiveDateTime>,
+    #[sqlx(json)]
     pub author_urls: Vec<String>,
+    #[sqlx(json)]
     pub same_as: Vec<String>,
     pub resolution_state: Option<String>,
     pub qid: Option<String>,
@@ -78,17 +80,19 @@ impl Database {
             "SELECT a.id AS alias_id, a.display_name, a.outlet_scope, a.is_collective, a.reporter_id, \
                     COUNT(DISTINCT o.article_id) AS articles, \
                     MIN(ar.published_at) AS first_article, MAX(ar.published_at) AS last_article, \
-                    COALESCE(array_agg(DISTINCT o.author_url) FILTER (WHERE o.author_url IS NOT NULL), '{}') AS author_urls, \
-                    COALESCE((SELECT array_agg(DISTINCT s) FROM byline_observations o2, \
-                        jsonb_array_elements_text(o2.same_as) s WHERE o2.alias_id = a.id), '{}') AS same_as, \
+                    json_group_array(DISTINCT o.author_url ORDER BY o.author_url) \
+                        FILTER (WHERE o.author_url IS NOT NULL) AS author_urls, \
+                    (SELECT json_group_array(DISTINCT s.value ORDER BY s.value) \
+                        FROM byline_observations o2, json_each(o2.same_as) s \
+                        WHERE o2.alias_id = a.id) AS same_as, \
                     r.state AS resolution_state, r.qid \
              FROM author_aliases a \
              JOIN byline_observations o ON o.alias_id = a.id \
              JOIN articles ar ON ar.id = o.article_id \
              LEFT JOIN alias_resolutions r ON r.alias_id = a.id \
-             WHERE ($1::bigint IS NULL OR a.id = $1) \
-               AND ($2::text IS NULL OR a.normalized_name LIKE '%' || lower($2) || '%') \
-               AND ($3::text IS NULL OR a.outlet_scope = $3) \
+             WHERE ($1 IS NULL OR a.id = $1) \
+               AND ($2 IS NULL OR a.normalized_name LIKE '%' || lower($2) || '%') \
+               AND ($3 IS NULL OR a.outlet_scope = $3) \
                AND ($4 OR NOT a.is_collective) \
              GROUP BY a.id, r.state, r.qid \
              ORDER BY articles DESC, a.id \
@@ -100,7 +104,7 @@ impl Database {
         .bind(filter.include_collective)
         .bind(filter.limit)
         .bind(filter.offset)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -121,7 +125,7 @@ impl Database {
         )
         .bind(alias_id)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -137,7 +141,7 @@ impl Database {
         )
         .bind(alias_id)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -155,7 +159,7 @@ impl Database {
              ORDER BY c.outlet_scope, c.id",
         )
         .bind(alias_id)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -168,7 +172,7 @@ impl Database {
              WHERE alias_id = $1",
         )
         .bind(alias_id)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 }
@@ -176,7 +180,7 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::BylineFilter;
     use crate::{AliasLinkWrite, ArticleUpsert, BylineObservationWrite, Database, ResolutionWrite};
@@ -227,7 +231,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn list_and_profile_queries_agree_on_one_set_of_articles(pool: PgPool) {
+    async fn list_and_profile_queries_agree_on_one_set_of_articles(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let ids = database
             .upsert_articles(&[

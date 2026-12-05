@@ -1,6 +1,6 @@
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use serde_json::Value;
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
 
 #[derive(Clone, Debug, FromRow)]
 pub struct GdeltEventRecord {
@@ -60,6 +60,7 @@ pub struct BlindspotArticleRecord {
     pub bias: Option<String>,
     pub credibility: Option<String>,
     pub author: Option<String>,
+    #[sqlx(json)]
     pub authors: Vec<String>,
     pub country: Option<String>,
     pub paywall_status: Option<String>,
@@ -101,6 +102,7 @@ pub struct BlindspotSourceArticleRecord {
 #[derive(Clone, Debug, FromRow)]
 pub struct DailyArticleCoverageRecord {
     pub source_name: String,
+    #[sqlx(json)]
     pub article_ids: Vec<i64>,
     pub article_count: i64,
     pub article_count_by_category: Value,
@@ -117,7 +119,7 @@ pub struct SourceCoverageStatsWrite {
 }
 
 async fn upsert_gdelt_events(
-    pool: &PgPool,
+    pool: &SqlitePool,
     events: &[GdeltEventUpsert],
 ) -> Result<u64, sqlx::Error> {
     if events.is_empty() {
@@ -125,7 +127,7 @@ async fn upsert_gdelt_events(
     }
 
     let mut transaction = pool.begin().await?;
-    let mut query = QueryBuilder::<Postgres>::new(
+    let mut query = QueryBuilder::<Sqlite>::new(
         "INSERT INTO gdelt_events (gdelt_id, url, title, source, published_at, event_code, \
          event_root_code, actor1_name, actor1_country, actor2_name, actor2_country, tone, \
          goldstein_scale, article_id, matched_at, match_method, similarity_score, raw_data) ",
@@ -161,12 +163,12 @@ async fn upsert_gdelt_events(
 }
 
 async fn list_blindspot_source_articles(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source: Option<&str>,
     since: NaiveDateTime,
 ) -> Result<Vec<BlindspotSourceArticleRecord>, sqlx::Error> {
-    let mut query = QueryBuilder::<Postgres>::new(
-        "SELECT id::bigint AS id, source, published_at, category FROM articles \
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT id AS id, source, published_at, category FROM articles \
          WHERE published_at >= ",
     );
     query.push_bind(since);
@@ -181,25 +183,23 @@ async fn list_blindspot_source_articles(
 }
 
 async fn list_recent_article_ids(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: NaiveDateTime,
     limit: i64,
 ) -> Result<Vec<i64>, sqlx::Error> {
-    sqlx::query_scalar::<_, i64>(
-        "SELECT id::bigint FROM articles WHERE published_at >= $1 LIMIT $2",
-    )
-    .bind(since)
-    .bind(limit)
-    .fetch_all(pool)
-    .await
+    sqlx::query_scalar::<_, i64>("SELECT id FROM articles WHERE published_at >= $1 LIMIT $2")
+        .bind(since)
+        .bind(limit)
+        .fetch_all(pool)
+        .await
 }
 async fn list_recent_blindspot_article_ids(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: NaiveDateTime,
     limit: i64,
 ) -> Result<Vec<i64>, sqlx::Error> {
     sqlx::query_scalar::<_, i64>(
-        "SELECT id::bigint FROM articles \
+        "SELECT id FROM articles \
          WHERE published_at >= $1 AND content IS NOT NULL \
          ORDER BY published_at DESC LIMIT $2",
     )
@@ -210,7 +210,7 @@ async fn list_recent_blindspot_article_ids(
 }
 
 async fn list_recent_article_source_names(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: NaiveDateTime,
 ) -> Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar::<_, String>(
@@ -223,7 +223,7 @@ async fn list_recent_article_source_names(
 }
 
 async fn list_active_source_names(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: NaiveDateTime,
 ) -> Result<Vec<String>, sqlx::Error> {
     let active = sqlx::query_scalar::<_, String>(
@@ -239,7 +239,7 @@ async fn list_active_source_names(
 }
 
 async fn list_covering_source_names(
-    pool: &PgPool,
+    pool: &SqlitePool,
     article_ids: &[i64],
 ) -> Result<Vec<String>, sqlx::Error> {
     if article_ids.is_empty() {
@@ -247,15 +247,15 @@ async fn list_covering_source_names(
     }
     sqlx::query_scalar::<_, String>(
         "SELECT DISTINCT source FROM articles \
-         WHERE id::bigint = ANY($1) AND source IS NOT NULL AND source <> ''",
+         WHERE id IN (SELECT value FROM json_each($1)) AND source IS NOT NULL AND source <> ''",
     )
-    .bind(article_ids)
+    .bind(sqlx::types::Json(article_ids))
     .fetch_all(pool)
     .await
 }
 
 async fn list_daily_article_coverage(
-    pool: &PgPool,
+    pool: &SqlitePool,
     date: NaiveDate,
 ) -> Result<Vec<DailyArticleCoverageRecord>, sqlx::Error> {
     let start = date.and_time(NaiveTime::MIN);
@@ -265,22 +265,22 @@ async fn list_daily_article_coverage(
         .and_time(NaiveTime::MIN);
     sqlx::query_as::<_, DailyArticleCoverageRecord>(
         "WITH source_articles AS ( \
-             SELECT source, id::bigint AS id, \
+             SELECT source, id AS id, \
                     COALESCE(NULLIF(category, ''), 'general') AS category \
              FROM articles WHERE published_at >= $1 AND published_at < $2 \
                AND source IS NOT NULL \
          ), per_category AS ( \
-             SELECT source, category, COUNT(*)::bigint AS category_count \
+             SELECT source, category, COUNT(*) AS category_count \
              FROM source_articles GROUP BY source, category \
          ), per_source AS ( \
-             SELECT source, ARRAY_AGG(id ORDER BY id) AS article_ids, \
-                    COUNT(*)::bigint AS article_count \
+             SELECT source, json_group_array(id ORDER BY id) AS article_ids, \
+                    COUNT(*) AS article_count \
              FROM source_articles GROUP BY source \
          ) \
          SELECT per_source.source AS source_name, per_source.article_ids, \
                 per_source.article_count, \
-                COALESCE(JSON_OBJECT_AGG(per_category.category, per_category.category_count), \
-                         '{}'::json) AS article_count_by_category \
+                json_group_object(per_category.category, per_category.category_count) \
+                    AS article_count_by_category \
          FROM per_source JOIN per_category USING (source) \
          GROUP BY per_source.source, per_source.article_ids, per_source.article_count \
          ORDER BY per_source.source",
@@ -292,20 +292,21 @@ async fn list_daily_article_coverage(
 }
 
 async fn upsert_source_coverage_stats(
-    pool: &PgPool,
+    pool: &SqlitePool,
     records: &[SourceCoverageStatsWrite],
 ) -> Result<u64, sqlx::Error> {
     if records.is_empty() {
         return Ok(0);
     }
     let mut transaction = pool.begin().await?;
-    let mut query = QueryBuilder::<Postgres>::new(
+    let mut query = QueryBuilder::<Sqlite>::new(
         "INSERT INTO source_coverage_stats \
          (source_name, date, article_count, article_count_by_category, topics_covered, cluster_ids) ",
     );
     query.push_values(records, |mut row, record| {
+        // The column is a timestamp (midnight of the day), not a date.
         row.push_bind(&record.source_name)
-            .push_bind(record.date)
+            .push_bind(record.date.and_time(NaiveTime::MIN))
             .push_bind(record.article_count)
             .push_bind(sqlx::types::Json(&record.article_count_by_category))
             .push_bind(record.topics_covered)
@@ -325,14 +326,14 @@ async fn upsert_source_coverage_stats(
 }
 
 pub(crate) async fn list_article_gdelt_events(
-    pool: &PgPool,
+    pool: &SqlitePool,
     article_id: i32,
     limit: i64,
 ) -> Result<(Vec<GdeltEventRecord>, i64), sqlx::Error> {
     let events = sqlx::query_as::<_, GdeltEventRecord>(
-        "SELECT id::bigint AS id, gdelt_id, url, title, source, \
+        "SELECT id AS id, gdelt_id, url, title, source, \
             published_at, event_code, event_root_code, actor1_name, actor2_name, tone, \
-            goldstein_scale, article_id::bigint AS article_id, match_method, similarity_score, \
+            goldstein_scale, article_id AS article_id, match_method, similarity_score, \
             matched_at, created_at \
          FROM gdelt_events WHERE article_id = $1 \
          ORDER BY published_at DESC LIMIT $2",
@@ -342,25 +343,24 @@ pub(crate) async fn list_article_gdelt_events(
     .fetch_all(pool)
     .await?;
 
-    let total = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(id)::bigint FROM gdelt_events WHERE article_id = $1",
-    )
-    .bind(article_id)
-    .fetch_one(pool)
-    .await?;
+    let total =
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(id) FROM gdelt_events WHERE article_id = $1")
+            .bind(article_id)
+            .fetch_one(pool)
+            .await?;
     Ok((events, total))
 }
 
 pub(crate) async fn load_gdelt_stats(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: NaiveDateTime,
 ) -> Result<(GdeltStatsRecord, Vec<GdeltArticleCountRecord>), sqlx::Error> {
     let stats = sqlx::query_as::<_, GdeltStatsRecord>(
         "SELECT \
-            COUNT(*)::bigint AS total_events, \
-            COUNT(*) FILTER (WHERE article_id IS NOT NULL)::bigint AS matched_events, \
-            COUNT(*) FILTER (WHERE match_method = 'url')::bigint AS url_matched, \
-            COUNT(*) FILTER (WHERE match_method = 'embedding')::bigint AS embedding_matched \
+            COUNT(*) AS total_events, \
+            COUNT(*) FILTER (WHERE article_id IS NOT NULL) AS matched_events, \
+            COUNT(*) FILTER (WHERE match_method = 'url') AS url_matched, \
+            COUNT(*) FILTER (WHERE match_method = 'embedding') AS embedding_matched \
          FROM gdelt_events WHERE created_at >= $1",
     )
     .bind(since)
@@ -368,8 +368,8 @@ pub(crate) async fn load_gdelt_stats(
     .await?;
 
     let top_articles = sqlx::query_as::<_, GdeltArticleCountRecord>(
-        "SELECT article_id::bigint AS article_id, event_count, ranking FROM ( \
-            SELECT article_id, COUNT(*)::bigint AS event_count, \
+        "SELECT article_id AS article_id, event_count, ranking FROM ( \
+            SELECT article_id, COUNT(*) AS event_count, \
                 ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS ranking \
             FROM gdelt_events WHERE created_at >= $1 \
             GROUP BY article_id ORDER BY COUNT(*) DESC LIMIT 10 \
@@ -382,14 +382,14 @@ pub(crate) async fn load_gdelt_stats(
 }
 
 pub(crate) async fn list_recent_gdelt_events(
-    pool: &PgPool,
+    pool: &SqlitePool,
     limit: i64,
     include_unmatched: bool,
 ) -> Result<Vec<GdeltEventRecord>, sqlx::Error> {
     sqlx::query_as::<_, GdeltEventRecord>(
-        "SELECT id::bigint AS id, gdelt_id, url, title, source, \
+        "SELECT id AS id, gdelt_id, url, title, source, \
             published_at, event_code, event_root_code, actor1_name, actor2_name, tone, \
-            goldstein_scale, article_id::bigint AS article_id, match_method, similarity_score, \
+            goldstein_scale, article_id AS article_id, match_method, similarity_score, \
             matched_at, created_at \
          FROM gdelt_events WHERE ($2 OR article_id IS NOT NULL) \
          ORDER BY created_at DESC LIMIT $1",
@@ -401,7 +401,7 @@ pub(crate) async fn list_recent_gdelt_events(
 }
 
 pub(crate) async fn load_latest_topic_snapshot(
-    pool: &PgPool,
+    pool: &SqlitePool,
     window: &str,
 ) -> Result<Option<TopicClusterSnapshotRecord>, sqlx::Error> {
     sqlx::query_as::<_, TopicClusterSnapshotRecord>(
@@ -415,7 +415,7 @@ pub(crate) async fn load_latest_topic_snapshot(
 }
 
 pub(crate) async fn save_topic_cluster_snapshot(
-    pool: &PgPool,
+    pool: &SqlitePool,
     window: &str,
     clusters: &[Value],
 ) -> Result<TopicClusterSnapshotRecord, sqlx::Error> {
@@ -424,7 +424,7 @@ pub(crate) async fn save_topic_cluster_snapshot(
     let mut transaction = pool.begin().await?;
     let snapshot = sqlx::query_as::<_, TopicClusterSnapshotRecord>(
         "INSERT INTO topic_cluster_snapshots (\"window\", clusters_json, cluster_count, computed_at) \
-         VALUES ($1, $2, $3, NOW()) \
+         VALUES ($1, $2, $3, strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
          RETURNING \"window\", clusters_json, cluster_count, computed_at",
     )
     .bind(window)
@@ -445,16 +445,16 @@ pub(crate) async fn save_topic_cluster_snapshot(
 }
 
 pub(crate) async fn load_blindspot_articles(
-    pool: &PgPool,
+    pool: &SqlitePool,
     article_ids: &[i64],
 ) -> Result<Vec<BlindspotArticleRecord>, sqlx::Error> {
     if article_ids.is_empty() {
         return Ok(Vec::new());
     }
     sqlx::query_as::<_, BlindspotArticleRecord>(
-        "SELECT a.id::bigint AS id, a.title, a.source, a.source_id, a.url, a.image_url, \
+        "SELECT a.id AS id, a.title, a.source, a.source_id, a.url, a.image_url, \
             a.published_at, a.summary, a.category, a.bias, a.credibility, a.author, \
-            COALESCE(a.authors, ARRAY[]::text[]) AS authors, \
+            COALESCE(a.authors, '[]') AS authors, \
             a.country, \
             COALESCE(a.paywall_status, CASE lower(sm.paywall_model) \
                 WHEN 'hard' THEN 'hard_paywall' WHEN 'metered' THEN 'metered' \
@@ -463,10 +463,10 @@ pub(crate) async fn load_blindspot_articles(
             sm.political_bias AS source_bias, sm.factual_rating AS source_factual_reporting \
          FROM articles a \
          LEFT JOIN source_metadata sm ON lower(sm.source_name) = lower(a.source) \
-         WHERE a.id::bigint = ANY($1) \
+         WHERE a.id IN (SELECT value FROM json_each($1)) \
          ORDER BY a.id",
     )
-    .bind(article_ids)
+    .bind(sqlx::types::Json(article_ids))
     .fetch_all(pool)
     .await
 }
@@ -477,14 +477,14 @@ impl crate::Database {
         article_id: i32,
         limit: i64,
     ) -> Result<(Vec<GdeltEventRecord>, i64), sqlx::Error> {
-        list_article_gdelt_events(&self.pool, article_id, limit).await
+        list_article_gdelt_events(&self.reader, article_id, limit).await
     }
 
     pub async fn load_gdelt_stats(
         &self,
         since: NaiveDateTime,
     ) -> Result<(GdeltStatsRecord, Vec<GdeltArticleCountRecord>), sqlx::Error> {
-        load_gdelt_stats(&self.pool, since).await
+        load_gdelt_stats(&self.reader, since).await
     }
 
     pub async fn list_recent_gdelt_events(
@@ -492,21 +492,21 @@ impl crate::Database {
         limit: i64,
         include_unmatched: bool,
     ) -> Result<Vec<GdeltEventRecord>, sqlx::Error> {
-        list_recent_gdelt_events(&self.pool, limit, include_unmatched).await
+        list_recent_gdelt_events(&self.reader, limit, include_unmatched).await
     }
 
     pub async fn load_latest_topic_snapshot(
         &self,
         window: &str,
     ) -> Result<Option<TopicClusterSnapshotRecord>, sqlx::Error> {
-        load_latest_topic_snapshot(&self.pool, window).await
+        load_latest_topic_snapshot(&self.reader, window).await
     }
 
     pub async fn load_blindspot_articles(
         &self,
         article_ids: &[i64],
     ) -> Result<Vec<BlindspotArticleRecord>, sqlx::Error> {
-        load_blindspot_articles(&self.pool, article_ids).await
+        load_blindspot_articles(&self.reader, article_ids).await
     }
 
     pub async fn save_topic_cluster_snapshot(
@@ -531,7 +531,7 @@ impl crate::Database {
         source: Option<&str>,
         since: NaiveDateTime,
     ) -> Result<Vec<BlindspotSourceArticleRecord>, sqlx::Error> {
-        list_blindspot_source_articles(&self.pool, source, since).await
+        list_blindspot_source_articles(&self.reader, source, since).await
     }
 
     pub async fn list_recent_article_ids(
@@ -539,7 +539,7 @@ impl crate::Database {
         since: NaiveDateTime,
         limit: i64,
     ) -> Result<Vec<i64>, sqlx::Error> {
-        list_recent_article_ids(&self.pool, since, limit).await
+        list_recent_article_ids(&self.reader, since, limit).await
     }
 
     pub async fn list_recent_blindspot_article_ids(
@@ -547,35 +547,35 @@ impl crate::Database {
         since: NaiveDateTime,
         limit: i64,
     ) -> Result<Vec<i64>, sqlx::Error> {
-        list_recent_blindspot_article_ids(&self.pool, since, limit).await
+        list_recent_blindspot_article_ids(&self.reader, since, limit).await
     }
 
     pub async fn list_recent_article_source_names(
         &self,
         since: NaiveDateTime,
     ) -> Result<Vec<String>, sqlx::Error> {
-        list_recent_article_source_names(&self.pool, since).await
+        list_recent_article_source_names(&self.reader, since).await
     }
 
     pub async fn list_active_source_names(
         &self,
         since: NaiveDateTime,
     ) -> Result<Vec<String>, sqlx::Error> {
-        list_active_source_names(&self.pool, since).await
+        list_active_source_names(&self.reader, since).await
     }
 
     pub async fn list_covering_source_names(
         &self,
         article_ids: &[i64],
     ) -> Result<Vec<String>, sqlx::Error> {
-        list_covering_source_names(&self.pool, article_ids).await
+        list_covering_source_names(&self.reader, article_ids).await
     }
 
     pub async fn list_daily_article_coverage(
         &self,
         date: NaiveDate,
     ) -> Result<Vec<DailyArticleCoverageRecord>, sqlx::Error> {
-        list_daily_article_coverage(&self.pool, date).await
+        list_daily_article_coverage(&self.reader, date).await
     }
 
     pub async fn upsert_source_coverage_stats(
@@ -591,14 +591,14 @@ mod tests {
     use super::*;
 
     #[sqlx::test(migrations = false)]
-    async fn gdelt_queries_limit_top_groups_before_dropping_unmatched(pool: PgPool) {
+    async fn gdelt_queries_limit_top_groups_before_dropping_unmatched(pool: SqlitePool) {
         sqlx::query(
             "CREATE TABLE gdelt_events (\
-                id SERIAL PRIMARY KEY, gdelt_id TEXT NOT NULL, url TEXT, title TEXT, source TEXT, \
-                published_at TIMESTAMP, event_code TEXT, event_root_code TEXT, actor1_name TEXT, \
-                actor2_name TEXT, tone DOUBLE PRECISION, goldstein_scale DOUBLE PRECISION, \
-                article_id INTEGER, match_method TEXT, similarity_score DOUBLE PRECISION, \
-                matched_at TIMESTAMP, created_at TIMESTAMP NOT NULL)",
+                id INTEGER PRIMARY KEY, gdelt_id TEXT NOT NULL, url TEXT, title TEXT, source TEXT, \
+                published_at TEXT, event_code TEXT, event_root_code TEXT, actor1_name TEXT, \
+                actor2_name TEXT, tone REAL, goldstein_scale REAL, \
+                article_id INTEGER, match_method TEXT, similarity_score REAL, \
+                matched_at TEXT, created_at TEXT NOT NULL)",
         )
         .execute(&pool)
         .await
@@ -606,19 +606,20 @@ mod tests {
         sqlx::query(
             "INSERT INTO gdelt_events \
              (gdelt_id, published_at, article_id, match_method, created_at) VALUES \
-             ('one', '2026-09-25 10:00:00', 7, 'url', '2026-09-25 10:00:00'), \
-             ('two', '2026-09-25 11:00:00', 7, 'embedding', '2026-09-25 11:00:00'), \
-             ('unmatched', '2026-09-25 12:00:00', NULL, NULL, '2026-09-25 12:00:00'), \
-             ('unmatched-second', '2026-09-25 12:30:00', NULL, NULL, '2026-09-25 12:30:00'), \
-             ('unmatched-third', '2026-09-25 13:00:00', NULL, NULL, '2026-09-25 13:00:00')",
+             ('one', '2026-09-25 10:00:00.000000', 7, 'url', '2026-09-25 10:00:00.000000'), \
+             ('two', '2026-09-25 11:00:00.000000', 7, 'embedding', '2026-09-25 11:00:00.000000'), \
+             ('unmatched', '2026-09-25 12:00:00.000000', NULL, NULL, '2026-09-25 12:00:00.000000'), \
+             ('unmatched-second', '2026-09-25 12:30:00.000000', NULL, NULL, '2026-09-25 12:30:00.000000'), \
+             ('unmatched-third', '2026-09-25 13:00:00.000000', NULL, NULL, '2026-09-25 13:00:00.000000')",
         )
         .execute(&pool)
         .await
         .expect("seed isolated GDELT fixtures");
         sqlx::query(
             "INSERT INTO gdelt_events (gdelt_id, article_id, created_at) \
-             SELECT 'article-' || article_id::text, article_id, '2026-09-25 09:30:00' \
-             FROM generate_series(8, 16) AS generated(article_id)",
+             WITH RECURSIVE generated(article_id) AS ( \
+                 SELECT 8 UNION ALL SELECT article_id + 1 FROM generated WHERE article_id < 16) \
+             SELECT 'article-' || article_id, article_id, '2026-09-25 09:30:00.000000' FROM generated",
         )
         .execute(&pool)
         .await
@@ -665,20 +666,20 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn snapshot_article_loader_uses_persisted_snapshot_and_source_metadata(pool: PgPool) {
+    async fn snapshot_article_loader_uses_persisted_snapshot_and_source_metadata(pool: SqlitePool) {
         sqlx::query(
             "CREATE TABLE topic_cluster_snapshots (\
-                id SERIAL PRIMARY KEY, \"window\" TEXT NOT NULL, clusters_json JSON NOT NULL, \
-                cluster_count INTEGER NOT NULL, computed_at TIMESTAMP NOT NULL)",
+                id INTEGER PRIMARY KEY, \"window\" TEXT NOT NULL, clusters_json JSON NOT NULL, \
+                cluster_count INTEGER NOT NULL, computed_at TEXT NOT NULL)",
         )
         .execute(&pool)
         .await
         .expect("create isolated snapshot table");
         sqlx::query(
             "CREATE TABLE articles (\
-                id SERIAL PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL, source_id TEXT, \
-                url TEXT NOT NULL, image_url TEXT, published_at TIMESTAMP NOT NULL, summary TEXT, \
-                category TEXT, bias TEXT, credibility TEXT, author TEXT, authors TEXT[], country TEXT, \
+                id INTEGER PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL, source_id TEXT, \
+                url TEXT NOT NULL, image_url TEXT, published_at TEXT NOT NULL, summary TEXT, \
+                category TEXT, bias TEXT, credibility TEXT, author TEXT, authors TEXT, country TEXT, \
                 paywall_status TEXT)",
         )
         .execute(&pool)
@@ -695,7 +696,7 @@ mod tests {
         sqlx::query(
             "INSERT INTO topic_cluster_snapshots \
              (\"window\", clusters_json, cluster_count, computed_at) VALUES \
-             ('1w', '[{\"cluster_id\":7}]', 1, '2026-09-25 10:00:00')",
+             ('1w', '[{\"cluster_id\":7}]', 1, '2026-09-25 10:00:00.000000')",
         )
         .execute(&pool)
         .await
@@ -704,7 +705,7 @@ mod tests {
             "INSERT INTO articles \
              (id, title, source, source_id, url, published_at, authors, paywall_status) \
              VALUES (7, 'Story', 'Example News', 'example-news', 'https://example.test/story', \
-                '2026-09-25 10:00:00', ARRAY['A Reporter']::text[], 'free')",
+                '2026-09-25 10:00:00.000000', '[\"A Reporter\"]', 'free')",
         )
         .execute(&pool)
         .await
@@ -736,20 +737,22 @@ mod tests {
         assert_eq!(articles[0].authors, ["A Reporter"]);
     }
     #[sqlx::test(migrations = false)]
-    async fn bounded_blindspot_article_ids_filter_content_and_apply_database_limit(pool: PgPool) {
+    async fn bounded_blindspot_article_ids_filter_content_and_apply_database_limit(
+        pool: SqlitePool,
+    ) {
         sqlx::query(
             "CREATE TABLE articles (\
-                id BIGINT PRIMARY KEY, published_at TIMESTAMP NOT NULL, content TEXT)",
+                id BIGINT PRIMARY KEY, published_at TEXT NOT NULL, content TEXT)",
         )
         .execute(&pool)
         .await
         .expect("create isolated article fixtures");
         sqlx::query(
             "INSERT INTO articles (id, published_at, content) VALUES \
-             (1, '2026-09-24 23:59:00', 'old'), \
-             (2, '2026-09-25 10:00:00', 'eligible'), \
-             (3, '2026-09-25 11:00:00', NULL), \
-             (4, '2026-09-25 12:00:00', 'newest')",
+             (1, '2026-09-24 23:59:00.000000', 'old'), \
+             (2, '2026-09-25 10:00:00.000000', 'eligible'), \
+             (3, '2026-09-25 11:00:00.000000', NULL), \
+             (4, '2026-09-25 12:00:00.000000', 'newest')",
         )
         .execute(&pool)
         .await

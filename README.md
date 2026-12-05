@@ -1,13 +1,13 @@
 # Thesis News Platform
 
 Thesis is a local news research workstation with a Rust/Axum backend, a Next.js
-frontend, PostgreSQL, and native CPU embeddings. Remote LLM research is optional.
+frontend, SQLite, and native CPU embeddings. Remote LLM research is optional.
 The Python backend and PyO3 bridges have been removed. Historical specifications
 remain under `docs/plans/rust-rewrite/`; Python source lives in Git history.
 
 ## Run locally
 
-Install a Rust toolchain, Node.js/npm, and PostgreSQL. Install locked JavaScript
+Install a Rust toolchain and Node.js/npm. Install locked JavaScript
 dependencies with `npm ci` and `npm --prefix frontend ci`. Check tools with
 `./runlocal.sh setup`; this command installs nothing and changes no host services.
 
@@ -17,13 +17,14 @@ Start the application with no database configuration:
 ./runlocal.sh
 ```
 
-The launcher initializes and starts persistent PostgreSQL automatically under
-`~/.local/share/scoop/postgres` (or `SCOOP_DATA_DIR/postgres`). It creates the
-application database on first use and reuses it on later starts. Data survives
-app shutdown and machine restarts. PostgreSQL uses a private local socket and
-stays running when the app stops. A `THESIS_RUST_DATABASE_URL`,
-`THESIS_DATABASE_URL` or `DATABASE_URL`, exported or set in `backend/.env`,
-selects an existing external database instead.
+The database is one SQLite file, `~/.local/share/scoop/thesis.sqlite` (or
+`SCOOP_DATA_DIR/thesis.sqlite`). The server creates it on first use and reuses it
+on later starts. If that file does not exist and an earlier PostgreSQL database is
+in `SCOOP_DATA_DIR/postgres`, the launcher copies it into the SQLite file once
+with `tools/pg-to-sqlite` (this needs the PostgreSQL tools); the PostgreSQL data
+stays on disk. A `THESIS_RUST_DATABASE_URL`, `THESIS_DATABASE_URL` or
+`DATABASE_URL`, exported or set in `backend/.env`, selects another SQLite file
+path or `sqlite:` URL instead.
 
 The launcher builds `thesis-server` with native embeddings, applies SQLx
 migrations, and starts the backend on port 8000 and frontend on port 3000.
@@ -36,8 +37,8 @@ job that fetches outside data. The LittleSis import reads bundled files in
 before launching to override settings. The native server also reads `backend/.env` for optional API keys.
 
 `./runlocal.sh killall` stops only processes recorded by this launcher.
-PostgreSQL is the only required external backend service. Local embeddings
-and vector search run inside Rust. Chroma diagnostics are legacy optional routes.
+The backend needs no external services. The database, local embeddings and
+vector search run inside the Rust process. Chroma diagnostics are legacy optional routes.
 Docker Compose uses the same Rust server; container verification needs Docker.
 
 ## CLI and contracts
@@ -53,8 +54,8 @@ select the native backend.
 ./scripts/scoop schema refresh
 ```
 
-Evidence replay is native Rust. It validates captures before creating a disposable
-database using `DATABASE_URL`, which must name a role allowed to create databases.
+Evidence replay is native Rust. It validates captures before creating a private
+in-memory SQLite database that exists only for the run.
 `./scripts/scoop evidence replay` requires independent reviewer approval.
 `--development-replay` exercises the pipeline without that approval and always
 reports `release_eligible=false`. Neither mode replays into the supplied database.
@@ -63,15 +64,14 @@ reports `release_eligible=false`. Neither mode replays into the supplied databas
 
 ```bash
 scripts/self-test
-scripts/with-test-postgres scripts/check-rust
+scripts/check-rust
 npm run cli:test
 ```
 
 The full gate retains strict quality thresholds. Existing quality debt does not
 block port completion. Checks and quality measurement overlap; Cargo checks use
-one queue to avoid build-lock contention. When `DATABASE_URL` is unset, the gate
-creates a private Unix-socket-only test cluster and removes it afterward. Relaxed
-durability applies only to this disposable cluster, never an existing database.
+one queue to avoid build-lock contention. Database tests create temporary SQLite
+files through `sqlx::test`; no database service is needed.
 
 Targets: logic tests under 10 seconds, warm gate under one minute. Compilation,
 model download and live network waits are recorded separately. Criterion defaults

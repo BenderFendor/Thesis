@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use chrono::{NaiveDateTime, Timelike};
 use serde_json::{json, Map, Value};
 use sqlx::types::Json;
-use sqlx::{FromRow, Postgres, Transaction};
+use sqlx::{FromRow, Sqlite, Transaction};
 use thesis_evidence::ownership::{
     compute_indirect_interest, InterestRange, InterestType, OwnershipEdge, OwnershipMathError,
     DEFAULT_MAX_INTEREST_PATHS,
@@ -302,7 +302,7 @@ fn validate_interest_claim(claim: &MaterializableClaim) -> Result<(), Materializ
 }
 
 async fn evaluate_claim(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     claim: &MaterializableClaim,
     complete_control_path: bool,
 ) -> Result<thesis_evidence::AcceptanceDecision, MaterializeClaimError> {
@@ -347,7 +347,7 @@ async fn evaluate_claim(
 }
 
 async fn existing_by_hash(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     digest: &str,
 ) -> Result<Option<RelationshipCandidate>, sqlx::Error> {
     sqlx::query_as::<_, RelationshipCandidate>(
@@ -360,7 +360,7 @@ async fn existing_by_hash(
 }
 
 async fn save_adjudication_item(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     claim: &MaterializableClaim,
     relationship_id: &str,
     normalized_dimensions: Value,
@@ -403,7 +403,7 @@ async fn save_adjudication_item(
 }
 
 async fn conflict_with_relationship(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     claim: &MaterializableClaim,
 ) -> Result<Option<(String, Value, String)>, sqlx::Error> {
     let candidates = sqlx::query_as::<_, RelationshipCandidate>(
@@ -424,7 +424,7 @@ async fn conflict_with_relationship(
 }
 
 async fn claim_relationship_ids(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     relationship_id: &str,
 ) -> Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar::<_, String>(
@@ -436,7 +436,7 @@ async fn claim_relationship_ids(
 }
 
 async fn load_relationship_record(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     relationship_id: &str,
 ) -> Result<RelationshipRecord, sqlx::Error> {
     let row = sqlx::query_as::<_, MaterializedRelationshipRow>(
@@ -512,7 +512,7 @@ fn validate_interest_range(
 }
 
 async fn persist_interest_trace(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     claim: &MaterializableClaim,
     relationship_id: &str,
 ) -> Result<(), MaterializeClaimError> {
@@ -643,7 +643,7 @@ impl Database {
         let claim = sqlx::query_as::<_, MaterializableClaim>(
             "SELECT id, subject_entity_id, predicate, object_entity_id, object_value, qualifiers, \
                     valid_from, valid_to, recorded_at, retracted_at, evidence_class, status \
-             FROM evidence_claims WHERE id = $1 FOR UPDATE",
+             FROM evidence_claims WHERE id = $1",
         )
         .bind(claim_id)
         .fetch_optional(&mut *transaction)
@@ -693,7 +693,7 @@ impl Database {
         let claim = sqlx::query_as::<_, MaterializableClaim>(
             "SELECT id, subject_entity_id, predicate, object_entity_id, object_value, qualifiers, \
                     valid_from, valid_to, recorded_at, retracted_at, evidence_class, status \
-             FROM evidence_claims WHERE id = $1 FOR UPDATE",
+             FROM evidence_claims WHERE id = $1",
         )
         .bind(claim_id)
         .fetch_optional(&mut *transaction)

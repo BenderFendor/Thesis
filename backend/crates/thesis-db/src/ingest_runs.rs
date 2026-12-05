@@ -50,25 +50,24 @@ impl Database {
         // retired Python adapters' table and is never written. Skipped runs mean nothing was due
         // and are left out so they do not crowd real runs out of the window.
         sqlx::query_as::<_, WikiIngestRunRecord>(
-            "SELECT id::text AS id, job AS adapter, 'native' AS adapter_version, \
-                '{}'::jsonb AS scope, started_at AT TIME ZONE 'utc' AS started_at, \
-                finished_at AT TIME ZONE 'utc' AS completed_at, \
+            "SELECT CAST(id AS TEXT) AS id, job AS adapter, 'native' AS adapter_version, \
+                '{}' AS scope, started_at, finished_at AS completed_at, \
                 CASE status WHEN 'queued' THEN 'running' ELSE status END AS status, \
                 'live' AS network_mode, 0 AS documents_count, 0 AS snapshots_count, \
                 0 AS observations_count, \
-                COALESCE((counts->>'statements')::int, (counts->>'candidate_claims')::int, 0) \
-                    AS claims_count, \
-                COALESCE((counts->>'accepted')::int, 0) AS accepted_count, \
-                COALESCE((counts->>'candidates')::int, (counts->>'new_candidate_claims')::int, 0) \
-                    AS candidate_count, \
+                COALESCE(CAST(counts->>'statements' AS INTEGER), \
+                    CAST(counts->>'candidate_claims' AS INTEGER), 0) AS claims_count, \
+                COALESCE(CAST(counts->>'accepted' AS INTEGER), 0) AS accepted_count, \
+                COALESCE(CAST(counts->>'candidates' AS INTEGER), \
+                    CAST(counts->>'new_candidate_claims' AS INTEGER), 0) AS candidate_count, \
                 CASE WHEN status IN ('failed', 'partial', 'blocked') THEN detail END AS failure, \
-                retryable, '[]'::jsonb AS missing_credentials \
-             FROM job_runs WHERE job = ANY($2) AND status <> 'skipped' \
+                retryable, '[]' AS missing_credentials \
+             FROM job_runs WHERE job IN (SELECT value FROM json_each($2)) AND status <> 'skipped' \
              ORDER BY started_at DESC LIMIT $1",
         )
         .bind(limit)
-        .bind(EVIDENCE_JOBS)
-        .fetch_all(&self.pool)
+        .bind(Json(EVIDENCE_JOBS))
+        .fetch_all(&self.reader)
         .await
     }
 }
@@ -78,14 +77,16 @@ mod tests {
     use crate::Database;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn evidence_job_runs_are_listed_without_skipped_or_unrelated_runs(pool: sqlx::PgPool) {
+    async fn evidence_job_runs_are_listed_without_skipped_or_unrelated_runs(
+        pool: sqlx::SqlitePool,
+    ) {
         sqlx::query(
             "INSERT INTO job_runs (job, started_at, finished_at, status, counts, detail, retryable) VALUES \
-             ('wikidata_ownership_walk', now() - interval '3 minutes', now(), 'success', \
+             ('wikidata_ownership_walk', strftime('%Y-%m-%d %H:%M:%f000', 'now', '-3 minutes'), strftime('%Y-%m-%d %H:%M:%f000', 'now'), 'success', \
                  '{\"statements\": 12, \"accepted\": 5, \"candidates\": 7}', NULL, false), \
-             ('wikidata_ownership_walk', now() - interval '2 minutes', now(), 'skipped', '{}', NULL, false), \
-             ('funding_evidence', now() - interval '1 minute', now(), 'failed', '{}', 'rate limited', true), \
-             ('rss_refresh', now(), now(), 'success', '{}', NULL, false)",
+             ('wikidata_ownership_walk', strftime('%Y-%m-%d %H:%M:%f000', 'now', '-2 minutes'), strftime('%Y-%m-%d %H:%M:%f000', 'now'), 'skipped', '{}', NULL, false), \
+             ('funding_evidence', strftime('%Y-%m-%d %H:%M:%f000', 'now', '-1 minute'), strftime('%Y-%m-%d %H:%M:%f000', 'now'), 'failed', '{}', 'rate limited', true), \
+             ('rss_refresh', strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now'), 'success', '{}', NULL, false)",
         )
         .execute(&pool)
         .await

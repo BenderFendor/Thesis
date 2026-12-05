@@ -2055,9 +2055,8 @@ mod tests {
         use axum::http::{Request, StatusCode};
         use tower::ServiceExt;
 
-        let database =
-            thesis_db::Database::connect_lazy("postgres://nobody@127.0.0.1:1/no_database")
-                .expect("lazy connection");
+        let database = thesis_db::Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("lazy connection");
         let app = crate::router(database);
         for query in ["job_id=abc", "job_id=0"] {
             let response = tokio::time::timeout(

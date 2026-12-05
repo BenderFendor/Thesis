@@ -38,14 +38,14 @@ impl Database {
             "SELECT a.id, a.url, a.source FROM articles a \
              LEFT JOIN article_head_metadata h ON h.article_id = a.id \
              WHERE h.article_id IS NULL \
-                OR h.fetched_at < now() - make_interval(days => $2) \
+                OR h.fetched_at < strftime('%Y-%m-%d %H:%M:%f000', 'now', '-' || $2 || ' days') \
              ORDER BY (a.image_url IS NULL OR a.image_url = '') DESC, \
                       a.published_at DESC, a.id DESC \
              LIMIT $1",
         )
         .bind(limit)
         .bind(REFETCH_AFTER_DAYS)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -56,9 +56,9 @@ impl Database {
         sqlx::query(
             "INSERT INTO article_head_metadata \
                  (article_id, fetched_at, state, error, og_image, authors, accessible_for_free, publisher) \
-             VALUES ($1, now(), $2, $3, $4, $5, $6, $7) \
+             VALUES ($1, strftime('%Y-%m-%d %H:%M:%f000', 'now'), $2, $3, $4, $5, $6, $7) \
              ON CONFLICT (article_id) DO UPDATE SET \
-                 fetched_at = now(), state = EXCLUDED.state, error = EXCLUDED.error, \
+                 fetched_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'), state = EXCLUDED.state, error = EXCLUDED.error, \
                  og_image = EXCLUDED.og_image, authors = EXCLUDED.authors, \
                  accessible_for_free = EXCLUDED.accessible_for_free, publisher = EXCLUDED.publisher",
         )
@@ -75,10 +75,10 @@ impl Database {
             sqlx::query(
                 "UPDATE articles SET \
                      image_url = CASE WHEN image_url IS NULL OR image_url = '' THEN $2 ELSE image_url END, \
-                     paywall_status = CASE WHEN $3::boolean IS NOT NULL \
+                     paywall_status = CASE WHEN $3 IS NOT NULL \
                          AND (paywall_source IS NULL OR paywall_source = 'markup') \
                          THEN CASE WHEN $3 THEN 'free' ELSE 'paywalled' END ELSE paywall_status END, \
-                     paywall_source = CASE WHEN $3::boolean IS NOT NULL \
+                     paywall_source = CASE WHEN $3 IS NOT NULL \
                          AND (paywall_source IS NULL OR paywall_source = 'markup') \
                          THEN 'markup' ELSE paywall_source END \
                  WHERE id = $1",
@@ -96,7 +96,7 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::HeadMetadataWrite;
     use crate::{ArticleUpsert, Database};
@@ -123,8 +123,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn candidates_prefer_missing_images_and_skip_fresh_fetches(pool: PgPool) {
-        let database = Database { pool: pool.clone() };
+    async fn candidates_prefer_missing_images_and_skip_fresh_fetches(pool: SqlitePool) {
+        let database = Database::from_pool(pool.clone());
         let ids = database
             .upsert_articles(&[
                 article("https://e.org/with-image", Some("https://e.org/i.jpg"), 2),
@@ -181,8 +181,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn failures_are_recorded_and_catalog_decided_status_is_not_overridden(pool: PgPool) {
-        let database = Database { pool: pool.clone() };
+    async fn failures_are_recorded_and_catalog_decided_status_is_not_overridden(pool: SqlitePool) {
+        let database = Database::from_pool(pool.clone());
         let ids = database
             .upsert_articles(&[article("https://e.org/a", Some("https://e.org/i.jpg"), 2)])
             .await

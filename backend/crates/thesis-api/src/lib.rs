@@ -98,8 +98,8 @@ impl AppState {
     pub(crate) fn for_test() -> Self {
         let sidecars = RouterSidecars::default();
         Self {
-            database: Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-                .expect("valid lazy PostgreSQL URL"),
+            database: Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+                .expect("valid lazy SQLite URL"),
             database_enabled: true,
             profiling: sidecars.profiling,
             source_catalog: sidecars.source_catalog,
@@ -1139,8 +1139,8 @@ mod tests {
 
     #[tokio::test]
     async fn database_debug_articles_are_root_mounted_and_validate_before_database_access() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let app = router(database);
 
         let response = app
@@ -1194,8 +1194,8 @@ mod tests {
         config.enable_database = false;
         let sidecars =
             RouterSidecars::default().with_debug(config, crate::debug::DebugProviders::default());
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let response = router_with_sidecars(database, sidecars)
             .oneshot(
                 Request::get("/debug/database/articles")
@@ -1780,8 +1780,8 @@ mod tests {
 
         use crate::profiling::ProfilingState;
 
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let profiling = ProfilingState::new();
         let mut metadata = BTreeMap::new();
         metadata.insert("component".to_owned(), serde_json::json!("cache"));
@@ -1852,8 +1852,8 @@ mod tests {
             "thesis-debug-startup-{}-{unique}",
             std::process::id()
         ));
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let sidecars = RouterSidecars::default().with_debug(
             crate::debug::DebugConfig::for_test(log_directory.clone()),
             crate::debug::DebugProviders::default(),
@@ -1893,8 +1893,8 @@ mod tests {
 
     #[tokio::test]
     async fn discovery_route_uses_default_unavailable_provider() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let response = router(database)
             .oneshot(
                 Request::get("/api/similarity/search-suggestions?query=war")
@@ -1912,8 +1912,8 @@ mod tests {
     }
     #[tokio::test]
     async fn research_routes_preserve_unavailable_provider_contracts() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let app = router(database);
 
         let search = app
@@ -2018,8 +2018,8 @@ mod tests {
 
     #[tokio::test]
     async fn analytics_read_routes_preserve_validation_contracts() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let app = router(database);
 
         let gdelt = app
@@ -2065,8 +2065,8 @@ mod tests {
 
     #[tokio::test]
     async fn verification_status_and_domains_use_environment_config() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let app = router(database);
 
         let status = app
@@ -2118,8 +2118,8 @@ mod tests {
 
     #[tokio::test]
     async fn article_analysis_routes_use_default_unavailable_sidecars() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let app = router(database);
 
         let extraction = app
@@ -2185,8 +2185,8 @@ mod tests {
 
     #[tokio::test]
     async fn jobs_image_routes_keep_default_providers_explicitly_unavailable() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         database.close().await;
         let app = router(database);
 
@@ -2302,8 +2302,8 @@ mod tests {
     }
     #[tokio::test]
     async fn cache_stream_routes_keep_missing_providers_explicit() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let app = router(database);
 
         let refresh = app
@@ -2444,8 +2444,8 @@ mod tests {
             "2026-09-24T00:00:00+00:00",
         ));
 
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let app = router_with_sidecars(
             database,
             RouterSidecars::default().with_cache_stream(state.clone()),
@@ -2535,8 +2535,8 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_json_fields_keep_the_fastapi_422_response_status() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let response = router(database)
             .oneshot(
                 Request::builder()
@@ -2559,8 +2559,8 @@ mod tests {
 
     #[tokio::test]
     async fn evidence_policy_route_returns_explicit_policy_flags() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let response = router(database)
             .oneshot(
                 Request::builder()
@@ -2589,8 +2589,8 @@ mod tests {
 
     #[tokio::test]
     async fn ranked_articles_route_preserves_article_shape_and_priority_order() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let response = router(database)
             .oneshot(
                 Request::builder()

@@ -3,7 +3,7 @@
 Read `repo-map.md`, `testing.md`, `known-errors.md` and `learnings.md` before
 editing. Use `scripts/agent-summary` for the native workspace overview.
 
-Run `./runlocal.sh` with no arguments. It initializes/reuses persistent local PostgreSQL and starts the Rust backend and frontend. Database URLs are optional overrides. No Python environment or parser bridge is required.
+Run `./runlocal.sh` with no arguments. It uses the SQLite file `SCOOP_DATA_DIR/thesis.sqlite` (copying an earlier PostgreSQL database into it once) and starts the Rust backend and frontend. Database URLs are optional overrides. No Python environment or parser bridge is required.
 `./runlocal.sh setup` checks tools; it installs nothing. Stop the launcher with
 SIGTERM/Ctrl-C or `./runlocal.sh killall`; it only signals its recorded processes.
 

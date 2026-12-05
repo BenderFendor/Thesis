@@ -1,12 +1,11 @@
-//! Offline proof replay. Creates and removes only a new, uniquely named database.
+//! Offline proof replay into a private in-memory SQLite database.
 
 use std::path::PathBuf;
 use std::str::FromStr;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, Executor, PgConnection, PgPool};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use sqlx::SqlitePool;
 use thesis_api::proof_replay::{seed_catalog_publications, verify_projections};
 use thesis_db::proof_corpus_replay::{replay_corpus_on_pool, ReplayMode};
 use thesis_db::Database;
@@ -16,11 +15,11 @@ use thesis_evidence::corpus::{
 
 type CommandResult<T> = Result<T, Box<dyn std::error::Error>>;
 
-const USAGE: &str = "Usage: thesis-proof-replay [--corpus DIR] [--output FILE] [--development-replay]\n\
-Requires DATABASE_URL for a PostgreSQL role permitted to create databases.\n\
-Validates immutable captures before creating an isolated database, applies SQLx migrations,\n\
-replays adapters and policy/materialization, then checks counts, measurements and the CNN dossier.\n\
-The new database is removed on success and handled failures; the supplied database is never replayed into.\n\
+const USAGE: &str =
+    "Usage: thesis-proof-replay [--corpus DIR] [--output FILE] [--development-replay]\n\
+Validates immutable captures before creating a private in-memory SQLite database, applies\n\
+SQLx migrations, replays adapters and policy/materialization, then checks counts, measurements\n\
+and the CNN dossier. The database exists only for the run; no other database is touched.\n\
 Release mode requires independent corpus reviewer approval. --development-replay exercises\n\
 the pipeline with unapproved captures and always reports release_eligible=false.";
 
@@ -73,7 +72,7 @@ fn validate(options: &Options) -> CommandResult<()> {
     Ok(())
 }
 
-async fn replay(pool: &PgPool, options: &Options) -> CommandResult<serde_json::Value> {
+async fn replay(pool: &SqlitePool, options: &Options) -> CommandResult<serde_json::Value> {
     let database = Database::from_pool(pool.clone());
     let schema = database.migrate().await?;
     seed_catalog_publications(&database).await?;
@@ -83,51 +82,23 @@ async fn replay(pool: &PgPool, options: &Options) -> CommandResult<serde_json::V
         "status": if options.development { "development_passed" } else { "passed" },
         "release_eligible": !options.development && report.release_eligible,
         "network_access": false,
-        "database": "disposable_postgresql",
+        "database": "disposable_sqlite_memory",
         "migrations": schema.latest_version,
         "replay": report,
         "projection": projection,
     }))
 }
 
+/// Replay into a private in-memory database: it exists only while its single connection is
+/// open, so nothing outside this process is read or written, and closing the pool removes it.
 async fn with_disposable_database(options: &Options) -> CommandResult<serde_json::Value> {
-    let database_url = std::env::var("DATABASE_URL")
-        .map_err(|_| "set DATABASE_URL to a PostgreSQL database-creation role")?;
-    let connect = PgConnectOptions::from_str(&database_url)?;
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    // Only internally generated ASCII identifiers enter the two database DDL statements.
-    let name = format!("scoop_proof_{}_{nonce:x}", std::process::id());
-    let mut admin = PgConnection::connect_with(&connect).await?;
-    admin
-        .execute(format!("CREATE DATABASE \"{name}\"").as_str())
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .idle_timeout(None)
+        .max_lifetime(None)
+        .connect_with(SqliteConnectOptions::from_str("sqlite::memory:")?)
         .await?;
-    let result = run_created_database(connect.database(&name), options).await;
-    // The role owns this freshly created database. No caller-supplied database name is dropped.
-    let cleanup = admin
-        .execute(format!("DROP DATABASE \"{name}\"").as_str())
-        .await;
-    match (result, cleanup) {
-        (Ok(report), Ok(_)) => Ok(report),
-        (Err(error), Ok(_)) => Err(error),
-        (result, Err(error)) => Err(format!(
-            "isolated replay database {name} needs cleanup: {error}; replay outcome: {}",
-            result
-                .err()
-                .map_or_else(|| "passed".to_owned(), |error| error.to_string())
-        )
-        .into()),
-    }
-}
-
-async fn run_created_database(
-    options: PgConnectOptions,
-    command: &Options,
-) -> CommandResult<serde_json::Value> {
-    let pool = PgPoolOptions::new()
-        .max_connections(4)
-        .connect_with(options)
-        .await?;
-    let result = replay(&pool, command).await;
+    let result = replay(&pool, options).await;
     pool.close().await;
     result
 }

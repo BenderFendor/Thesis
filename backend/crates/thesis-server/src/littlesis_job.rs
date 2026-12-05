@@ -505,12 +505,16 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "reads the bundled 190 MB LittleSis files and needs an empty DATABASE_URL"]
+    #[ignore = "reads the bundled 190 MB LittleSis files"]
     async fn bundled_files_link_an_outlet_and_record_only_candidates() {
-        let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
-        let pool = thesis_db::sqlx::PgPool::connect(&url)
-            .await
-            .expect("connect");
+        let path = std::env::temp_dir().join(format!("littlesis-{}.sqlite", std::process::id()));
+        let pool = thesis_db::sqlx::SqlitePool::connect_with(
+            thesis_db::sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(&path)
+                .create_if_missing(true),
+        )
+        .await
+        .expect("connect");
         let database = thesis_db::Database::from_pool(pool.clone());
         database.migrate().await.expect("migrate");
         let npr = database
@@ -556,5 +560,7 @@ mod tests {
             panic!("second run failed");
         };
         assert_eq!(again.status, thesis_db::JobRunStatus::Skipped);
+        pool.close().await;
+        std::fs::remove_file(&path).expect("remove the test database");
     }
 }

@@ -224,13 +224,13 @@ pub async fn verify_projections(database: Database) -> Result<ProjectionReport, 
 mod tests {
     use std::path::Path;
 
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
     use thesis_db::proof_corpus_replay::{replay_corpus_on_pool, ReplayMode};
 
     use super::{seed_catalog_publications, verify_projections};
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
-    async fn frozen_replay_preserves_current_owner_proposal_and_six_measurements(pool: PgPool) {
+    async fn frozen_replay_preserves_current_owner_proposal_and_six_measurements(pool: SqlitePool) {
         let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/evidence_corpus");
         seed_catalog_publications(&thesis_db::Database::from_pool(pool.clone()))
             .await

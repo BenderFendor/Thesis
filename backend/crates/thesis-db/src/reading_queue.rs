@@ -1,5 +1,5 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
-use sqlx::{FromRow, Postgres, Transaction};
+use sqlx::{FromRow, Sqlite, Transaction};
 
 use super::Database;
 
@@ -250,8 +250,7 @@ impl Database {
             ensure_shelf(&mut transaction, shelf_id).await?;
         }
 
-        let existing_query =
-            format!("{QUEUE_SELECT} WHERE article_url = $1 AND user_id = $2 FOR UPDATE");
+        let existing_query = format!("{QUEUE_SELECT} WHERE article_url = $1 AND user_id = $2");
         if let Some(existing) = sqlx::query_as::<_, ReadingQueueItemRow>(&existing_query)
             .bind(&request.article_url)
             .bind(DEFAULT_READING_QUEUE_USER_ID)
@@ -271,7 +270,7 @@ impl Database {
                 "UPDATE reading_queue SET ",
                 "why_saved = COALESCE($2, why_saved), ",
                 "unresolved_question = COALESCE($3, unresolved_question), ",
-                "shelf_id = COALESCE($4, shelf_id), updated_at = NOW() ",
+                "shelf_id = COALESCE($4, shelf_id), updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') ",
                 "WHERE id = $1 RETURNING id, user_id, article_id, article_title, article_url, ",
                 "article_source, article_image, queue_type, position, read_status, added_at, ",
                 "archived_at, created_at, updated_at, word_count, estimated_read_time_minutes, ",
@@ -299,11 +298,11 @@ impl Database {
             "article_source, article_image, queue_type, position, read_status, added_at, ",
             "word_count, estimated_read_time_minutes, full_text, why_saved, ",
             "unresolved_question, shelf_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ",
-            "'unread', NOW(), NULL, NULL, NULL, $9, $10, $11) ",
+            "'unread', strftime('%Y-%m-%d %H:%M:%f000', 'now'), NULL, NULL, NULL, $9, $10, $11) ",
             "ON CONFLICT (article_url) DO UPDATE SET ",
             "why_saved = COALESCE(EXCLUDED.why_saved, reading_queue.why_saved), ",
             "unresolved_question = COALESCE(EXCLUDED.unresolved_question, reading_queue.unresolved_question), ",
-            "shelf_id = COALESCE(EXCLUDED.shelf_id, reading_queue.shelf_id), updated_at = NOW() ",
+            "shelf_id = COALESCE(EXCLUDED.shelf_id, reading_queue.shelf_id), updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') ",
             "WHERE reading_queue.user_id = EXCLUDED.user_id RETURNING id, user_id, ",
             "article_id, article_title, article_url, article_source, article_image, queue_type, ",
             "position, read_status, added_at, archived_at, created_at, updated_at, word_count, ",
@@ -363,7 +362,7 @@ impl Database {
             format!("{QUEUE_SELECT} WHERE user_id = $1 ORDER BY queue_type DESC, position DESC");
         let rows = sqlx::query_as::<_, ReadingQueueItemRow>(&query)
             .bind(DEFAULT_READING_QUEUE_USER_ID)
-            .fetch_all(&self.pool)
+            .fetch_all(&self.reader)
             .await?;
         Ok(rows.into_iter().map(Into::into).collect())
     }
@@ -374,7 +373,7 @@ impl Database {
         request: ReadingQueueUpdate,
     ) -> Result<Option<ReadingQueueItemRecord>, ReadingQueueError> {
         let mut transaction = self.pool.begin().await?;
-        let lookup = format!("{QUEUE_SELECT} WHERE id = $1 AND user_id = $2 FOR UPDATE");
+        let lookup = format!("{QUEUE_SELECT} WHERE id = $1 AND user_id = $2");
         if sqlx::query_as::<_, ReadingQueueItemRow>(&lookup)
             .bind(queue_id)
             .bind(DEFAULT_READING_QUEUE_USER_ID)
@@ -397,7 +396,7 @@ impl Database {
             "archived_at = COALESCE($5, archived_at), ",
             "why_saved = COALESCE($6, why_saved), ",
             "unresolved_question = COALESCE($7, unresolved_question), ",
-            "shelf_id = COALESCE($8, shelf_id), updated_at = NOW() ",
+            "shelf_id = COALESCE($8, shelf_id), updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') ",
             "WHERE id = $1 AND user_id = $9 RETURNING id, user_id, article_id, ",
             "article_title, article_url, article_source, article_image, queue_type, position, ",
             "read_status, added_at, archived_at, created_at, updated_at, word_count, ",
@@ -421,9 +420,9 @@ impl Database {
     pub async fn move_expired_reading_queue_items(&self) -> Result<u64, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         let moved = sqlx::query(
-            "UPDATE reading_queue SET queue_type = 'permanent', updated_at = NOW() \
+            "UPDATE reading_queue SET queue_type = 'permanent', updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE user_id = $1 AND queue_type = 'daily' \
-               AND added_at < NOW() - INTERVAL '7 days'",
+               AND added_at < strftime('%Y-%m-%d %H:%M:%f000', 'now', '-7 days')",
         )
         .bind(DEFAULT_READING_QUEUE_USER_ID)
         .execute(&mut *transaction)
@@ -435,19 +434,19 @@ impl Database {
 
     pub async fn reading_queue_overview(&self) -> Result<QueueOverviewRecord, sqlx::Error> {
         let row = sqlx::query_as::<_, QueueOverviewRow>(
-            "SELECT COUNT(*)::BIGINT AS total_items, \
-                COUNT(*) FILTER (WHERE queue_type = 'daily')::BIGINT AS daily_items, \
-                COUNT(*) FILTER (WHERE queue_type = 'permanent')::BIGINT AS permanent_items, \
-                COUNT(*) FILTER (WHERE read_status = 'unread')::BIGINT AS unread_count, \
-                COUNT(*) FILTER (WHERE read_status = 'reading')::BIGINT AS reading_count, \
-                COUNT(*) FILTER (WHERE read_status = 'completed')::BIGINT AS completed_count, \
+            "SELECT COUNT(*) AS total_items, \
+                COUNT(*) FILTER (WHERE queue_type = 'daily') AS daily_items, \
+                COUNT(*) FILTER (WHERE queue_type = 'permanent') AS permanent_items, \
+                COUNT(*) FILTER (WHERE read_status = 'unread') AS unread_count, \
+                COUNT(*) FILTER (WHERE read_status = 'reading') AS reading_count, \
+                COUNT(*) FILTER (WHERE read_status = 'completed') AS completed_count, \
                 COALESCE(SUM(CASE WHEN read_status = 'unread' \
-                    THEN COALESCE(estimated_read_time_minutes, 0) ELSE 0 END), 0)::BIGINT \
+                    THEN COALESCE(estimated_read_time_minutes, 0) ELSE 0 END), 0) \
                     AS estimated_total_read_time_minutes \
              FROM reading_queue WHERE user_id = $1",
         )
         .bind(DEFAULT_READING_QUEUE_USER_ID)
-        .fetch_one(&self.pool)
+        .fetch_one(&self.reader)
         .await?;
         Ok(row.into())
     }
@@ -456,7 +455,7 @@ impl Database {
         let query = format!("{SHELF_SELECT} WHERE user_id = $1 ORDER BY name ASC");
         let rows = sqlx::query_as::<_, ReadingShelfRow>(&query)
             .bind(DEFAULT_READING_QUEUE_USER_ID)
-            .fetch_all(&self.pool)
+            .fetch_all(&self.reader)
             .await?;
         Ok(rows.into_iter().map(Into::into).collect())
     }
@@ -475,7 +474,7 @@ impl Database {
             "description = CASE WHEN EXCLUDED.description IS NOT NULL ",
             "THEN EXCLUDED.description ELSE reading_shelves.description END, ",
             "updated_at = CASE WHEN EXCLUDED.description IS NOT NULL ",
-            "THEN NOW() ELSE reading_shelves.updated_at END ",
+            "THEN strftime('%Y-%m-%d %H:%M:%f000', 'now') ELSE reading_shelves.updated_at END ",
             "RETURNING id, user_id, name, description, created_at, updated_at"
         ))
         .bind(DEFAULT_READING_QUEUE_USER_ID)
@@ -496,7 +495,7 @@ impl Database {
             return Err(ReadingQueueError::EmptyShelfName);
         }
         let mut transaction = self.pool.begin().await?;
-        let lookup = format!("{SHELF_SELECT} WHERE id = $1 AND user_id = $2 FOR UPDATE");
+        let lookup = format!("{SHELF_SELECT} WHERE id = $1 AND user_id = $2");
         if sqlx::query_as::<_, ReadingShelfRow>(&lookup)
             .bind(shelf_id)
             .bind(DEFAULT_READING_QUEUE_USER_ID)
@@ -509,7 +508,7 @@ impl Database {
         }
         let row = sqlx::query_as::<_, ReadingShelfRow>(concat!(
             "UPDATE reading_shelves SET name = COALESCE($2, name), ",
-            "description = COALESCE($3, description), updated_at = NOW() ",
+            "description = COALESCE($3, description), updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') ",
             "WHERE id = $1 AND user_id = $4 ",
             "RETURNING id, user_id, name, description, created_at, updated_at"
         ))
@@ -526,9 +525,9 @@ impl Database {
     pub async fn archive_completed_reading_queue_items(&self) -> Result<u64, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         let archived = sqlx::query(
-            "UPDATE reading_queue SET archived_at = NOW(), updated_at = NOW() \
+            "UPDATE reading_queue SET archived_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'), updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE user_id = $1 AND read_status = 'completed' \
-               AND updated_at < NOW() - INTERVAL '30 days' AND archived_at IS NULL",
+               AND updated_at < strftime('%Y-%m-%d %H:%M:%f000', 'now', '-30 days') AND archived_at IS NULL",
         )
         .bind(DEFAULT_READING_QUEUE_USER_ID)
         .execute(&mut *transaction)
@@ -546,7 +545,7 @@ impl Database {
         let row = sqlx::query_as::<_, ReadingQueueItemRow>(&query)
             .bind(queue_id)
             .bind(DEFAULT_READING_QUEUE_USER_ID)
-            .fetch_optional(&self.pool)
+            .fetch_optional(&self.reader)
             .await?;
         Ok(row.map(Into::into))
     }
@@ -562,9 +561,9 @@ impl Database {
             .fetch_all(&mut *transaction)
             .await?;
         let stats = sqlx::query_as::<_, QueueDigestStatsRow>(
-            "SELECT COUNT(*)::BIGINT AS total_items, \
+            "SELECT COUNT(*) AS total_items, \
                 COALESCE(SUM(CASE WHEN read_status = 'unread' \
-                    THEN COALESCE(estimated_read_time_minutes, 0) ELSE 0 END), 0)::BIGINT \
+                    THEN COALESCE(estimated_read_time_minutes, 0) ELSE 0 END), 0) \
                     AS estimated_read_time_minutes \
              FROM reading_queue WHERE user_id = $1",
         )
@@ -588,11 +587,11 @@ struct QueueDigestStatsRow {
 }
 
 async fn ensure_shelf(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     shelf_id: i32,
 ) -> Result<(), ReadingQueueError> {
     let exists = sqlx::query_scalar::<_, i32>(
-        "SELECT id FROM reading_shelves WHERE id = $1 AND user_id = $2 FOR UPDATE",
+        "SELECT id FROM reading_shelves WHERE id = $1 AND user_id = $2",
     )
     .bind(shelf_id)
     .bind(DEFAULT_READING_QUEUE_USER_ID)
@@ -608,10 +607,10 @@ async fn ensure_shelf(
 mod tests {
     use super::{Database, ReadingQueueCreate, ReadingQueueUpdate, ReadingShelfCreate};
     use chrono::{DateTime, Utc};
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn queue_and_shelf_timestamps_round_trip_through_the_migrated_schema(pool: PgPool) {
+    async fn queue_and_shelf_timestamps_round_trip_through_the_migrated_schema(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let shelf = database
             .create_reading_shelf(ReadingShelfCreate {

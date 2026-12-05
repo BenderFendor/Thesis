@@ -27,6 +27,25 @@ pub struct ArticleUpsert {
     pub mentioned_countries: Vec<String>,
 }
 
+/// An article row as bound to the upsert, with the derived `source_id` and the stored text of
+/// `published_at` (serde writes chrono values in another form).
+#[derive(Serialize)]
+struct UpsertRow<'a> {
+    #[serde(flatten)]
+    article: &'a ArticleUpsert,
+    source_id: String,
+    stored_published_at: String,
+}
+
+/// The source name trimmed, lowercased, with each whitespace run replaced by `-`.
+fn source_id(source: &str) -> String {
+    source
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("-")
+        .to_lowercase()
+}
+
 impl Database {
     /// Insert new articles and refresh the feed-owned fields of known ones. Returns the id of
     /// every URL in `articles`. A later duplicate of a URL within one batch wins. A known article
@@ -39,19 +58,27 @@ impl Database {
         for article in articles {
             by_url.insert(article.url.as_str(), article);
         }
-        let rows: Vec<&ArticleUpsert> = by_url.into_values().collect();
+        let rows: Vec<UpsertRow<'_>> = by_url
+            .into_values()
+            .map(|article| UpsertRow {
+                article,
+                source_id: source_id(&article.source),
+                stored_published_at: crate::timestamp_text(article.published_at),
+            })
+            .collect();
         if rows.is_empty() {
             return Ok(HashMap::new());
         }
         let ids: Vec<(String, i32)> = sqlx::query_as(
             "INSERT INTO articles (url, title, source, source_id, country, summary, image_url, published_at, \
                  category, author, authors, author_urls, tags, mentioned_countries, created_at, updated_at) \
-             SELECT r.url, r.title, r.source, lower(regexp_replace(btrim(r.source), '\\s+', '-', 'g')), r.country, r.summary, r.image_url, r.published_at, \
-                 r.category, r.author, r.authors, r.author_urls, r.tags, r.mentioned_countries, \
-                 (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc') \
-             FROM jsonb_to_recordset($1::jsonb) AS r(url text, title text, source text, country text, \
-                 summary text, image_url text, published_at timestamp, category text, author text, \
-                 authors text[], author_urls text[], tags text[], mentioned_countries text[]) \
+             SELECT r.value->>'url', r.value->>'title', r.value->>'source', r.value->>'source_id', \
+                 r.value->>'country', r.value->>'summary', r.value->>'image_url', \
+                 r.value->>'stored_published_at', r.value->>'category', \
+                 r.value->>'author', r.value->'authors', r.value->'author_urls', r.value->'tags', \
+                 r.value->'mentioned_countries', \
+                 strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now') \
+             FROM json_each($1) AS r WHERE TRUE \
              ON CONFLICT (url) DO UPDATE SET \
                  title = EXCLUDED.title, \
                  source = EXCLUDED.source, \
@@ -66,11 +93,11 @@ impl Database {
                  tags = EXCLUDED.tags, \
                  mentioned_countries = EXCLUDED.mentioned_countries, \
                  bylines_parsed_version = CASE \
-                     WHEN articles.source IS DISTINCT FROM EXCLUDED.source \
-                       OR articles.authors IS DISTINCT FROM EXCLUDED.authors \
-                       OR articles.author IS DISTINCT FROM COALESCE(EXCLUDED.author, articles.author) \
+                     WHEN articles.source IS NOT EXCLUDED.source \
+                       OR articles.authors IS NOT EXCLUDED.authors \
+                       OR articles.author IS NOT COALESCE(EXCLUDED.author, articles.author) \
                      THEN NULL ELSE articles.bylines_parsed_version END, \
-                 updated_at = (now() AT TIME ZONE 'utc') \
+                 updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              RETURNING url, id",
         )
         .bind(Json(&rows))
@@ -83,10 +110,18 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use chrono::NaiveDate;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
-    use super::ArticleUpsert;
+    use sqlx::types::Json;
+
+    use super::{source_id, ArticleUpsert};
     use crate::Database;
+
+    #[test]
+    fn source_id_collapses_whitespace_and_lowercases() {
+        assert_eq!(source_id("  Example \t Wire News "), "example-wire-news");
+        assert_eq!(source_id("BBC"), "bbc");
+    }
 
     fn article(url: &str, title: &str) -> ArticleUpsert {
         ArticleUpsert {
@@ -110,8 +145,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn upsert_is_idempotent_and_keeps_feed_fields_current(pool: PgPool) {
-        let database = Database { pool: pool.clone() };
+    async fn upsert_is_idempotent_and_keeps_feed_fields_current(pool: SqlitePool) {
+        let database = Database::from_pool(pool.clone());
         let first = database
             .upsert_articles(&[
                 article("https://e.org/a", "Old title"),
@@ -131,12 +166,8 @@ mod tests {
         assert_eq!(second.len(), 1);
         assert_eq!(second["https://e.org/a"], first["https://e.org/a"]);
 
-        let (title, summary, authors, countries): (
-            String,
-            Option<String>,
-            Vec<String>,
-            Vec<String>,
-        ) = sqlx::query_as(
+        type StoredArticle = (String, Option<String>, Json<Vec<String>>, Json<Vec<String>>);
+        let (title, summary, Json(authors), Json(countries)): StoredArticle = sqlx::query_as(
             "SELECT title, summary, authors, mentioned_countries FROM articles WHERE url = $1",
         )
         .bind("https://e.org/a")
@@ -154,11 +185,12 @@ mod tests {
                 .await
                 .expect("source id");
         assert_eq!(source_id.as_deref(), Some("example-wire"));
-        let tags: Vec<String> = sqlx::query_scalar("SELECT tags FROM articles WHERE url = $1")
-            .bind("https://e.org/a")
-            .fetch_one(&pool)
-            .await
-            .expect("tags");
+        let Json(tags): Json<Vec<String>> =
+            sqlx::query_scalar("SELECT tags FROM articles WHERE url = $1")
+                .bind("https://e.org/a")
+                .fetch_one(&pool)
+                .await
+                .expect("tags");
         assert_eq!(tags, vec!["politics".to_owned()]);
         let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM articles")
             .fetch_one(&pool)
@@ -173,8 +205,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn only_new_or_reattributed_articles_need_their_bylines_parsed(pool: PgPool) {
-        let database = Database { pool };
+    async fn only_new_or_reattributed_articles_need_their_bylines_parsed(pool: SqlitePool) {
+        let database = Database::from_pool(pool);
         let ids = database
             .upsert_articles(&[
                 article("https://e.org/same", "T"),

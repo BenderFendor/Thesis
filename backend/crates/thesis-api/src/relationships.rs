@@ -395,8 +395,8 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_query_values_return_fastapi_validation_status_before_db_access() {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         let response = router(database)
             .oneshot(
                 Request::get("/api/wiki/evidence/relationships?as_of=not-a-timestamp")

@@ -1,9 +1,9 @@
 use super::{replay_corpus_on_pool, ReplayMode};
-use crate::sqlx::PgPool;
+use crate::sqlx::SqlitePool;
 use std::path::Path;
 
 #[sqlx::test(migrations = "./migrations")]
-async fn frozen_corpus_uses_production_adapters_review_and_materialization(pool: PgPool) {
+async fn frozen_corpus_uses_production_adapters_review_and_materialization(pool: SqlitePool) {
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/evidence_corpus");
     let report = replay_corpus_on_pool(&pool, &corpus, ReplayMode::Development)
         .await
@@ -34,7 +34,7 @@ async fn frozen_corpus_uses_production_adapters_review_and_materialization(pool:
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn missing_independent_review_blocks_release_before_database_mutation(pool: PgPool) {
+async fn missing_independent_review_blocks_release_before_database_mutation(pool: SqlitePool) {
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/evidence_corpus");
     let error = replay_corpus_on_pool(&pool, &corpus, ReplayMode::Release)
         .await

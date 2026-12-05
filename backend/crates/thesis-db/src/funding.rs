@@ -88,11 +88,11 @@ impl Database {
         }
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT value, entity_id FROM entity_external_ids \
-             WHERE scheme = $1 AND value = ANY($2) ORDER BY value, entity_id",
+             WHERE scheme = $1 AND value IN (SELECT value FROM json_each($2)) ORDER BY value, entity_id",
         )
         .bind(scheme)
-        .bind(values)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(values))
+        .fetch_all(&self.reader)
         .await?;
         Ok(rows.into_iter().collect())
     }
@@ -111,7 +111,7 @@ impl Database {
         .bind(scheme)
         .bind(limit.clamp(1, 1_000))
         .bind(offset.max(0))
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
     /// Evidence-backed funder claims on the supplied outlet/owner entities.
@@ -123,10 +123,15 @@ impl Database {
             return Ok(Vec::new());
         }
         sqlx::query_as::<_, FundingEvidenceRecord>(
-            "SELECT DISTINCT ON (claim.id) claim.id AS claim_id, claim.subject_entity_id, \
+            "SELECT * FROM ( \
+             SELECT claim.id AS claim_id, claim.subject_entity_id, \
                     claim.object_entity_id AS funder_entity_id, funder.canonical_name AS funder_name, \
                     claim.status AS claim_status, document.document_type, document.source_class, \
-                    document.source_url, claim.qualifiers \
+                    document.source_url, claim.qualifiers, \
+                    ROW_NUMBER() OVER (PARTITION BY claim.id ORDER BY \
+                        CASE WHEN document.document_type LIKE 'fara%' THEN 0 ELSE 1 END, \
+                        CASE WHEN document.source_class = 'government_record' THEN 0 ELSE 1 END, \
+                        document.id) AS preferred \
              FROM evidence_claims AS claim \
              JOIN evidence_entities AS funder ON funder.id = claim.object_entity_id \
              JOIN claim_evidence_links AS link ON link.claim_id = claim.id \
@@ -135,17 +140,14 @@ impl Database {
              JOIN evidence_documents AS document ON document.id = snapshot.document_id \
              WHERE claim.predicate = 'funded_by' AND claim.retracted_at IS NULL \
                AND claim.status IN ('accepted', 'candidate') \
-               AND claim.subject_entity_id = ANY($1) \
+               AND claim.subject_entity_id IN (SELECT value FROM json_each($1)) \
                AND (claim.status = 'accepted' OR document.source_class IN \
                     ('government_record', 'grantor_record', 'audited_statement', \
                      'appropriation_record', 'wikidata_referenced_statement', 'own_site')) \
-             ORDER BY claim.id, \
-                      CASE WHEN document.document_type LIKE 'fara%' THEN 0 ELSE 1 END, \
-                      CASE WHEN document.source_class = 'government_record' THEN 0 ELSE 1 END, \
-                      document.id",
+             ) WHERE preferred = 1 ORDER BY claim_id",
         )
-        .bind(subject_entity_ids)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(subject_entity_ids))
+        .fetch_all(&self.reader)
         .await
     }
     /// Return funded-by claims for one exact subject, with each stored snapshot observation.
@@ -181,13 +183,13 @@ impl Database {
                    JOIN evidence_documents AS candidate_document \
                      ON candidate_document.id = candidate_snapshot.document_id \
                    WHERE candidate_link.claim_id = claim.id \
-                     AND candidate_document.source_class = ANY($2) \
+                     AND candidate_document.source_class IN (SELECT value FROM json_each($2)) \
                )) \
              ORDER BY claim.id, snapshot.id NULLS LAST, observation.id NULLS LAST",
         )
         .bind(entity_id)
-        .bind(allowed_classes)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(allowed_classes))
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -202,18 +204,18 @@ impl Database {
             return Ok(Vec::new());
         }
         sqlx::query_as::<_, DisclosureCountryEvent>(
-            "SELECT id::bigint, title, url, actor1_country, actor2_country, \
+            "SELECT id, title, url, actor1_country, actor2_country, \
                     event_root_code, published_at \
              FROM gdelt_events \
-             WHERE published_at >= $1 AND actor1_country = ANY($2) \
-               AND actor2_country = ANY($2) AND actor1_country <> actor2_country \
+             WHERE published_at >= $1 AND actor1_country IN (SELECT value FROM json_each($2)) \
+               AND actor2_country IN (SELECT value FROM json_each($2)) AND actor1_country <> actor2_country \
                AND CAST(NULLIF(event_root_code, '') AS FLOAT) BETWEEN 14 AND 20 \
              ORDER BY published_at DESC, id DESC LIMIT $3",
         )
         .bind(since)
-        .bind(gdelt_codes)
+        .bind(sqlx::types::Json(gdelt_codes))
         .bind(limit.clamp(1, 100))
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -230,7 +232,7 @@ impl Database {
         )
         .bind(source)
         .bind(cache_key)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 
@@ -243,7 +245,7 @@ impl Database {
             "INSERT INTO funding_source_cache \
                  (source, cache_key, request_url, response_status, content_type, etag, \
                   last_modified, sha256_raw, body, provenance, retrieved_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now()) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
              ON CONFLICT (source, cache_key) DO UPDATE SET \
                  request_url = EXCLUDED.request_url, response_status = EXCLUDED.response_status, \
                  content_type = EXCLUDED.content_type, etag = EXCLUDED.etag, \
@@ -270,13 +272,13 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::FundingSourceCacheWrite;
     use crate::Database;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn funding_cache_keeps_body_and_provenance_for_offline_replay(pool: PgPool) {
+    async fn funding_cache_keeps_body_and_provenance_for_offline_replay(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let first = FundingSourceCacheWrite {
             source: "test_source",

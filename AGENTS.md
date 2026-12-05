@@ -51,10 +51,11 @@ If the script fails, inspect `README.md`, `verify.sh`, and stack manifests manua
 - `backend/Cargo.toml` is the workspace root; `thesis-server` is the only backend.
 - Python application code, PyO3, requirements and legacy workflows were removed.
   Historical source and specifications remain in Git history and migration plans.
-- `runlocal.sh` builds the native server with local embeddings. SQLx migrations
-  are the sole schema authority; preserve existing data and capture fixtures.
-- Use `scripts/self-test` for measured parallel checks and
-  `scripts/with-test-postgres scripts/check-rust` for focused native verification.
+- `runlocal.sh` builds the native server with local embeddings. The database is
+  SQLite (`SCOOP_DATA_DIR/thesis.sqlite`); SQLx migrations are the sole schema
+  authority; preserve existing data and capture fixtures.
+- Use `scripts/self-test` for measured parallel checks and `scripts/check-rust`
+  for focused native verification.
 - Existing quality debt does not block Rust port completion or Python deletion
   (owner decision 2026-10-20). Keep thresholds and findings unchanged.
 - Target logic tests under 10 seconds and a warm full gate under one minute.

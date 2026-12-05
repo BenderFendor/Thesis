@@ -19,6 +19,8 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePo
 use sqlx::{Connection, Row};
 
 const BATCH_ROWS: usize = 500;
+/// PostgreSQL tables the SQLite schema retired; their rows are not copied.
+const RETIRED_TABLES: &[&str] = &["thesis_schema_authority"];
 
 struct Options {
     from: String,
@@ -29,7 +31,7 @@ struct Options {
 fn parse_options() -> Result<Options, String> {
     let mut from = None;
     let mut to = None;
-    let mut migrations = PathBuf::from("backend/crates/thesis-db/migrations-sqlite");
+    let mut migrations = PathBuf::from("backend/crates/thesis-db/migrations");
     let mut arguments = std::env::args().skip(1);
     while let Some(argument) = arguments.next() {
         let value = arguments
@@ -126,6 +128,12 @@ async fn source_tables(postgres: &mut PgConnection) -> Result<Vec<String>, Strin
     )
     .fetch_all(postgres)
     .await
+    .map(|tables: Vec<String>| {
+        tables
+            .into_iter()
+            .filter(|table| !RETIRED_TABLES.contains(&table.as_str()))
+            .collect()
+    })
     .map_err(text)
 }
 
@@ -166,6 +174,11 @@ async fn copy_table(
     table: &str,
 ) -> Result<u64, String> {
     let columns = columns(postgres, sqlite, table).await?;
+    // Migrations seed some tables; the source database's rows replace those seeds.
+    sqlx::query(&format!("DELETE FROM \"{table}\""))
+        .execute(sqlite)
+        .await
+        .map_err(text)?;
     let names: Vec<String> = columns
         .iter()
         .map(|(name, _)| format!("\"{name}\""))

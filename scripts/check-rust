@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 export RUST_TEST_THREADS="${RUST_TEST_THREADS:-4}"
 cargo fmt --manifest-path backend/Cargo.toml --all -- --check
+python3 tools/sql-check.py
 cargo clippy --offline --locked --manifest-path backend/Cargo.toml \
     --workspace --all-targets --features thesis-server/local-embeddings -- -D warnings
 cargo test --offline --locked --manifest-path backend/Cargo.toml --workspace \

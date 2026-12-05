@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use chrono::NaiveDateTime;
 use serde_json::Value;
 use sqlx::types::Json;
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder, Transaction};
+use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool, Transaction};
 
 #[derive(Clone, Debug)]
 pub struct RelationshipRecord {
@@ -54,7 +54,7 @@ struct EvidenceDocumentRow {
 }
 
 pub(super) async fn list_relationships(
-    pool: &PgPool,
+    pool: &SqlitePool,
     as_of: NaiveDateTime,
     known_at: NaiveDateTime,
     predicates: Option<Vec<String>>,
@@ -86,7 +86,7 @@ pub(super) async fn list_relationships(
 }
 
 async fn fetch_relationship_rows(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     as_of: NaiveDateTime,
     known_at: NaiveDateTime,
     predicates: Option<&[String]>,
@@ -94,7 +94,7 @@ async fn fetch_relationship_rows(
 ) -> Result<Vec<RelationshipRow>, sqlx::Error> {
     let predicates = predicates.filter(|values| !values.is_empty());
     let entity_id = entity_id.filter(|value| !value.is_empty());
-    let mut query = QueryBuilder::<Postgres>::new(
+    let mut query = QueryBuilder::<Sqlite>::new(
         "SELECT id, subject_entity_id, predicate, object_entity_id, qualifiers, valid_from, \
             valid_to, recorded_at, retracted_at, materialized_at, materialized_by, \
             acceptance_policy_version, status \
@@ -127,6 +127,8 @@ async fn fetch_relationship_rows(
             .push_bind(entity_id)
             .push(")");
     }
+    // A defined order: the projection, its graph and the measurement trace ids follow it.
+    query.push(" ORDER BY id");
 
     let relationship_rows = query
         .build_query_as::<RelationshipRow>()
@@ -136,7 +138,7 @@ async fn fetch_relationship_rows(
 }
 
 async fn fetch_relationship_claim_ids(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     relationship_ids: &[String],
 ) -> Result<HashMap<String, Vec<String>>, sqlx::Error> {
     if relationship_ids.is_empty() {
@@ -144,9 +146,10 @@ async fn fetch_relationship_claim_ids(
     }
     let links = sqlx::query_as::<_, RelationshipClaimRow>(
         "SELECT relationship_id, claim_id FROM relationship_claim_links \
-         WHERE relationship_id = ANY($1)",
+         WHERE relationship_id IN (SELECT value FROM json_each($1)) \
+         ORDER BY relationship_id, claim_id",
     )
-    .bind(relationship_ids)
+    .bind(sqlx::types::Json(relationship_ids))
     .fetch_all(&mut **transaction)
     .await?;
 
@@ -164,7 +167,7 @@ async fn fetch_relationship_claim_ids(
 }
 
 async fn fetch_root_ids_by_claim(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     claim_ids: &[String],
 ) -> Result<HashMap<String, BTreeSet<String>>, sqlx::Error> {
     let mut root_ids_by_claim = HashMap::<String, BTreeSet<String>>::new();
@@ -177,9 +180,9 @@ async fn fetch_root_ids_by_claim(
          FROM claim_evidence_links ce \
          JOIN evidence_observations o ON o.id = ce.observation_id \
          JOIN document_snapshots s ON s.id = o.snapshot_id \
-         WHERE ce.claim_id = ANY($1)",
+         WHERE ce.claim_id IN (SELECT value FROM json_each($1))",
     )
-    .bind(claim_ids)
+    .bind(sqlx::types::Json(claim_ids))
     .fetch_all(&mut **transaction)
     .await?;
     if evidence_documents.is_empty() {

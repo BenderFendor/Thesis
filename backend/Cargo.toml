@@ -12,6 +12,8 @@ members = [
     "crates/thesis-observe",
     "crates/thesis-reporters",
 ]
+# Patched third-party crates; see vendor/README.md.
+exclude = ["vendor"]
 
 [profile.dev]
 debug = 0
@@ -26,3 +28,7 @@ lto = true
 codegen-units = 1
 opt-level = 3
 strip = true
+
+# Fixed-width timestamp text in SQLite; see vendor/README.md.
+[patch.crates-io]
+sqlx-sqlite = { path = "vendor/sqlx-sqlite" }

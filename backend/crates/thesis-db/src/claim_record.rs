@@ -113,7 +113,7 @@ impl EvidenceRow {
 }
 
 pub(super) async fn load_claim_record(
-    pool: &sqlx::PgPool,
+    pool: &sqlx::SqlitePool,
     claim_id: &str,
 ) -> Result<Option<ClaimRecord>, sqlx::Error> {
     let mut transaction = pool.begin().await?;

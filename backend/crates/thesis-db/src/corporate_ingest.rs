@@ -91,11 +91,11 @@ fn corporate_record_kind(entity_kind: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Value};
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use crate::{CapturedEvidence, Database};
     #[sqlx::test(migrations = "./migrations")]
-    async fn frozen_corporate_captures_replay_through_the_rust_evidence_spine(pool: PgPool) {
+    async fn frozen_corporate_captures_replay_through_the_rust_evidence_spine(pool: SqlitePool) {
         use std::fs;
         use std::path::Path;
 
@@ -172,7 +172,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn corporate_record_adapter_persists_candidate_and_immutable_capture(pool: PgPool) {
+    async fn corporate_record_adapter_persists_candidate_and_immutable_capture(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let record = json!({
             "subject_name": "Example News",

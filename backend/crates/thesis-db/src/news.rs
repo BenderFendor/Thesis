@@ -1,5 +1,12 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+use sqlx::types::Json;
+use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
+
+use crate::fts::{self, QuerySyntax};
+
+mod search;
+
+pub use search::SearchArticleRecord;
 
 /// A keyset cursor for persisted article browsing.
 ///
@@ -111,9 +118,13 @@ struct NewsArticleRow {
     category: Option<String>,
     url: Option<String>,
     author: Option<String>,
+    #[sqlx(json(nullable))]
     authors: Option<Vec<String>>,
+    #[sqlx(json(nullable))]
     author_urls: Option<Vec<String>>,
+    #[sqlx(json(nullable))]
     tags: Option<Vec<String>>,
+    #[sqlx(json(nullable))]
     mentioned_countries: Option<Vec<String>>,
     original_language: Option<String>,
     translated: Option<bool>,
@@ -124,17 +135,17 @@ struct NewsArticleRow {
 }
 
 const ARTICLE_SELECT: &str = "SELECT \
-    a.id::bigint AS id, a.title, a.source, a.source_id, a.country, a.credibility, a.bias, \
-    a.summary, a.content, a.image_url, a.published_at::timestamptz AS published_at, a.category, a.url, \
+    a.id AS id, a.title, a.source, a.source_id, a.country, a.credibility, a.bias, \
+    a.summary, a.content, a.image_url, a.published_at AS published_at, a.category, a.url, \
     a.author, a.authors, a.author_urls, a.tags, a.mentioned_countries, \
     a.original_language, a.translated, a.chroma_id, a.embedding_generated, \
-    a.created_at::timestamptz AS created_at, a.updated_at::timestamptz AS updated_at \
+    a.created_at AS created_at, a.updated_at AS updated_at \
     FROM articles a";
 
-fn append_article_filters(query: &mut QueryBuilder<'_, Postgres>, filter: &NewsFilter) {
+fn append_article_filters(query: &mut QueryBuilder<'_, Sqlite>, filter: &NewsFilter) {
     if let Some(category) = filter.category.as_deref() {
         query
-            .push(" AND COALESCE(NULLIF(BTRIM(a.category), ''), 'general') = ")
+            .push(" AND COALESCE(NULLIF(trim(a.category), ''), 'general') = ")
             .push_bind(category.to_owned());
     }
 
@@ -150,16 +161,18 @@ fn append_article_filters(query: &mut QueryBuilder<'_, Postgres>, filter: &NewsF
     }
 
     if let Some(search) = filter.search.as_deref() {
-        query.push(
-            " AND to_tsvector('english', concat_ws(' ', a.title, a.summary, a.source, a.category, a.content)) \
-             @@ plainto_tsquery('english', ",
-        );
-        query.push_bind(search.to_owned()).push(")");
+        match fts::match_expression(search, QuerySyntax::Plain) {
+            Some(expression) => query
+                .push(" AND a.id IN (SELECT rowid FROM articles_fts WHERE articles_fts MATCH ")
+                .push_bind(expression)
+                .push(")"),
+            None => query.push(" AND FALSE"),
+        };
     }
 }
 
 fn append_cursor_filter(
-    query: &mut QueryBuilder<'_, Postgres>,
+    query: &mut QueryBuilder<'_, Sqlite>,
     cursor: &NewsCursor,
     sort_order: NewsSortOrder,
 ) {
@@ -168,11 +181,11 @@ fn append_cursor_filter(
         NewsSortOrder::Asc => ">",
     };
     query
-        .push(" AND (a.published_at::timestamptz ")
+        .push(" AND (a.published_at ")
         .push(comparison)
         .push(" ")
         .push_bind(cursor.published_at)
-        .push(" OR (a.published_at::timestamptz = ")
+        .push(" OR (a.published_at = ")
         .push_bind(cursor.published_at)
         .push(" AND a.id ")
         .push(comparison)
@@ -217,26 +230,20 @@ fn non_empty_or(value: Option<String>, default: &str) -> String {
         .unwrap_or_else(|| default.to_owned())
 }
 
-fn is_missing_source_metadata(error: &sqlx::Error) -> bool {
-    error
-        .as_database_error()
-        .and_then(|database_error| database_error.code())
-        .is_some_and(|code| matches!(code.as_ref(), "42P01" | "42703"))
-}
 pub(crate) async fn list_news_page(
-    pool: &PgPool,
+    pool: &SqlitePool,
     request: NewsPageRequest,
 ) -> Result<NewsPage, sqlx::Error> {
     let limit = request.limit.clamp(1, 500);
-    let mut query = QueryBuilder::<Postgres>::new(ARTICLE_SELECT);
-    query.push(" WHERE a.id > 0 AND a.published_at IS NOT NULL AND a.url IS NOT NULL AND BTRIM(a.url) <> ''");
+    let mut query = QueryBuilder::<Sqlite>::new(ARTICLE_SELECT);
+    query.push(" WHERE a.id > 0 AND a.published_at IS NOT NULL AND a.url IS NOT NULL AND trim(a.url) <> ''");
     append_article_filters(&mut query, &request.filter);
     if let Some(cursor) = request.cursor.as_ref() {
         append_cursor_filter(&mut query, cursor, request.sort_order);
     }
     match request.sort_order {
-        NewsSortOrder::Desc => query.push(" ORDER BY a.published_at::timestamptz DESC, a.id DESC"),
-        NewsSortOrder::Asc => query.push(" ORDER BY a.published_at::timestamptz ASC, a.id ASC"),
+        NewsSortOrder::Desc => query.push(" ORDER BY a.published_at DESC, a.id DESC"),
+        NewsSortOrder::Asc => query.push(" ORDER BY a.published_at ASC, a.id ASC"),
     };
     query.push(" LIMIT ").push_bind(limit + 1);
     let rows = query
@@ -260,8 +267,8 @@ pub(crate) async fn list_news_page(
         None
     };
 
-    let mut count_query = QueryBuilder::<Postgres>::new("SELECT COUNT(*)::bigint FROM articles a");
-    count_query.push(" WHERE a.id > 0 AND a.published_at IS NOT NULL AND a.url IS NOT NULL AND BTRIM(a.url) <> ''");
+    let mut count_query = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) FROM articles a");
+    count_query.push(" WHERE a.id > 0 AND a.published_at IS NOT NULL AND a.url IS NOT NULL AND trim(a.url) <> ''");
     append_article_filters(&mut count_query, &request.filter);
     let total = count_query
         .build_query_scalar::<i64>()
@@ -277,13 +284,13 @@ pub(crate) async fn list_news_page(
 }
 
 pub(crate) async fn list_news_index(
-    pool: &PgPool,
+    pool: &SqlitePool,
     request: NewsIndexRequest,
 ) -> Result<Vec<NewsArticleRecord>, sqlx::Error> {
-    let mut query = QueryBuilder::<Postgres>::new(ARTICLE_SELECT);
-    query.push(" WHERE a.id > 0 AND a.published_at IS NOT NULL AND a.url IS NOT NULL AND BTRIM(a.url) <> ''");
+    let mut query = QueryBuilder::<Sqlite>::new(ARTICLE_SELECT);
+    query.push(" WHERE a.id > 0 AND a.published_at IS NOT NULL AND a.url IS NOT NULL AND trim(a.url) <> ''");
     append_article_filters(&mut query, &request.filter);
-    query.push(" ORDER BY a.published_at::timestamptz DESC, a.id DESC");
+    query.push(" ORDER BY a.published_at DESC, a.id DESC");
     let rows = query
         .build_query_as::<NewsArticleRow>()
         .fetch_all(pool)
@@ -292,7 +299,7 @@ pub(crate) async fn list_news_index(
 }
 
 pub(crate) async fn list_recent_news(
-    pool: &PgPool,
+    pool: &SqlitePool,
     request: RecentNewsRequest,
 ) -> Result<NewsPage, sqlx::Error> {
     let filter = NewsFilter {
@@ -314,226 +321,28 @@ pub(crate) async fn list_recent_news(
 
 /// Persisted rating columns of `source_metadata`, keyed by source name.
 pub(crate) async fn list_source_ratings(
-    pool: &PgPool,
+    pool: &SqlitePool,
 ) -> Result<std::collections::HashMap<String, SourceRating>, sqlx::Error> {
-    let result = sqlx::query_as::<_, (String, Option<String>, Option<f64>)>(
+    let rows = sqlx::query_as::<_, (String, Option<String>, Option<f64>)>(
         "SELECT source_name, factual_rating, credibility_score FROM source_metadata \
          WHERE source_name IS NOT NULL AND source_name <> ''",
     )
     .fetch_all(pool)
-    .await;
-    match result {
-        Ok(rows) => Ok(rows
-            .into_iter()
-            .map(|(name, factual_rating, credibility_score)| {
-                (
-                    name,
-                    SourceRating {
-                        factual_rating,
-                        credibility_score,
-                    },
-                )
-            })
-            .collect()),
-        Err(error) if is_missing_source_metadata(&error) => Ok(Default::default()),
-        Err(error) => Err(error),
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct SearchArticleRecord {
-    pub id: i64,
-    pub title: String,
-    pub source: String,
-    pub source_id: Option<String>,
-    pub country: Option<String>,
-    pub credibility: Option<String>,
-    pub bias: Option<String>,
-    pub summary: Option<String>,
-    pub content: Option<String>,
-    pub image_url: Option<String>,
-    pub published_at: NaiveDateTime,
-    pub category: Option<String>,
-    pub url: String,
-    pub author: Option<String>,
-    pub authors: Vec<String>,
-    pub author_urls: Vec<String>,
-    pub tags: Vec<String>,
-    pub mentioned_countries: Vec<String>,
-    pub original_language: Option<String>,
-    pub translated: Option<bool>,
-    pub chroma_id: Option<String>,
-    pub embedding_generated: Option<bool>,
-    pub created_at: Option<NaiveDateTime>,
-    pub updated_at: Option<NaiveDateTime>,
-}
-
-#[derive(Debug, FromRow)]
-struct SearchArticleRow {
-    id: i64,
-    title: String,
-    source: String,
-    source_id: Option<String>,
-    country: Option<String>,
-    credibility: Option<String>,
-    bias: Option<String>,
-    summary: Option<String>,
-    content: Option<String>,
-    image_url: Option<String>,
-    published_at: NaiveDateTime,
-    category: Option<String>,
-    url: String,
-    author: Option<String>,
-    authors: Option<Vec<String>>,
-    author_urls: Option<Vec<String>>,
-    tags: Option<Vec<String>>,
-    mentioned_countries: Option<Vec<String>>,
-    original_language: Option<String>,
-    translated: Option<bool>,
-    chroma_id: Option<String>,
-    embedding_generated: Option<bool>,
-    created_at: Option<NaiveDateTime>,
-    updated_at: Option<NaiveDateTime>,
-}
-
-fn search_article_from_row(row: SearchArticleRow) -> SearchArticleRecord {
-    SearchArticleRecord {
-        id: row.id,
-        title: row.title,
-        source: row.source,
-        source_id: row.source_id,
-        country: row.country,
-        credibility: row.credibility,
-        bias: row.bias,
-        summary: row.summary,
-        content: row.content,
-        image_url: row.image_url,
-        published_at: row.published_at,
-        category: row.category,
-        url: row.url,
-        author: row.author,
-        authors: row.authors.unwrap_or_default(),
-        author_urls: row.author_urls.unwrap_or_default(),
-        tags: row.tags.unwrap_or_default(),
-        mentioned_countries: row.mentioned_countries.unwrap_or_default(),
-        original_language: row.original_language,
-        translated: row.translated,
-        chroma_id: row.chroma_id,
-        embedding_generated: row.embedding_generated,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-    }
-}
-
-const SEARCH_ARTICLE_SELECT: &str = "SELECT \
-    id::bigint AS id, title, source, source_id, country, credibility, bias, \
-    summary, content, image_url, published_at, category, url, author, \
-    COALESCE(authors, ARRAY[]::text[]) AS authors, \
-    COALESCE(author_urls, ARRAY[]::text[]) AS author_urls, \
-    COALESCE(tags, ARRAY[]::text[]) AS tags, \
-    COALESCE(mentioned_countries, ARRAY[]::text[]) AS mentioned_countries, \
-    original_language, translated, chroma_id, embedding_generated, created_at, updated_at \
-    FROM articles";
-
-async fn load_news_articles_by_ids(
-    pool: &PgPool,
-    article_ids: &[i64],
-) -> Result<Vec<SearchArticleRecord>, sqlx::Error> {
-    if article_ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    let rows = sqlx::query_as::<_, SearchArticleRow>(
-        "SELECT article.id::bigint AS id, article.title, article.source, \
-                article.source_id, article.country, article.credibility, article.bias, \
-                article.summary, article.content, article.image_url, article.published_at, \
-                article.category, article.url, article.author, \
-                COALESCE(article.authors, ARRAY[]::text[]) AS authors, \
-                COALESCE(article.author_urls, ARRAY[]::text[]) AS author_urls, \
-                COALESCE(article.tags, ARRAY[]::text[]) AS tags, \
-                COALESCE(article.mentioned_countries, ARRAY[]::text[]) AS mentioned_countries, \
-                article.original_language, article.translated, article.chroma_id, \
-                article.embedding_generated, article.created_at, article.updated_at \
-         FROM unnest($1::bigint[]) WITH ORDINALITY AS requested(id, position) \
-         JOIN articles AS article ON article.id::bigint = requested.id \
-         ORDER BY requested.position",
-    )
-    .bind(article_ids)
-    .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().map(search_article_from_row).collect())
+    Ok(rows
+        .into_iter()
+        .map(|(name, factual_rating, credibility_score)| {
+            (
+                name,
+                SourceRating {
+                    factual_rating,
+                    credibility_score,
+                },
+            )
+        })
+        .collect())
 }
 
-async fn insert_search_history(
-    pool: &PgPool,
-    query: &str,
-    search_type: &str,
-    results_count: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "INSERT INTO search_history (query, search_type, results_count) VALUES ($1, $2, $3)",
-    )
-    .bind(query)
-    .bind(search_type)
-    .bind(results_count)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-const ARTICLE_SEARCH_VECTOR: &str =
-    "setweight(to_tsvector('english', COALESCE(title, '')), 'A') || \
-     setweight(to_tsvector('english', COALESCE(summary, '')), 'B') || \
-     setweight(to_tsvector('english', COALESCE(source, '')), 'B') || \
-     setweight(to_tsvector('english', COALESCE(category, '')), 'C') || \
-     setweight(to_tsvector('english', COALESCE(content, '')), 'D')";
-async fn search_news_articles_by_keyword(
-    pool: &PgPool,
-    query: &str,
-    limit: i64,
-) -> Result<Vec<SearchArticleRecord>, sqlx::Error> {
-    let normalized_query = query.split_whitespace().collect::<Vec<_>>().join(" ");
-    if normalized_query.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut search_query = QueryBuilder::<Postgres>::new(SEARCH_ARTICLE_SELECT);
-    search_query
-        .push(" WHERE (")
-        .push(ARTICLE_SEARCH_VECTOR)
-        .push(") @@ websearch_to_tsquery('english', ")
-        .push_bind(normalized_query.as_str())
-        .push(") ORDER BY ts_rank_cd((")
-        .push(ARTICLE_SEARCH_VECTOR)
-        .push("), websearch_to_tsquery('english', ")
-        .push_bind(normalized_query.as_str())
-        .push(")) DESC, published_at DESC, id DESC LIMIT ")
-        .push_bind(limit);
-    let rows = search_query
-        .build_query_as::<SearchArticleRow>()
-        .fetch_all(pool)
-        .await?;
-    Ok(rows.into_iter().map(search_article_from_row).collect())
-}
-
-async fn list_recent_news_research_articles(
-    pool: &PgPool,
-    limit: i64,
-) -> Result<Vec<SearchArticleRecord>, sqlx::Error> {
-    let rows = sqlx::query_as::<_, SearchArticleRow>(
-        "SELECT id::bigint AS id, title, source, source_id, country, credibility, bias, \
-                summary, content, image_url, published_at, category, url, author, \
-                COALESCE(authors, ARRAY[]::text[]) AS authors, \
-                COALESCE(author_urls, ARRAY[]::text[]) AS author_urls, \
-                COALESCE(tags, ARRAY[]::text[]) AS tags, \
-                COALESCE(mentioned_countries, ARRAY[]::text[]) AS mentioned_countries, \
-                original_language, translated, chroma_id, embedding_generated, \
-                created_at, updated_at \
-         FROM articles ORDER BY published_at DESC, id DESC LIMIT $1",
-    )
-    .bind(limit)
-    .fetch_all(pool)
-    .await?;
-    Ok(rows.into_iter().map(search_article_from_row).collect())
-}
 #[derive(Clone, Debug)]
 pub struct DebugArticleRequest {
     pub source: Option<String>,
@@ -575,7 +384,7 @@ struct ArticleDateRange {
 }
 
 fn append_debug_article_filters<'args>(
-    query: &mut QueryBuilder<'args, Postgres>,
+    query: &mut QueryBuilder<'args, Sqlite>,
     request: &'args DebugArticleRequest,
 ) {
     if let Some(source) = request
@@ -601,11 +410,11 @@ fn append_debug_article_filters<'args>(
 }
 
 async fn debug_articles(
-    pool: &PgPool,
+    pool: &SqlitePool,
     request: DebugArticleRequest,
 ) -> Result<DebugArticlePage, sqlx::Error> {
-    let mut article_query = QueryBuilder::<Postgres>::new(
-        "SELECT id::bigint AS id, title, source, url, chroma_id, content, \
+    let mut article_query = QueryBuilder::<Sqlite>::new(
+        "SELECT id AS id, title, source, url, chroma_id, content, \
                 image_url, published_at, summary, embedding_generated \
          FROM articles WHERE TRUE",
     );
@@ -624,15 +433,14 @@ async fn debug_articles(
         .fetch_all(pool)
         .await?;
 
-    let mut count_query =
-        QueryBuilder::<Postgres>::new("SELECT COUNT(*)::bigint FROM articles WHERE TRUE");
+    let mut count_query = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) FROM articles WHERE TRUE");
     append_debug_article_filters(&mut count_query, &request);
     let total = count_query
         .build_query_scalar::<i64>()
         .fetch_one(pool)
         .await?;
 
-    let mut date_query = QueryBuilder::<Postgres>::new(
+    let mut date_query = QueryBuilder::<Sqlite>::new(
         "SELECT MIN(published_at) AS oldest_published, \
                 MAX(published_at) AS newest_published FROM articles WHERE TRUE",
     );
@@ -653,36 +461,41 @@ async fn debug_articles(
 }
 
 async fn count_articles_for_source(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source: Option<&str>,
 ) -> Result<i64, sqlx::Error> {
-    let mut query = QueryBuilder::<Postgres>::new("SELECT COUNT(*)::bigint FROM articles");
+    let mut query = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) FROM articles");
     if let Some(source) = source.filter(|source| !source.is_empty()) {
         query.push(" WHERE source = ").push_bind(source);
     }
     query.build_query_scalar::<i64>().fetch_one(pool).await
 }
 
-async fn article_urls_exist(pool: &PgPool, urls: &[String]) -> Result<Vec<String>, sqlx::Error> {
+async fn article_urls_exist(
+    pool: &SqlitePool,
+    urls: &[String],
+) -> Result<Vec<String>, sqlx::Error> {
     if urls.is_empty() {
         return Ok(Vec::new());
     }
-    sqlx::query_scalar::<_, String>("SELECT url FROM articles WHERE url = ANY($1)")
-        .bind(urls)
-        .fetch_all(pool)
-        .await
+    sqlx::query_scalar::<_, String>(
+        "SELECT url FROM articles WHERE url IN (SELECT value FROM json_each($1))",
+    )
+    .bind(sqlx::types::Json(urls))
+    .fetch_all(pool)
+    .await
 }
 async fn article_ids_by_url(
-    pool: &PgPool,
+    pool: &SqlitePool,
     urls: &[String],
 ) -> Result<Vec<(String, i64)>, sqlx::Error> {
     if urls.is_empty() {
         return Ok(Vec::new());
     }
     sqlx::query_as::<_, (String, i64)>(
-        "SELECT url, id::bigint FROM articles WHERE url = ANY($1) ORDER BY id",
+        "SELECT url, id FROM articles WHERE url IN (SELECT value FROM json_each($1)) ORDER BY id",
     )
-    .bind(urls)
+    .bind(sqlx::types::Json(urls))
     .fetch_all(pool)
     .await
 }
@@ -695,10 +508,10 @@ pub struct ArticleChromaMapping {
 }
 
 async fn debug_article_chroma_mappings(
-    pool: &PgPool,
+    pool: &SqlitePool,
 ) -> Result<Vec<ArticleChromaMapping>, sqlx::Error> {
     sqlx::query_as::<_, ArticleChromaMapping>(
-        "SELECT id::bigint AS id, chroma_id, embedding_generated FROM articles",
+        "SELECT id AS id, chroma_id, embedding_generated FROM articles",
     )
     .fetch_all(pool)
     .await
@@ -725,9 +538,11 @@ pub struct ImageBackfillUpdate {
 const MISSING_IMAGE_PREDICATE: &str =
     "(image_url IS NULL OR image_url = '' OR image_url LIKE '%placeholder%' OR image_url LIKE '%.svg')";
 
-async fn image_backfill_sources(pool: &PgPool) -> Result<Vec<ImageBackfillSource>, sqlx::Error> {
+async fn image_backfill_sources(
+    pool: &SqlitePool,
+) -> Result<Vec<ImageBackfillSource>, sqlx::Error> {
     let sql = format!(
-        "SELECT source, COUNT(id)::bigint AS missing_count FROM articles \
+        "SELECT source, COUNT(id) AS missing_count FROM articles \
          WHERE {MISSING_IMAGE_PREDICATE} AND source IS NOT NULL AND source <> '' \
          GROUP BY source ORDER BY COUNT(id) ASC"
     );
@@ -737,12 +552,12 @@ async fn image_backfill_sources(pool: &PgPool) -> Result<Vec<ImageBackfillSource
 }
 
 async fn image_backfill_batch(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source: &str,
     limit: i64,
 ) -> Result<Vec<ImageBackfillArticle>, sqlx::Error> {
     let sql = format!(
-        "SELECT id::bigint AS id, url FROM articles \
+        "SELECT id AS id, url FROM articles \
          WHERE source = $1 AND {MISSING_IMAGE_PREDICATE} LIMIT $2"
     );
     sqlx::query_as::<_, ImageBackfillArticle>(&sql)
@@ -753,21 +568,21 @@ async fn image_backfill_batch(
 }
 
 async fn persist_image_backfill_batch(
-    pool: &PgPool,
+    pool: &SqlitePool,
     updates: &[ImageBackfillUpdate],
 ) -> Result<u64, sqlx::Error> {
     if updates.is_empty() {
         return Ok(0);
     }
     let mut transaction = pool.begin().await?;
-    let mut query = QueryBuilder::<Postgres>::new(
+    let mut query = QueryBuilder::<Sqlite>::new(
         "UPDATE articles AS article SET image_url = updates.image_url \
          FROM (VALUES ",
     );
     query.push_values(updates, |mut row, update| {
         row.push_bind(update.id).push_bind(&update.image_url);
     });
-    query.push(") AS updates(id, image_url) WHERE article.id::bigint = updates.id");
+    query.push(") AS updates(id, image_url) WHERE article.id = updates.id");
     let updated = query
         .build()
         .execute(&mut *transaction)
@@ -792,13 +607,13 @@ pub struct MentionedCountryUpdate {
 }
 
 async fn mentioned_country_backfill_batch(
-    pool: &PgPool,
+    pool: &SqlitePool,
     after_id: Option<i64>,
     limit: i64,
 ) -> Result<Vec<MentionedCountryArticle>, sqlx::Error> {
-    let mut query = QueryBuilder::<Postgres>::new(
-        "SELECT id::bigint AS id, title, summary, content FROM articles \
-         WHERE (mentioned_countries IS NULL OR mentioned_countries = ARRAY[]::text[])",
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT id AS id, title, summary, content FROM articles \
+         WHERE (mentioned_countries IS NULL OR mentioned_countries = '[]')",
     );
     if let Some(after_id) = after_id {
         query.push(" AND id > ").push_bind(after_id);
@@ -811,103 +626,69 @@ async fn mentioned_country_backfill_batch(
 }
 
 async fn persist_mentioned_country_batch(
-    pool: &PgPool,
+    pool: &SqlitePool,
     updates: &[MentionedCountryUpdate],
 ) -> Result<u64, sqlx::Error> {
     if updates.is_empty() {
         return Ok(0);
     }
-    let mut transaction = pool.begin().await?;
-    let mut query = QueryBuilder::<Postgres>::new(
-        "UPDATE articles AS article SET mentioned_countries = updates.countries \
-         FROM (VALUES ",
-    );
-    query.push_values(updates, |mut row, update| {
-        row.push_bind(update.id).push_bind(&update.countries);
-    });
-    query.push(") AS updates(id, countries) WHERE article.id::bigint = updates.id");
-    let updated = query
-        .build()
-        .execute(&mut *transaction)
-        .await?
-        .rows_affected();
-    transaction.commit().await?;
+    let rows: Vec<_> = updates
+        .iter()
+        .map(|update| (update.id, &update.countries))
+        .collect();
+    let updated = sqlx::query(
+        "UPDATE articles AS article SET mentioned_countries = updates.value->1 \
+         FROM json_each($1) AS updates WHERE article.id = updates.value->>0",
+    )
+    .bind(Json(rows))
+    .execute(pool)
+    .await?
+    .rows_affected();
     Ok(updated)
 }
 
-async fn count_missing_mentioned_countries(pool: &PgPool) -> Result<i64, sqlx::Error> {
+async fn count_missing_mentioned_countries(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*)::bigint FROM articles \
-         WHERE mentioned_countries IS NULL OR mentioned_countries = ARRAY[]::text[]",
+        "SELECT COUNT(*) FROM articles \
+         WHERE mentioned_countries IS NULL OR mentioned_countries = '[]'",
     )
     .fetch_one(pool)
     .await
 }
 
 impl crate::Database {
-    pub async fn load_news_articles_by_ids(
-        &self,
-        article_ids: &[i64],
-    ) -> Result<Vec<SearchArticleRecord>, sqlx::Error> {
-        load_news_articles_by_ids(&self.pool, article_ids).await
-    }
-
-    pub async fn insert_search_history(
-        &self,
-        query: &str,
-        search_type: &str,
-        results_count: i64,
-    ) -> Result<(), sqlx::Error> {
-        insert_search_history(&self.pool, query, search_type, results_count).await
-    }
-
-    pub async fn search_news_articles_by_keyword(
-        &self,
-        query: &str,
-        limit: i64,
-    ) -> Result<Vec<SearchArticleRecord>, sqlx::Error> {
-        search_news_articles_by_keyword(&self.pool, query, limit).await
-    }
-
-    pub async fn list_recent_news_research_articles(
-        &self,
-        limit: i64,
-    ) -> Result<Vec<SearchArticleRecord>, sqlx::Error> {
-        list_recent_news_research_articles(&self.pool, limit).await
-    }
-
     pub async fn debug_articles(
         &self,
         request: DebugArticleRequest,
     ) -> Result<DebugArticlePage, sqlx::Error> {
-        debug_articles(&self.pool, request).await
+        debug_articles(&self.reader, request).await
     }
 
     pub async fn count_articles_for_source(
         &self,
         source: Option<&str>,
     ) -> Result<i64, sqlx::Error> {
-        count_articles_for_source(&self.pool, source).await
+        count_articles_for_source(&self.reader, source).await
     }
 
     pub async fn article_urls_exist(&self, urls: &[String]) -> Result<Vec<String>, sqlx::Error> {
-        article_urls_exist(&self.pool, urls).await
+        article_urls_exist(&self.reader, urls).await
     }
     pub async fn article_ids_by_url(
         &self,
         urls: &[String],
     ) -> Result<Vec<(String, i64)>, sqlx::Error> {
-        article_ids_by_url(&self.pool, urls).await
+        article_ids_by_url(&self.reader, urls).await
     }
 
     pub async fn debug_article_chroma_mappings(
         &self,
     ) -> Result<Vec<ArticleChromaMapping>, sqlx::Error> {
-        debug_article_chroma_mappings(&self.pool).await
+        debug_article_chroma_mappings(&self.reader).await
     }
 
     pub async fn image_backfill_sources(&self) -> Result<Vec<ImageBackfillSource>, sqlx::Error> {
-        image_backfill_sources(&self.pool).await
+        image_backfill_sources(&self.reader).await
     }
 
     pub async fn image_backfill_batch(
@@ -915,7 +696,7 @@ impl crate::Database {
         source: &str,
         limit: i64,
     ) -> Result<Vec<ImageBackfillArticle>, sqlx::Error> {
-        image_backfill_batch(&self.pool, source, limit).await
+        image_backfill_batch(&self.reader, source, limit).await
     }
 
     pub async fn persist_image_backfill_batch(
@@ -930,7 +711,7 @@ impl crate::Database {
         after_id: Option<i64>,
         limit: i64,
     ) -> Result<Vec<MentionedCountryArticle>, sqlx::Error> {
-        mentioned_country_backfill_batch(&self.pool, after_id, limit).await
+        mentioned_country_backfill_batch(&self.reader, after_id, limit).await
     }
 
     pub async fn persist_mentioned_country_batch(
@@ -941,6 +722,6 @@ impl crate::Database {
     }
 
     pub async fn count_missing_mentioned_countries(&self) -> Result<i64, sqlx::Error> {
-        count_missing_mentioned_countries(&self.pool).await
+        count_missing_mentioned_countries(&self.reader).await
     }
 }

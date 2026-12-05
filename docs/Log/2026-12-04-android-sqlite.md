@@ -1,4 +1,4 @@
-# 2026-12-04: Android app and SQLite backend, phases 1 and 2
+# 2026-12-04: Android app and SQLite backend, phases 1 to 3
 
 Plan: `docs/plans/android/00-plan.md`. Branch: `android-sqlite`.
 
@@ -9,11 +9,11 @@ against about 190 ms for Turso MVCC, which also paused reads for about 230 ms).
 Turso led only at saturation, where it stalled for 20-39 s. The backend will use
 SQLite in WAL mode with one writer connection.
 
-`backend/crates/thesis-db/migrations-sqlite/202612040001_sqlite_baseline.sql` is
+`backend/crates/thesis-db/migrations/202612040001_sqlite_baseline.sql` is
 the SQLite schema, generated from the migrated PostgreSQL schema by
 `tools/pg-schema-to-sqlite.py`: STRICT tables, AUTOINCREMENT ids, the same
 checks and indexes, SQLite triggers for `updated_at` and the embedding text
-revision, and an FTS5 table for article search. `thesis-db` does not use it yet.
+revision, and an FTS5 table for article search.
 
 `tools/pg-to-sqlite` copies an existing database into that schema. On the local
 165 MB database it copied all 75 tables in 21 s with matching row counts, no
@@ -25,3 +25,21 @@ the app server accepts connections, then opens it. A debug arm64 APK builds; it
 has not run on a device yet.
 
 The 2026-10-21 work that had stayed uncommitted was committed first as one commit.
+
+Phase 3: the backend runs on SQLite. `thesis-db` uses one writer connection and
+eight read-only reader connections; database tests use temporary files, so the
+test gate needs no PostgreSQL. Every timestamp is stored as
+`YYYY-MM-DD HH:MM:SS.ffffff` in UTC, through a small patch to the vendored
+`sqlx-sqlite` (`backend/vendor/README.md`). Article search uses FTS5.
+
+`./runlocal.sh` now uses `~/.local/share/scoop/thesis.sqlite`. On the first start
+without that file it copies the earlier PostgreSQL database from
+`~/.local/share/scoop/postgres` once; the PostgreSQL data is left on disk.
+`THESIS_RUST_DATABASE_URL` and the other database variables now take a SQLite path
+or `sqlite:` URL; a PostgreSQL URL is refused at start-up.
+`scripts/with-test-postgres` and `scripts/runlocal-postgres` are removed.
+
+Compared with the PostgreSQL server on the same data, 87 routes return identical
+responses and the rest differ only in volatile fields or in order among ties that
+had no defined order. `/news/country/US` returned 500 on PostgreSQL and works on
+SQLite.

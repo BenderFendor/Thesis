@@ -70,15 +70,15 @@ impl Database {
     ) -> Result<Vec<ProfileSummaryRow>, sqlx::Error> {
         sqlx::query_as(
             "SELECT p.entity_id AS key, p.image_thumb_url AS thumb_url, p.description \
-             FROM entity_profiles p WHERE p.entity_id = ANY($1) \
+             FROM entity_profiles p WHERE p.entity_id IN (SELECT value FROM json_each($1)) \
              UNION ALL \
              SELECT o.source_name, p.image_thumb_url, p.description \
              FROM outlet_qids o JOIN entity_profiles p ON p.qid = o.qid \
-             WHERE o.source_name = ANY($2)",
+             WHERE o.source_name IN (SELECT value FROM json_each($2))",
         )
-        .bind(entity_ids)
-        .bind(source_names)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(entity_ids))
+        .bind(sqlx::types::Json(source_names))
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -93,13 +93,13 @@ impl Database {
             "SELECT x.entity_id, min(x.value) FROM entity_external_ids x \
              LEFT JOIN entity_profiles p ON p.entity_id = x.entity_id \
              WHERE x.scheme = 'wikidata_qid' \
-               AND (p.entity_id IS NULL OR p.fetched_at < now() - make_interval(days => $1)) \
+               AND (p.entity_id IS NULL OR p.fetched_at < strftime('%Y-%m-%d %H:%M:%f000', 'now', '-' || $1 || ' days')) \
              GROUP BY x.entity_id, p.fetched_at \
              ORDER BY p.fetched_at NULLS FIRST, x.entity_id LIMIT $2",
         )
         .bind(stale_days)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -118,7 +118,7 @@ impl Database {
                  image_artist = EXCLUDED.image_artist, image_license = EXCLUDED.image_license, \
                  facts = EXCLUDED.facts, official_website = EXCLUDED.official_website, \
                  wikipedia_title = EXCLUDED.wikipedia_title, \
-                 wikipedia_extract = EXCLUDED.wikipedia_extract, fetched_at = now()",
+                 wikipedia_extract = EXCLUDED.wikipedia_extract, fetched_at = strftime('%Y-%m-%d %H:%M:%f000', 'now')",
         )
         .bind(&profile.entity_id)
         .bind(&profile.qid)
@@ -143,7 +143,7 @@ impl Database {
     ) -> Result<Option<EntityProfileRow>, sqlx::Error> {
         sqlx::query_as(&format!("{PROFILE_COLUMNS} WHERE p.entity_id = $1"))
             .bind(entity_id)
-            .fetch_optional(&self.pool)
+            .fetch_optional(&self.reader)
             .await
     }
 
@@ -157,7 +157,7 @@ impl Database {
              WHERE o.source_name = $1 ORDER BY p.fetched_at DESC LIMIT 1"
         ))
         .bind(source_name)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 }
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn missing_profiles_come_first_and_a_stored_profile_reads_back(pool: sqlx::PgPool) {
+    async fn missing_profiles_come_first_and_a_stored_profile_reads_back(pool: sqlx::SqlitePool) {
         let database = Database::from_pool(pool);
         let first = entity_with_qid(&database, "Rupert Murdoch", "Q171730").await;
         let second = entity_with_qid(&database, "Lachlan Murdoch", "Q1386389").await;

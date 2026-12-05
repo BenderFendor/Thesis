@@ -1,4 +1,4 @@
-//! Writes the refreshed article cache to Postgres and gives cached articles their row ids.
+//! Writes the refreshed article cache to Sqlite and gives cached articles their row ids.
 
 use std::collections::HashMap;
 

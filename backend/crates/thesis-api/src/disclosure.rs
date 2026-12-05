@@ -966,7 +966,7 @@ mod tests {
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
     async fn funder_route_returns_persisted_accepted_candidates_and_truthful_empty_state(
-        pool: sqlx::PgPool,
+        pool: sqlx::SqlitePool,
     ) {
         let database = Database::from_pool(pool.clone());
         let subject = database
@@ -1367,7 +1367,7 @@ mod tests {
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
     async fn country_context_uses_recent_economic_events_between_mentioned_countries(
-        pool: sqlx::PgPool,
+        pool: sqlx::SqlitePool,
     ) {
         let database = thesis_db::Database::from_pool(pool.clone());
         let now = Utc::now().naive_utc();

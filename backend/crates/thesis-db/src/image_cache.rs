@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, SqlitePool};
 
 use crate::Database;
 
@@ -17,7 +17,7 @@ pub struct ImageCacheStats {
 }
 
 async fn get_cached_image(
-    pool: &PgPool,
+    pool: &SqlitePool,
     url: &str,
 ) -> Result<Option<ImageCacheRecord>, sqlx::Error> {
     sqlx::query_as::<_, ImageCacheRecord>(
@@ -29,7 +29,7 @@ async fn get_cached_image(
 }
 
 async fn put_cached_image(
-    pool: &PgPool,
+    pool: &SqlitePool,
     url: &str,
     bytes: &[u8],
     content_type: &str,
@@ -50,17 +50,17 @@ async fn put_cached_image(
     Ok(())
 }
 
-async fn image_cache_stats(pool: &PgPool) -> Result<ImageCacheStats, sqlx::Error> {
+async fn image_cache_stats(pool: &SqlitePool) -> Result<ImageCacheStats, sqlx::Error> {
     sqlx::query_as::<_, ImageCacheStats>(
-        "SELECT COUNT(*)::bigint AS total_files, \
-                COALESCE(SUM(OCTET_LENGTH(bytes)), 0)::bigint AS total_size_bytes \
+        "SELECT COUNT(*) AS total_files, \
+                COALESCE(SUM(length(bytes)), 0) AS total_size_bytes \
          FROM image_cache",
     )
     .fetch_one(pool)
     .await
 }
 
-async fn clear_image_cache(pool: &PgPool) -> Result<u64, sqlx::Error> {
+async fn clear_image_cache(pool: &SqlitePool) -> Result<u64, sqlx::Error> {
     Ok(sqlx::query("DELETE FROM image_cache")
         .execute(pool)
         .await?
@@ -72,7 +72,7 @@ impl Database {
         &self,
         url: &str,
     ) -> Result<Option<ImageCacheRecord>, sqlx::Error> {
-        get_cached_image(&self.pool, url).await
+        get_cached_image(&self.reader, url).await
     }
 
     pub async fn put_cached_image(
@@ -86,7 +86,7 @@ impl Database {
     }
 
     pub async fn image_cache_stats(&self) -> Result<ImageCacheStats, sqlx::Error> {
-        image_cache_stats(&self.pool).await
+        image_cache_stats(&self.reader).await
     }
 
     pub async fn clear_image_cache(&self) -> Result<u64, sqlx::Error> {

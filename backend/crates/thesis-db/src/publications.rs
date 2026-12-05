@@ -41,20 +41,25 @@ impl Database {
         let mut transaction = self.pool.begin().await?;
         for row in rows {
             let entity_id = publication_entity_id(&row.catalog_key);
-            let created: bool = sqlx::query_scalar(
+            // The transaction holds the only writer connection, so this check cannot race.
+            let existed: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM evidence_entities WHERE id = $1)")
+                    .bind(&entity_id)
+                    .fetch_one(&mut *transaction)
+                    .await?;
+            sqlx::query(
                 "INSERT INTO evidence_entities (id, record_kind, entity_kind, canonical_name, \
                      status, privacy_scope, created_at, updated_at) \
                  VALUES ($1, 'publication', 'publication', $2, 'accepted', 'public', \
-                     (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc')) \
+                     strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
                  ON CONFLICT (id) DO UPDATE SET canonical_name = EXCLUDED.canonical_name, \
-                     updated_at = (now() AT TIME ZONE 'utc') \
-                 RETURNING (xmax = 0)",
+                     updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now')",
             )
             .bind(&entity_id)
             .bind(&row.source_name)
-            .fetch_one(&mut *transaction)
+            .execute(&mut *transaction)
             .await?;
-            counts.entities_created += u64::from(created);
+            counts.entities_created += u64::from(!existed);
 
             let identifiers = [
                 ("rss_catalog_key", Some(row.catalog_key.as_str())),
@@ -65,7 +70,7 @@ impl Database {
                 let Some(value) = value else { continue };
                 let added = sqlx::query(
                     "INSERT INTO entity_external_ids (entity_id, scheme, value, merge_authority, created_at) \
-                     VALUES ($1, $2, $3, 'candidate_only', (now() AT TIME ZONE 'utc')) \
+                     VALUES ($1, $2, $3, 'candidate_only', strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
                      ON CONFLICT (scheme, value) DO NOTHING",
                 )
                 .bind(&entity_id)
@@ -93,7 +98,7 @@ impl Database {
                             "INSERT INTO entity_resolutions (id, left_entity_id, right_entity_id, \
                                  decision, status, created_at) \
                              VALUES ($1, $2, $3, 'same_wikidata_item', 'candidate', \
-                                 (now() AT TIME ZONE 'utc')) \
+                                 strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
                              ON CONFLICT DO NOTHING",
                         )
                         .bind(format!(
@@ -125,7 +130,7 @@ impl Database {
              WHERE scheme = 'rss_catalog_key' AND value = $1",
         )
         .bind(catalog_key)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 
@@ -136,14 +141,14 @@ impl Database {
                  WHERE x.entity_id = e.id AND x.scheme = 'wikidata_qid')) \
              FROM evidence_entities e WHERE e.record_kind = 'publication'",
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.reader)
         .await
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::{publication_entity_id, PublicationCounts, PublicationWrite};
     use crate::Database;
@@ -171,7 +176,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn sync_is_idempotent_and_a_shared_item_becomes_a_candidate_not_a_merge(pool: PgPool) {
+    async fn sync_is_idempotent_and_a_shared_item_becomes_a_candidate_not_a_merge(
+        pool: SqlitePool,
+    ) {
         let database = Database::from_pool(pool.clone());
         let rows = [
             outlet("Alpha", "outlet:1", Some("Q1")),

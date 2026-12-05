@@ -2,11 +2,14 @@
 
 use serde_json::{json, Value};
 use sqlx::types::Json;
-use sqlx::{FromRow, Postgres, Transaction};
+use sqlx::{FromRow, Sqlite, Transaction};
 use thesis_evidence::{evaluate_acceptance, ObservationEvidence};
 
-use crate::alias_links::ReviewItemWrite;
 use crate::{Database, MaterializeClaimError};
+
+mod entity_merge;
+
+pub use entity_merge::EntityMergeReviewOutcome;
 
 pub const CLAIM_REVIEW: &str = "claim";
 pub const ENTITY_MERGE_REVIEW: &str = "entity_merge";
@@ -39,27 +42,6 @@ pub enum ClaimReviewOutcome {
     Stale,
     AlreadyDecided,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum EntityMergeReviewOutcome {
-    Recorded,
-    NotFound,
-    WrongKind,
-    Stale,
-    AlreadyDecided,
-}
-
-#[derive(Clone, Debug, FromRow)]
-struct EntityMergeCandidateRow {
-    resolution_id: String,
-    left_entity_id: String,
-    left_name: String,
-    right_entity_id: String,
-    right_name: String,
-    decision: String,
-    identifiers: Json<Value>,
-    impact: f64,
-}
-
 #[derive(Clone, Debug, FromRow)]
 struct ReviewClaimRow {
     id: String,
@@ -94,14 +76,14 @@ struct ReviewEvidenceRow {
     reviewed_by: Option<String>,
 }
 
-/// Read one review item so the API can keep generic alias/QID decisions unchanged.
 impl Database {
+    /// Read one review item so the API can keep generic alias/QID decisions unchanged.
     pub async fn review_item_by_id(&self, id: i64) -> Result<Option<ReviewItemById>, sqlx::Error> {
         sqlx::query_as(
             "SELECT id, kind, subject_key, payload, impact, status FROM review_items WHERE id = $1",
         )
         .bind(id)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 
@@ -115,7 +97,7 @@ impl Database {
              FROM document_snapshots WHERE id = $1",
         )
         .bind(snapshot_id)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 
@@ -129,12 +111,13 @@ impl Database {
             "SELECT EXISTS(SELECT 1 FROM entity_external_ids \
              WHERE entity_id = $1 AND scheme = 'domain' AND \
                (lower(value) = lower($2) \
-                OR lower(value) = regexp_replace(lower($2), '^www\\.', '') \
+                OR lower(value) = CASE WHEN substr(lower($2), 1, 4) = 'www.' \
+                                  THEN substr(lower($2), 5) ELSE lower($2) END \
                 OR lower($2) = 'www.' || lower(value)))",
         )
         .bind(entity_id)
         .bind(host)
-        .fetch_one(&self.pool)
+        .fetch_one(&self.reader)
         .await
     }
 
@@ -155,223 +138,6 @@ impl Database {
         transaction.commit().await?;
         Ok(queued)
     }
-    /// Publish unresolved entity-resolution candidates in the unified human review queue. Two
-    /// entities with the same normalized name are proposed when they share a domain or country, or
-    /// when they are people identified by different sources (a Wikidata item and a LittleSis id,
-    /// say) with no identifier scheme in common, so two different items of one source never pair.
-    /// A proposal is only a review item; nothing merges until a reviewer accepts it.
-    pub async fn refresh_entity_merge_review_items(&self) -> Result<u64, sqlx::Error> {
-        sqlx::query(
-            "INSERT INTO entity_resolutions \
-                (id, left_entity_id, right_entity_id, decision, status, created_at) \
-             SELECT 'name_context_' || substr(md5(left_entity.id || ':' || right_entity.id), 1, 32), \
-                    left_entity.id, right_entity.id, 'same_as', 'candidate', now() \
-             FROM evidence_entities AS left_entity \
-             JOIN evidence_entities AS right_entity ON left_entity.id < right_entity.id \
-                AND left_entity.record_kind = right_entity.record_kind \
-                AND left_entity.entity_kind = right_entity.entity_kind \
-                AND regexp_replace(lower(left_entity.canonical_name), '[^[:alnum:]]', '', 'g') = \
-                    regexp_replace(lower(right_entity.canonical_name), '[^[:alnum:]]', '', 'g') \
-             WHERE left_entity.status <> 'merged' AND right_entity.status <> 'merged' \
-               AND regexp_replace(lower(left_entity.canonical_name), '[^[:alnum:]]', '', 'g') <> '' \
-               AND ( \
-                 EXISTS (SELECT 1 FROM entity_external_ids AS left_id \
-                         JOIN entity_external_ids AS right_id \
-                           ON right_id.entity_id = right_entity.id \
-                          AND right_id.scheme = 'domain' \
-                          AND lower(regexp_replace(right_id.value, '^www\\.', '')) = \
-                              lower(regexp_replace(left_id.value, '^www\\.', '')) \
-                         WHERE left_id.entity_id = left_entity.id AND left_id.scheme = 'domain') \
-                 OR EXISTS (SELECT 1 FROM entity_external_ids AS left_id \
-                            JOIN entity_external_ids AS right_id \
-                              ON right_id.entity_id = right_entity.id \
-                             AND right_id.scheme IN ('jurisdiction', 'country') \
-                             AND lower(btrim(right_id.value)) = lower(btrim(left_id.value)) \
-                            WHERE left_id.entity_id = left_entity.id \
-                              AND left_id.scheme IN ('jurisdiction', 'country')) \
-                 OR (left_entity.entity_kind = 'person' \
-                     AND EXISTS (SELECT 1 FROM entity_external_ids AS left_id \
-                                 WHERE left_id.entity_id = left_entity.id) \
-                     AND EXISTS (SELECT 1 FROM entity_external_ids AS right_id \
-                                 WHERE right_id.entity_id = right_entity.id) \
-                     AND NOT EXISTS (SELECT 1 FROM entity_external_ids AS left_id \
-                                     JOIN entity_external_ids AS right_id \
-                                       ON right_id.entity_id = right_entity.id \
-                                      AND right_id.scheme = left_id.scheme \
-                                     WHERE left_id.entity_id = left_entity.id)) \
-               ) \
-               AND NOT EXISTS (SELECT 1 FROM entity_resolutions AS existing \
-                               WHERE (existing.left_entity_id, existing.right_entity_id) IN \
-                                   ((left_entity.id, right_entity.id), \
-                                    (right_entity.id, left_entity.id))) \
-             ON CONFLICT DO NOTHING",
-        )
-        .execute(&self.pool)
-        .await?;
-        let proposals = sqlx::query_as::<_, EntityMergeCandidateRow>(
-            "SELECT resolution.id AS resolution_id, resolution.left_entity_id, \
-                    left_entity.canonical_name AS left_name, resolution.right_entity_id, \
-                    right_entity.canonical_name AS right_name, resolution.decision, \
-                    (SELECT COALESCE(jsonb_agg(jsonb_build_object( \
-                        'entity_id', external_id.entity_id, 'scheme', external_id.scheme, \
-                        'value', external_id.value) ORDER BY external_id.entity_id, \
-                        external_id.scheme, external_id.value), '[]'::jsonb) \
-                     FROM entity_external_ids AS external_id \
-                     WHERE external_id.entity_id IN \
-                        (resolution.left_entity_id, resolution.right_entity_id)) AS identifiers, \
-                    (SELECT COUNT(*)::float8 FROM evidence_claims AS claim \
-                     WHERE claim.subject_entity_id IN \
-                        (resolution.left_entity_id, resolution.right_entity_id) \
-                        OR claim.object_entity_id IN \
-                        (resolution.left_entity_id, resolution.right_entity_id)) AS impact \
-             FROM entity_resolutions AS resolution \
-             JOIN evidence_entities AS left_entity ON left_entity.id = resolution.left_entity_id \
-             JOIN evidence_entities AS right_entity ON right_entity.id = resolution.right_entity_id \
-             WHERE resolution.status = 'candidate' \
-               AND resolution.decision IN ('same_wikidata_item', 'same_as') \
-             ORDER BY impact DESC, resolution.id",
-        )
-        .fetch_all(&self.pool)
-        .await?;
-        let items = proposals
-            .into_iter()
-            .map(|proposal| ReviewItemWrite {
-                subject_key: proposal.resolution_id.clone(),
-                payload: json!({
-                    "resolution_id": proposal.resolution_id,
-                    "left_entity_id": proposal.left_entity_id,
-                    "left_name": proposal.left_name,
-                    "right_entity_id": proposal.right_entity_id,
-                    "right_name": proposal.right_name,
-                    "proposal": proposal.decision,
-                    "identifiers": proposal.identifiers.0,
-                    "failed_gates": [],
-                    "policy_failure": null,
-                }),
-                impact: proposal.impact,
-            })
-            .collect::<Vec<_>>();
-        sqlx::query(
-            "UPDATE review_items AS item SET status = 'superseded' \
-             WHERE item.kind = $1 AND item.status = 'pending' \
-               AND NOT EXISTS (SELECT 1 FROM entity_resolutions AS resolution \
-                   WHERE resolution.id = item.subject_key AND resolution.status = 'candidate' \
-                     AND resolution.decision IN ('same_wikidata_item', 'same_as'))",
-        )
-        .bind(ENTITY_MERGE_REVIEW)
-        .execute(&self.pool)
-        .await?;
-        self.queue_review_items(ENTITY_MERGE_REVIEW, &items).await
-    }
-
-    /// Apply a same-entity judgement to a queued entity-resolution proposal.
-    pub async fn decide_entity_merge_review_item(
-        &self,
-        item_id: i64,
-        judgement: &str,
-        reviewer: &str,
-    ) -> Result<EntityMergeReviewOutcome, sqlx::Error> {
-        let mut transaction = self.pool.begin().await?;
-        let item = sqlx::query_as::<_, ReviewItemById>(
-            "SELECT id, kind, subject_key, payload, impact, status FROM review_items \
-             WHERE id = $1 FOR UPDATE",
-        )
-        .bind(item_id)
-        .fetch_optional(&mut *transaction)
-        .await?;
-        let Some(item) = item else {
-            return Ok(EntityMergeReviewOutcome::NotFound);
-        };
-        if item.kind != ENTITY_MERGE_REVIEW {
-            return Ok(EntityMergeReviewOutcome::WrongKind);
-        }
-        if item.status != "pending" {
-            return Ok(EntityMergeReviewOutcome::AlreadyDecided);
-        }
-        if !matches!(judgement, "accepted" | "rejected" | "unsure") {
-            return Ok(EntityMergeReviewOutcome::AlreadyDecided);
-        }
-        let resolution_id = item.payload.0["resolution_id"].as_str().unwrap_or_default();
-        let resolution = sqlx::query_as::<_, (String, String)>(
-            "SELECT left_entity_id, right_entity_id FROM entity_resolutions \
-             WHERE id = $1 AND status = 'candidate' FOR UPDATE",
-        )
-        .bind(resolution_id)
-        .fetch_optional(&mut *transaction)
-        .await?;
-        let Some((left_entity_id, right_entity_id)) = resolution else {
-            sqlx::query("UPDATE review_items SET status = 'superseded' WHERE id = $1")
-                .bind(item_id)
-                .execute(&mut *transaction)
-                .await?;
-            transaction.commit().await?;
-            return Ok(EntityMergeReviewOutcome::Stale);
-        };
-        if judgement == "accepted" {
-            let duplicate = sqlx::query_scalar::<_, String>(
-                "SELECT id FROM entity_resolutions \
-                 WHERE left_entity_id = $1 AND right_entity_id = $2 AND decision = 'same_as' \
-                   AND id <> $3 LIMIT 1 FOR UPDATE",
-            )
-            .bind(&left_entity_id)
-            .bind(&right_entity_id)
-            .bind(resolution_id)
-            .fetch_optional(&mut *transaction)
-            .await?;
-            if let Some(duplicate_id) = duplicate {
-                sqlx::query(
-                    "UPDATE entity_resolutions SET status = 'accepted', decided_by = $2, \
-                     decided_at = now() WHERE id = $1",
-                )
-                .bind(&duplicate_id)
-                .bind(reviewer)
-                .execute(&mut *transaction)
-                .await?;
-                sqlx::query(
-                    "UPDATE review_items SET status = 'superseded' \
-                     WHERE kind = $1 AND subject_key = $2 AND status = 'pending'",
-                )
-                .bind(ENTITY_MERGE_REVIEW)
-                .bind(&duplicate_id)
-                .execute(&mut *transaction)
-                .await?;
-                sqlx::query("UPDATE entity_resolutions SET status = 'superseded' WHERE id = $1")
-                    .bind(resolution_id)
-                    .execute(&mut *transaction)
-                    .await?;
-            } else {
-                sqlx::query(
-                    "UPDATE entity_resolutions SET decision = 'same_as', status = 'accepted', \
-                     decided_by = $2, decided_at = now() WHERE id = $1",
-                )
-                .bind(resolution_id)
-                .bind(reviewer)
-                .execute(&mut *transaction)
-                .await?;
-            }
-        } else {
-            sqlx::query(
-                "UPDATE entity_resolutions SET status = $2, decided_by = $3, decided_at = now() \
-                 WHERE id = $1",
-            )
-            .bind(resolution_id)
-            .bind(judgement)
-            .bind(reviewer)
-            .execute(&mut *transaction)
-            .await?;
-        }
-        sqlx::query(
-            "UPDATE review_items SET status = $2, reviewer = $3, decided_at = now() WHERE id = $1",
-        )
-        .bind(item_id)
-        .bind(judgement)
-        .bind(reviewer)
-        .execute(&mut *transaction)
-        .await?;
-        transaction.commit().await?;
-        Ok(EntityMergeReviewOutcome::Recorded)
-    }
-
     /// Store a claim-level decision and then run the existing acceptance policy/materializer.
     /// The judgment and observation entailment changes commit together. Materialization itself is
     /// independently atomic and never bypasses the predicate policy.
@@ -384,7 +150,7 @@ impl Database {
         let mut transaction = self.pool.begin().await?;
         let item = sqlx::query_as::<_, ReviewItemById>(
             "SELECT id, kind, subject_key, payload, impact, status FROM review_items \
-             WHERE id = $1 FOR UPDATE",
+             WHERE id = $1",
         )
         .bind(item_id)
         .fetch_optional(&mut *transaction)
@@ -460,7 +226,7 @@ impl Database {
             };
             sqlx::query(
                 "UPDATE evidence_observations AS observation \
-                 SET entailment = $2, reviewed_by = $3, reviewed_at = now() \
+                 SET entailment = $2, reviewed_by = $3, reviewed_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
                  FROM claim_evidence_links AS link \
                  WHERE link.claim_id = $1 AND observation.id = link.observation_id",
             )
@@ -477,7 +243,7 @@ impl Database {
                 .await?;
         }
         sqlx::query(
-            "UPDATE review_items SET status = $2, reviewer = $3, decided_at = now() WHERE id = $1",
+            "UPDATE review_items SET status = $2, reviewer = $3, decided_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') WHERE id = $1",
         )
         .bind(item_id)
         .bind(judgement)
@@ -551,7 +317,7 @@ impl Database {
 }
 
 async fn evidence_fingerprint_for(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     claim_id: &str,
 ) -> Result<Option<String>, sqlx::Error> {
     let observation_ids = sqlx::query_scalar::<_, String>(
@@ -571,7 +337,7 @@ async fn evidence_fingerprint_for(
 }
 
 async fn queue_claim_generation(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     claim_id: &str,
 ) -> Result<bool, sqlx::Error> {
     let claim = sqlx::query_as::<_, ReviewClaimRow>(
@@ -688,7 +454,7 @@ async fn queue_claim_generation(
     sqlx::query(
         "UPDATE review_items SET status = 'superseded' \
          WHERE kind = $1 AND status = 'pending' \
-           AND left(subject_key, length($2) + 1) = $2 || ':' \
+           AND substr(subject_key, 1, length($2) + 1) = $2 || ':' \
            AND subject_key <> $2 || ':' || $3",
     )
     .bind(CLAIM_REVIEW)
@@ -712,24 +478,25 @@ async fn queue_claim_generation(
 }
 
 async fn claim_review_impact(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     subject_entity_id: &str,
 ) -> Result<f64, sqlx::Error> {
     sqlx::query_scalar(
         "WITH RECURSIVE outlet_chain(outlet_id, entity_id, path) AS ( \
-             SELECT entity.id, entity.id, ARRAY[entity.id]::varchar[] \
+             SELECT entity.id, entity.id, json_array(entity.id) \
              FROM evidence_entities AS entity WHERE entity.record_kind = 'publication' \
              UNION ALL \
              SELECT outlet_chain.outlet_id, relationship.object_entity_id, \
-                    outlet_chain.path || relationship.object_entity_id \
+                    json_insert(outlet_chain.path, '$[#]', relationship.object_entity_id) \
              FROM outlet_chain \
              JOIN accepted_relationships AS relationship \
                ON relationship.subject_entity_id = outlet_chain.entity_id \
               AND relationship.predicate IN ('directly_owns', 'owns_equity_in') \
               AND relationship.retracted_at IS NULL AND relationship.status = 'accepted' \
-             WHERE NOT relationship.object_entity_id = ANY(outlet_chain.path) \
+             WHERE relationship.object_entity_id \
+                   NOT IN (SELECT value FROM json_each(outlet_chain.path)) \
          ) \
-         SELECT COUNT(DISTINCT outlet_id)::float8 FROM outlet_chain WHERE entity_id = $1",
+         SELECT CAST(COUNT(DISTINCT outlet_id) AS REAL) FROM outlet_chain WHERE entity_id = $1",
     )
     .bind(subject_entity_id)
     .fetch_one(&mut **transaction)
@@ -738,9 +505,9 @@ async fn claim_review_impact(
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
-    use super::{ClaimReviewOutcome, EntityMergeReviewOutcome, CLAIM_REVIEW, ENTITY_MERGE_REVIEW};
+    use super::{ClaimReviewOutcome, CLAIM_REVIEW};
     use crate::{Database, SpineDocument, SpineStatement, StatementObject};
 
     fn statement(subject: &str, object: &str, body: &[u8]) -> SpineStatement {
@@ -772,7 +539,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn rejected_generation_stays_suppressed_until_new_observation(pool: PgPool) {
+    async fn rejected_generation_stays_suppressed_until_new_observation(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let subject = database
             .resolve_external_entity("test", "outlet", "publication", "Outlet")
@@ -832,7 +599,7 @@ mod tests {
         );
     }
     #[sqlx::test(migrations = "./migrations")]
-    async fn unsure_judgement_stays_suppressed_for_its_evidence_generation(pool: PgPool) {
+    async fn unsure_judgement_stays_suppressed_for_its_evidence_generation(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let subject = database
             .resolve_external_entity("test", "unsure-outlet", "publication", "Outlet")
@@ -878,104 +645,5 @@ mod tests {
                 .await
                 .expect("saved judgement");
         assert_eq!(judgement, "unsure");
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn people_named_alike_by_different_sources_are_proposed_for_review(pool: PgPool) {
-        let database = Database::from_pool(pool.clone());
-        database
-            .resolve_external_entity("wikidata_qid", "Q53944", "person", "Rupert Murdoch")
-            .await
-            .expect("wikidata person");
-        database
-            .resolve_external_entity("littlesis_id", "14988", "person", "Rupert Murdoch")
-            .await
-            .expect("littlesis person");
-        database
-            .resolve_external_entity("wikidata_qid", "Q1", "person", "Jane Smith")
-            .await
-            .expect("first item");
-        database
-            .resolve_external_entity("wikidata_qid", "Q2", "person", "Jane Smith")
-            .await
-            .expect("second item");
-
-        database
-            .refresh_entity_merge_review_items()
-            .await
-            .expect("queue proposals");
-        let names: Vec<String> = database
-            .pending_review_items(ENTITY_MERGE_REVIEW, 10)
-            .await
-            .expect("merge items")
-            .into_iter()
-            .map(|item| {
-                item.payload.0["left_name"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned()
-            })
-            .collect();
-        assert_eq!(
-            names,
-            ["Rupert Murdoch"],
-            "two items of one source are different people and are not proposed"
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn name_and_domain_candidates_enter_merge_queue_and_can_be_accepted(pool: PgPool) {
-        let database = Database::from_pool(pool.clone());
-        let first = database
-            .resolve_external_entity("test-merge", "first", "legal_entity", "Example Foundation")
-            .await
-            .expect("first");
-        let second = database
-            .resolve_external_entity("test-merge", "second", "legal_entity", "Example Foundation")
-            .await
-            .expect("second");
-        database
-            .attach_external_id(&first, "domain", "example.org")
-            .await
-            .expect("first domain");
-        database
-            .attach_external_id(&second, "domain", "www.example.org")
-            .await
-            .expect("second domain");
-
-        database
-            .refresh_entity_merge_review_items()
-            .await
-            .expect("queue proposals");
-        let item = database
-            .pending_review_items(ENTITY_MERGE_REVIEW, 10)
-            .await
-            .expect("merge items")
-            .into_iter()
-            .find(|item| item.payload.0["left_name"] == "Example Foundation")
-            .expect("contextual merge proposal");
-        assert_eq!(
-            item.payload.0["identifiers"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|identifier| identifier["scheme"] == "domain")
-                .count(),
-            2
-        );
-        assert!(matches!(
-            database
-                .decide_entity_merge_review_item(item.id, "accepted", "operator")
-                .await
-                .expect("accept merge"),
-            EntityMergeReviewOutcome::Recorded
-        ));
-        let status: (String, String) =
-            sqlx::query_as("SELECT decision, status FROM entity_resolutions WHERE id = $1")
-                .bind(item.subject_key)
-                .fetch_one(&pool)
-                .await
-                .expect("resolution");
-        assert_eq!(status, ("same_as".to_owned(), "accepted".to_owned()));
     }
 }

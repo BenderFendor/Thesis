@@ -49,14 +49,20 @@ impl Database {
     pub async fn ownership_inputs(&self) -> Result<OwnershipInputs, sqlx::Error> {
         let links = sqlx::query_as::<_, OwnershipLinkRow>(
             "SELECT subject_entity_id AS owned, object_entity_id AS owner, \
-                    CASE WHEN qualifiers->>'pct' ~ '^[0-9]+(\\.[0-9]+)?$' \
-                         THEN (qualifiers->>'pct')::float8 END AS percentage, TRUE AS accepted \
+                    CASE WHEN qualifiers->>'pct' GLOB '[0-9]*' \
+                          AND qualifiers->>'pct' NOT GLOB '*[^0-9.]*' \
+                          AND qualifiers->>'pct' NOT GLOB '*.*.*' \
+                          AND qualifiers->>'pct' NOT GLOB '*.' \
+                         THEN CAST(qualifiers->>'pct' AS REAL) END AS percentage, TRUE AS accepted \
              FROM accepted_relationships \
              WHERE predicate IN ('directly_owns', 'owns_equity_in') AND retracted_at IS NULL \
              UNION ALL \
              SELECT c.subject_entity_id, c.object_entity_id, \
-                    CASE WHEN c.qualifiers->>'pct' ~ '^[0-9]+(\\.[0-9]+)?$' \
-                         THEN (c.qualifiers->>'pct')::float8 END, FALSE \
+                    CASE WHEN c.qualifiers->>'pct' GLOB '[0-9]*' \
+                          AND c.qualifiers->>'pct' NOT GLOB '*[^0-9.]*' \
+                          AND c.qualifiers->>'pct' NOT GLOB '*.*.*' \
+                          AND c.qualifiers->>'pct' NOT GLOB '*.' \
+                         THEN CAST(c.qualifiers->>'pct' AS REAL) END, FALSE \
              FROM evidence_claims c \
              WHERE c.status = 'candidate' AND c.retracted_at IS NULL \
                AND c.predicate IN ('directly_owns', 'owns_equity_in') AND c.object_entity_id IS NOT NULL \
@@ -89,10 +95,10 @@ impl Database {
     ) -> Result<HashMap<String, String>, sqlx::Error> {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT value, entity_id FROM entity_external_ids \
-             WHERE scheme = 'rss_catalog_key' AND value = ANY($1)",
+             WHERE scheme = 'rss_catalog_key' AND value IN (SELECT value FROM json_each($1))",
         )
-        .bind(outlet_ids)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(outlet_ids))
+        .fetch_all(&self.reader)
         .await?;
         Ok(rows.into_iter().collect())
     }
@@ -105,14 +111,15 @@ impl Database {
     ) -> Result<HashMap<String, DominantStream>, sqlx::Error> {
         let rows = sqlx::query_as::<_, StreamRow>(
             "SELECT subject_entity_id AS entity_id, qualifiers->>'period' AS period, \
-                    object_value->>'stream' AS stream, (object_value->>'amount')::bigint AS amount, \
-                    (object_value->>'total_revenue')::bigint AS total \
+                    object_value->>'stream' AS stream, \
+                    CAST(object_value->>'amount' AS INTEGER) AS amount, \
+                    CAST(object_value->>'total_revenue' AS INTEGER) AS total \
              FROM evidence_claims \
              WHERE predicate = 'revenue_share' AND status = 'accepted' AND retracted_at IS NULL \
-               AND subject_entity_id = ANY($1) AND object_value->>'total_revenue' IS NOT NULL",
+               AND subject_entity_id IN (SELECT value FROM json_each($1)) AND object_value->>'total_revenue' IS NOT NULL",
         )
-        .bind(entity_ids)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(entity_ids))
+        .fetch_all(&self.reader)
         .await?;
         Ok(dominant_streams(rows))
     }

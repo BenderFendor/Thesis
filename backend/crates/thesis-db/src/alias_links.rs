@@ -28,8 +28,11 @@ pub struct AliasProfileRow {
     pub normalized_name: String,
     pub is_collective: bool,
     pub observations: i64,
+    #[sqlx(json)]
     pub author_urls: Vec<String>,
+    #[sqlx(json)]
     pub same_as: Vec<String>,
+    #[sqlx(json)]
     pub co_authors: Vec<String>,
 }
 
@@ -65,17 +68,20 @@ impl Database {
         sqlx::query_as(
             "SELECT a.id, a.outlet_scope, a.normalized_name, a.is_collective, \
                 (SELECT COUNT(*) FROM byline_observations o WHERE o.alias_id = a.id) AS observations, \
-                COALESCE((SELECT array_agg(DISTINCT o.author_url) FROM byline_observations o \
-                    WHERE o.alias_id = a.id AND o.author_url IS NOT NULL), '{}') AS author_urls, \
-                COALESCE((SELECT array_agg(DISTINCT s) FROM byline_observations o, \
-                    jsonb_array_elements_text(o.same_as) s WHERE o.alias_id = a.id), '{}') AS same_as, \
-                COALESCE((SELECT array_agg(DISTINCT o2.normalized_name) FROM byline_observations o \
+                (SELECT json_group_array(DISTINCT o.author_url ORDER BY o.author_url) \
+                    FROM byline_observations o \
+                    WHERE o.alias_id = a.id AND o.author_url IS NOT NULL) AS author_urls, \
+                (SELECT json_group_array(DISTINCT s.value ORDER BY s.value) \
+                    FROM byline_observations o, json_each(o.same_as) s \
+                    WHERE o.alias_id = a.id) AS same_as, \
+                (SELECT json_group_array(DISTINCT o2.normalized_name ORDER BY o2.normalized_name) \
+                    FROM byline_observations o \
                     JOIN byline_observations o2 ON o2.article_id = o.article_id \
                         AND o2.alias_id <> o.alias_id \
-                    WHERE o.alias_id = a.id), '{}') AS co_authors \
+                    WHERE o.alias_id = a.id) AS co_authors \
              FROM author_aliases a",
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -106,23 +112,33 @@ impl Database {
         items: &[ReviewItemWrite],
     ) -> Result<u64, sqlx::Error> {
         let mut added = 0;
+        // The transaction holds the only writer connection, so the existence check
+        // and the upsert cannot interleave with another writer.
+        let mut transaction = self.pool.begin().await?;
         for item in items {
-            let inserted: Option<bool> = sqlx::query_scalar(
+            let existed: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM review_items WHERE kind = $1 AND subject_key = $2)",
+            )
+            .bind(kind)
+            .bind(&item.subject_key)
+            .fetch_one(&mut *transaction)
+            .await?;
+            sqlx::query(
                 "INSERT INTO review_items (kind, subject_key, payload, impact) \
                  VALUES ($1, $2, $3, $4) \
                  ON CONFLICT (kind, subject_key) DO UPDATE SET \
                      payload = EXCLUDED.payload, impact = EXCLUDED.impact \
-                     WHERE review_items.status = 'pending' \
-                 RETURNING (xmax = 0)",
+                     WHERE review_items.status = 'pending'",
             )
             .bind(kind)
             .bind(&item.subject_key)
             .bind(Json(&item.payload))
             .bind(item.impact)
-            .fetch_optional(&self.pool)
+            .execute(&mut *transaction)
             .await?;
-            added += u64::from(inserted == Some(true));
+            added += u64::from(!existed);
         }
+        transaction.commit().await?;
         Ok(added)
     }
 
@@ -147,7 +163,7 @@ impl Database {
         .bind(kind)
         .bind(limit)
         .bind(offset)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -163,7 +179,7 @@ impl Database {
     ) -> Result<DecisionOutcome, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         let current: Option<(String, Json<Value>)> =
-            sqlx::query_as("SELECT kind, payload FROM review_items WHERE id = $1 FOR UPDATE")
+            sqlx::query_as("SELECT kind, payload FROM review_items WHERE id = $1")
                 .bind(id)
                 .fetch_optional(&mut *transaction)
                 .await?;
@@ -182,7 +198,7 @@ impl Database {
                 return Ok(DecisionOutcome::InvalidChoice);
             };
             sqlx::query(
-                "UPDATE outlet_qids SET state = 'reviewed', qid = $2, checked_at = now() \
+                "UPDATE outlet_qids SET state = 'reviewed', qid = $2, checked_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
                  WHERE source_name = $1",
             )
             .bind(source_name)
@@ -191,7 +207,7 @@ impl Database {
             .await?;
         }
         sqlx::query(
-            "UPDATE review_items SET status = $2, reviewer = $3, decided_at = now() WHERE id = $1",
+            "UPDATE review_items SET status = $2, reviewer = $3, decided_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') WHERE id = $1",
         )
         .bind(id)
         .bind(status)
@@ -222,13 +238,13 @@ impl Database {
         sqlx::query_as(
             "SELECT kind, status, COUNT(*) FROM review_items GROUP BY kind, status ORDER BY kind, status",
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
     pub async fn alias_link_count(&self) -> Result<i64, sqlx::Error> {
         sqlx::query_scalar("SELECT COUNT(*) FROM alias_links")
-            .fetch_one(&self.pool)
+            .fetch_one(&self.reader)
             .await
     }
 }
@@ -236,7 +252,7 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::{AliasLinkWrite, DecisionOutcome, ReviewItemWrite, ALIAS_LINK_REVIEW};
     use crate::{ArticleUpsert, BylineObservationWrite, Database};
@@ -301,8 +317,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn links_are_stored_once_and_judged_items_are_never_requeued(pool: PgPool) {
-        let database = Database { pool };
+    async fn links_are_stored_once_and_judged_items_are_never_requeued(pool: SqlitePool) {
+        let database = Database::from_pool(pool);
         let (low, high) = two_aliases(&database).await;
         let link = AliasLinkWrite {
             low,
@@ -373,8 +389,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn accepting_an_alias_link_review_creates_the_link(pool: PgPool) {
-        let database = Database { pool };
+    async fn accepting_an_alias_link_review_creates_the_link(pool: SqlitePool) {
+        let database = Database::from_pool(pool);
         let (low, high) = two_aliases(&database).await;
         database
             .queue_review_items(
@@ -401,7 +417,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn accepting_a_qid_match_records_a_proposed_choice_and_refuses_others(pool: PgPool) {
+    async fn accepting_a_qid_match_records_a_proposed_choice_and_refuses_others(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         database
             .store_outlet_qids(&[crate::OutletQidWrite {

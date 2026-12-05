@@ -39,7 +39,7 @@ pub struct QidCounts {
 impl Database {
     pub async fn outlet_qid_rows(&self) -> Result<Vec<OutletQidRow>, sqlx::Error> {
         sqlx::query_as("SELECT source_name, state, qid, checked_at FROM outlet_qids")
-            .fetch_all(&self.pool)
+            .fetch_all(&self.reader)
             .await
     }
 
@@ -51,12 +51,12 @@ impl Database {
         }
         sqlx::query(
             "INSERT INTO outlet_qids AS o (source_name, domain, state, qid, candidates) \
-             SELECT r.source_name, r.domain, r.state, r.qid, r.candidates \
-             FROM jsonb_to_recordset($1::jsonb) AS r(source_name text, domain text, state text, \
-                  qid text, candidates jsonb) \
+             SELECT r.value->>'source_name', r.value->>'domain', r.value->>'state', \
+                 r.value->>'qid', r.value->'candidates' \
+             FROM json_each($1) AS r WHERE TRUE \
              ON CONFLICT (source_name) DO UPDATE SET domain = EXCLUDED.domain, \
                  state = EXCLUDED.state, qid = EXCLUDED.qid, candidates = EXCLUDED.candidates, \
-                 checked_at = now() \
+                 checked_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE o.state <> 'reviewed' AND (o.state <> 'catalog' OR EXCLUDED.state = 'catalog')",
         )
         .bind(Json(rows))
@@ -71,7 +71,7 @@ impl Database {
                     COUNT(*) FILTER (WHERE state = 'ambiguous'), \
                     COUNT(*) FILTER (WHERE state = 'none') FROM outlet_qids",
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.reader)
         .await?;
         Ok(QidCounts {
             total,
@@ -85,7 +85,7 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::OutletQidWrite;
     use crate::Database;
@@ -101,7 +101,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn reviewed_and_catalog_rows_are_protected_and_counts_add_up(pool: PgPool) {
+    async fn reviewed_and_catalog_rows_are_protected_and_counts_add_up(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         database
             .store_outlet_qids(&[

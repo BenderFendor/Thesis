@@ -26,6 +26,7 @@ pub struct BylineBacklogRow {
     pub id: i32,
     pub source: String,
     pub author: Option<String>,
+    #[sqlx(json(nullable))]
     pub authors: Option<Vec<String>>,
 }
 
@@ -47,8 +48,8 @@ impl Database {
         rows: &[BylineObservationWrite],
     ) -> Result<usize, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query("DELETE FROM byline_observations WHERE article_id = ANY($1) AND source = $2")
-            .bind(article_ids)
+        sqlx::query("DELETE FROM byline_observations WHERE article_id IN (SELECT value FROM json_each($1)) AND source = $2")
+            .bind(sqlx::types::Json(article_ids))
             .bind(source)
             .execute(&mut *transaction)
             .await?;
@@ -58,12 +59,15 @@ impl Database {
         }
         sqlx::query(
             "INSERT INTO author_aliases (outlet_scope, normalized_name, display_name, is_collective) \
-             SELECT DISTINCT ON (r.outlet_scope, r.normalized_name) \
-                    r.outlet_scope, r.normalized_name, r.name, r.is_collective \
-             FROM jsonb_to_recordset($1::jsonb) AS r(outlet_scope text, normalized_name text, \
-                  name text, is_collective boolean) \
-             ORDER BY r.outlet_scope, r.normalized_name, r.name \
-             ON CONFLICT (outlet_scope, normalized_name) DO UPDATE SET last_seen = now(), \
+             SELECT outlet_scope, normalized_name, name, is_collective FROM ( \
+                 SELECT r.value->>'outlet_scope' AS outlet_scope, \
+                        r.value->>'normalized_name' AS normalized_name, \
+                        r.value->>'name' AS name, r.value->>'is_collective' AS is_collective, \
+                        ROW_NUMBER() OVER (PARTITION BY r.value->>'outlet_scope', \
+                            r.value->>'normalized_name' ORDER BY r.value->>'name') AS first_name \
+                 FROM json_each($1) AS r) \
+             WHERE first_name = 1 \
+             ON CONFLICT (outlet_scope, normalized_name) DO UPDATE SET last_seen = strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
                  is_collective = EXCLUDED.is_collective",
         )
         .bind(Json(rows))
@@ -72,13 +76,12 @@ impl Database {
         let stored = sqlx::query(
             "INSERT INTO byline_observations (article_id, source, ordinal, raw_text, name, \
                  normalized_name, agency_context, is_collective, author_url, same_as, alias_id) \
-             SELECT r.article_id, $2, r.ordinal, r.raw_text, r.name, r.normalized_name, \
-                    r.agency_context, r.is_collective, r.author_url, r.same_as, a.id \
-             FROM jsonb_to_recordset($1::jsonb) AS r(article_id int, outlet_scope text, ordinal int, \
-                  raw_text text, name text, normalized_name text, agency_context text, \
-                  is_collective boolean, author_url text, same_as jsonb) \
-             JOIN author_aliases a ON a.outlet_scope = r.outlet_scope \
-                  AND a.normalized_name = r.normalized_name",
+             SELECT r.value->>'article_id', $2, r.value->>'ordinal', r.value->>'raw_text', \
+                    r.value->>'name', r.value->>'normalized_name', r.value->>'agency_context', \
+                    r.value->>'is_collective', r.value->>'author_url', r.value->'same_as', a.id \
+             FROM json_each($1) AS r \
+             JOIN author_aliases a ON a.outlet_scope = r.value->>'outlet_scope' \
+                  AND a.normalized_name = r.value->>'normalized_name'",
         )
         .bind(Json(rows))
         .bind(source)
@@ -102,7 +105,7 @@ impl Database {
         )
         .bind(parser_version)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -113,12 +116,12 @@ impl Database {
         parser_version: i32,
     ) -> Result<Vec<i32>, sqlx::Error> {
         sqlx::query_scalar(
-            "SELECT id FROM articles WHERE id = ANY($1) \
+            "SELECT id FROM articles WHERE id IN (SELECT value FROM json_each($1)) \
              AND (bylines_parsed_version IS NULL OR bylines_parsed_version < $2) ORDER BY id",
         )
-        .bind(article_ids)
+        .bind(sqlx::types::Json(article_ids))
         .bind(parser_version)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -129,8 +132,8 @@ impl Database {
         article_ids: &[i32],
         parser_version: i32,
     ) -> Result<(), sqlx::Error> {
-        sqlx::query("UPDATE articles SET bylines_parsed_version = $2 WHERE id = ANY($1)")
-            .bind(article_ids)
+        sqlx::query("UPDATE articles SET bylines_parsed_version = $2 WHERE id IN (SELECT value FROM json_each($1))")
+            .bind(sqlx::types::Json(article_ids))
             .bind(parser_version)
             .execute(&self.pool)
             .await
@@ -140,7 +143,7 @@ impl Database {
     /// Every alias with its normalized name and current collective flag.
     pub async fn alias_collective_flags(&self) -> Result<Vec<(i64, String, bool)>, sqlx::Error> {
         sqlx::query_as("SELECT id, normalized_name, is_collective FROM author_aliases")
-            .fetch_all(&self.pool)
+            .fetch_all(&self.reader)
             .await
     }
 
@@ -150,8 +153,8 @@ impl Database {
         alias_ids: &[i64],
         is_collective: bool,
     ) -> Result<u64, sqlx::Error> {
-        sqlx::query("UPDATE author_aliases SET is_collective = $2 WHERE id = ANY($1)")
-            .bind(alias_ids)
+        sqlx::query("UPDATE author_aliases SET is_collective = $2 WHERE id IN (SELECT value FROM json_each($1))")
+            .bind(sqlx::types::Json(alias_ids))
             .bind(is_collective)
             .execute(&self.pool)
             .await
@@ -162,7 +165,7 @@ impl Database {
     /// article's authors are replaced. Linked reporters are untouched. Returns rows removed.
     pub async fn prune_orphan_aliases(&self) -> Result<u64, sqlx::Error> {
         sqlx::query(
-            "DELETE FROM author_aliases a WHERE a.reporter_id IS NULL \
+            "DELETE FROM author_aliases AS a WHERE a.reporter_id IS NULL \
              AND NOT EXISTS (SELECT 1 FROM byline_observations o WHERE o.alias_id = a.id)",
         )
         .execute(&self.pool)
@@ -177,14 +180,14 @@ impl Database {
                     (SELECT COUNT(DISTINCT article_id) FROM byline_observations) \
                         AS articles_with_observations",
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.reader)
         .await
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::BylineObservationWrite;
     use crate::{ArticleUpsert, Database};
@@ -232,8 +235,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn one_alias_per_outlet_scope_and_replacement_is_idempotent(pool: PgPool) {
-        let database = Database { pool };
+    async fn one_alias_per_outlet_scope_and_replacement_is_idempotent(pool: SqlitePool) {
+        let database = Database::from_pool(pool);
         let first = article(&database, "https://e.org/1").await;
         let second = article(&database, "https://e.org/2").await;
         let rows = vec![
@@ -277,8 +280,8 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn a_reparse_that_marks_a_name_collective_updates_the_existing_alias(pool: PgPool) {
-        let database = Database { pool: pool.clone() };
+    async fn a_reparse_that_marks_a_name_collective_updates_the_existing_alias(pool: SqlitePool) {
+        let database = Database::from_pool(pool.clone());
         let id = article(&database, "https://e.org/placeholder").await;
         let person = observation(id, "The Guardian", 0, "Jane Doe");
         database

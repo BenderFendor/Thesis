@@ -285,11 +285,10 @@ impl Database {
         article_id: i32,
     ) -> Result<SavedArticleCreateResult, LibraryError> {
         let mut transaction = self.pool.begin().await?;
-        let article_exists =
-            sqlx::query_scalar::<_, i32>("SELECT id FROM articles WHERE id = $1 FOR KEY SHARE")
-                .bind(article_id)
-                .fetch_optional(&mut *transaction)
-                .await?;
+        let article_exists = sqlx::query_scalar::<_, i32>("SELECT id FROM articles WHERE id = $1")
+            .bind(article_id)
+            .fetch_optional(&mut *transaction)
+            .await?;
         if article_exists.is_none() {
             transaction.rollback().await?;
             return Err(LibraryError::ArticleNotFound);
@@ -377,11 +376,11 @@ const LIKED_DELETE_QUERY: &str =
 mod tests {
     use crate::Database;
     use chrono::NaiveDate;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     #[sqlx::test(migrations = "./migrations")]
     async fn saved_articles_keep_publication_and_creation_times_through_list_and_detail(
-        pool: PgPool,
+        pool: SqlitePool,
     ) {
         let published = NaiveDate::from_ymd_opt(2026, 10, 19)
             .expect("date")

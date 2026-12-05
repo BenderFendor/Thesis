@@ -32,13 +32,13 @@ impl Database {
         limit: i64,
     ) -> Result<Vec<SearchIndexArticle>, sqlx::Error> {
         sqlx::query_as(
-            "SELECT id::bigint AS id, title, summary, category FROM articles \
-             WHERE id > $1 AND NULLIF(BTRIM(title), '') IS NOT NULL \
-             AND NULLIF(BTRIM(url), '') IS NOT NULL ORDER BY id LIMIT $2",
+            "SELECT id, title, summary, category FROM articles \
+             WHERE id > $1 AND NULLIF(trim(title), '') IS NOT NULL \
+             AND NULLIF(trim(url), '') IS NOT NULL ORDER BY id LIMIT $2",
         )
         .bind(after_id)
         .bind(limit.clamp(1, 5_000))
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -50,35 +50,35 @@ impl Database {
         limit: i64,
     ) -> Result<Vec<SearchIndexArticleWithRevision>, sqlx::Error> {
         sqlx::query_as(
-            "SELECT id::bigint AS id, title, summary, category, \
-             COALESCE(updated_at, created_at, published_at, TIMESTAMP '1970-01-01') AS updated_at \
+            "SELECT id, title, summary, category, \
+             COALESCE(updated_at, created_at, published_at, '1970-01-01 00:00:00') AS updated_at \
              FROM articles WHERE \
-             (COALESCE(updated_at, created_at, published_at, TIMESTAMP '1970-01-01'), id) > ($1, $2) \
-             AND NULLIF(BTRIM(title), '') IS NOT NULL AND NULLIF(BTRIM(url), '') IS NOT NULL \
-             ORDER BY COALESCE(updated_at, created_at, published_at, TIMESTAMP '1970-01-01'), id LIMIT $3",
+             (COALESCE(updated_at, created_at, published_at, '1970-01-01 00:00:00'), id) > ($1, $2) \
+             AND NULLIF(trim(title), '') IS NOT NULL AND NULLIF(trim(url), '') IS NOT NULL \
+             ORDER BY COALESCE(updated_at, created_at, published_at, '1970-01-01 00:00:00'), id LIMIT $3",
         )
         .bind(updated_after)
         .bind(after_id)
         .bind(limit.clamp(1, 5_000))
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use crate::Database;
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
-    async fn lexical_pages_include_unembedded_articles_without_duplicates(pool: PgPool) {
+    async fn lexical_pages_include_unembedded_articles_without_duplicates(pool: SqlitePool) {
         sqlx::query(
             "INSERT INTO articles (id, title, source, published_at, url, summary, category, embedding_generated) VALUES \
-             (10, 'First climate story', 'Fixture', '2026-10-01', 'https://example.org/10', 'Carbon policy', 'science', false), \
-             (20, 'Second climate story', 'Fixture', '2026-10-02', 'https://example.org/20', NULL, NULL, true), \
-             (30, '  ', 'Fixture', '2026-10-03', 'https://example.org/30', NULL, NULL, false), \
-             (40, 'Missing URL', 'Fixture', '2026-10-04', '', NULL, NULL, false)",
+             (10, 'First climate story', 'Fixture', '2026-10-01 00:00:00.000000', 'https://example.org/10', 'Carbon policy', 'science', false), \
+             (20, 'Second climate story', 'Fixture', '2026-10-02 00:00:00.000000', 'https://example.org/20', NULL, NULL, true), \
+             (30, '  ', 'Fixture', '2026-10-03 00:00:00.000000', 'https://example.org/30', NULL, NULL, false), \
+             (40, 'Missing URL', 'Fixture', '2026-10-04 00:00:00.000000', '', NULL, NULL, false)",
         )
         .execute(&pool)
         .await
@@ -100,11 +100,11 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
-    async fn revision_cursor_pages_ties_and_finds_edits_to_existing_articles(pool: PgPool) {
+    async fn revision_cursor_pages_ties_and_finds_edits_to_existing_articles(pool: SqlitePool) {
         sqlx::query(
             "INSERT INTO articles (id, title, source, published_at, url, updated_at) VALUES \
-             (10, 'Original', 'Fixture', '2026-10-01', 'https://example.org/10', '2026-10-01'), \
-             (20, 'Other', 'Fixture', '2026-10-01', 'https://example.org/20', '2026-10-01')",
+             (10, 'Original', 'Fixture', '2026-10-01 00:00:00.000000', 'https://example.org/10', '2026-10-01 00:00:00.000000'), \
+             (20, 'Other', 'Fixture', '2026-10-01 00:00:00.000000', 'https://example.org/20', '2026-10-01 00:00:00.000000')",
         )
         .execute(&pool)
         .await
@@ -123,7 +123,7 @@ mod tests {
             .await
             .expect("tie");
         assert_eq!(next[0].id, 20);
-        sqlx::query("UPDATE articles SET title='Corrected', updated_at='2026-10-02' WHERE id=10")
+        sqlx::query("UPDATE articles SET title='Corrected', updated_at='2026-10-02 00:00:00.000000' WHERE id=10")
             .execute(&pool)
             .await
             .expect("edit old article");

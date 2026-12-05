@@ -35,16 +35,14 @@ pub struct WikiIndexJob {
 
 impl Database {
     /// Return an existing active identical request or enqueue it atomically.
-    /// `None` means the shared 64-job admission limit has been reached.
+    /// `None` means the shared 64-job admission limit has been reached. The
+    /// transaction holds the only writer connection, so admission cannot race.
     pub async fn enqueue_wiki_index_job(
         &self,
         kind: WikiIndexKind,
         request: Value,
     ) -> Result<Option<i64>, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtext('scoop.wiki_index_queue'))")
-            .execute(&mut *transaction)
-            .await?;
         let existing: Option<i64> = sqlx::query_scalar(
             "SELECT q.job_id FROM wiki_index_jobs q JOIN job_runs r ON r.id=q.job_id \
              WHERE q.kind=$1 AND q.request_json=$2 \
@@ -91,14 +89,15 @@ impl Database {
             "SELECT q.job_id,q.kind,q.request_json FROM wiki_index_jobs q \
              JOIN job_runs r ON r.id=q.job_id \
              WHERE r.status='queued' OR (r.status='failed' AND r.retryable) \
-             ORDER BY q.job_id LIMIT 1 FOR UPDATE OF r SKIP LOCKED",
+             ORDER BY q.job_id LIMIT 1",
         )
         .fetch_optional(&mut *transaction)
         .await?;
         if let Some(job) = &job {
             sqlx::query(
-                "UPDATE job_runs SET status='running',started_at=now(),finished_at=NULL, \
-                 counts='{}'::jsonb,detail=NULL,retryable=FALSE WHERE id=$1",
+                "UPDATE job_runs SET status='running', \
+                 started_at=strftime('%Y-%m-%d %H:%M:%f000', 'now'),finished_at=NULL, \
+                 counts='{}',detail=NULL,retryable=FALSE WHERE id=$1",
             )
             .bind(job.job_id)
             .execute(&mut *transaction)
@@ -116,7 +115,7 @@ impl Database {
              ORDER BY r.id DESC LIMIT $1",
         )
         .bind(limit.clamp(1, 200))
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -127,7 +126,7 @@ impl Database {
              FROM job_runs r JOIN wiki_index_jobs q ON q.job_id=r.id WHERE r.id=$1",
         )
         .bind(id)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 }
@@ -139,7 +138,7 @@ mod tests {
     use serde_json::json;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn duplicate_admission_claim_and_restart_preserve_pending_work(pool: sqlx::PgPool) {
+    async fn duplicate_admission_claim_and_restart_preserve_pending_work(pool: sqlx::SqlitePool) {
         let database = Database::from_pool(pool);
         let request = json!({"source_name":"Example"});
         let first = database
@@ -216,7 +215,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn admission_limit_still_returns_an_existing_job(pool: sqlx::PgPool) {
+    async fn admission_limit_still_returns_an_existing_job(pool: sqlx::SqlitePool) {
         let database = Database::from_pool(pool);
         let mut first = None;
         for index in 0..64 {

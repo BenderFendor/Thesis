@@ -325,15 +325,15 @@ async fn shutdown_signal() {
     }
 }
 
-/// Apply the SQLx schema migrations, the only schema authority now that Alembic
-/// runtime migrations are disabled. Safe to re-run: an up-to-date schema is a no-op.
+/// Apply the SQLx schema migrations, the only schema authority. Safe to re-run: an
+/// up-to-date schema is a no-op.
 async fn run_migration() -> Result<(), Box<dyn std::error::Error>> {
     let config = RuntimeConfig::from_env()?;
     let database = Database::connect(config.database_url.as_str()).await?;
     let report = database.migrate().await?;
     println!(
-        "schema ready: source={:?} latest_version={} alembic_handoff_revision={}",
-        report.source, report.latest_version, report.alembic_handoff_revision
+        "schema ready: source={:?} latest_version={}",
+        report.source, report.latest_version
     );
     Ok(())
 }

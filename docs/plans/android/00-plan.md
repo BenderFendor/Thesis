@@ -83,7 +83,7 @@ Decision: SQLite through SQLx 0.8 in WAL mode with one writer connection.
 | `$1` | unchanged: `sqlx-sqlite` 0.8.6 binds `$NNN` by number. A number above the bound-value count binds NULL silently, so tests must cover each query |
 | `= ANY($1)` with an array | `IN (SELECT value FROM json_each(?1))` with a JSON array |
 | `jsonb`, `text[]` | `TEXT` holding JSON; query with `json_extract`, `json_each` |
-| `timestamptz` | `TEXT`, RFC 3339 UTC. Bind times from Rust; no `NOW()` in SQL |
+| `timestamp`, `timestamptz` | `TEXT` `YYYY-MM-DD HH:MM:SS.ffffff` in UTC, checked by `GLOB`; the vendored `sqlx-sqlite` writes chrono values that way, SQL writes `strftime('%Y-%m-%d %H:%M:%f000', 'now')` (`backend/vendor/README.md`) |
 | `bytea` | `BLOB` (embeddings already decode in Rust) |
 | `boolean` | `INTEGER` 0/1 (SQLx maps `bool`) |
 | `serial`, `bigserial` | `INTEGER PRIMARY KEY` |
@@ -107,16 +107,19 @@ Decision: SQLite through SQLx 0.8 in WAL mode with one writer connection.
 Each phase ends with `scripts/self-test` green for what it touches.
 
 1. Engine decision. Done: `tools/db-engine-bench`, results above.
-2. SQLite schema and converter. Done: `migrations-sqlite/202612040001_sqlite_baseline.sql`
+2. SQLite schema and converter. Done: `thesis-db/migrations/202612040001_sqlite_baseline.sql`
    from `tools/pg-schema-to-sqlite.py`, and `tools/pg-to-sqlite`.
    - Generate the SQLite baseline from the migrated PostgreSQL schema with a
      deterministic translator, review it by hand, and commit it as the new
      migration set.
    - `tools/pg-to-sqlite`: copy an existing database table by table; verify row
      counts and spot-check values.
-3. `thesis-db` port. Switch the pool type, split reader and writer pools, rewrite
-   queries by the dialect rules, replace advisory locks. Test databases become
-   temporary files; `scripts/with-test-postgres` retires.
+3. `thesis-db` port. Done: SQLite pools (one writer, eight read-only readers),
+   queries by the dialect rules, in-process lease locks, FTS5 search
+   (`thesis-db/src/fts.rs`), temporary-file test databases, `tools/sql-check.py`.
+   `scripts/runlocal-database` replaces the PostgreSQL launchers and imports an
+   earlier PostgreSQL database once. Every route was compared with the PostgreSQL
+   server on copies of the same data (`docs/agents/traces/android-sqlite.md`).
 4. Server library, LLM feature gate and performance profile.
    - `thesis-server` gains `lib.rs` with `run`; `main.rs` stays a thin binary.
    - Cargo feature `llm` (default on for desktop) gates the `providers/` LLM
@@ -134,9 +137,6 @@ Each phase ends with `scripts/self-test` green for what it touches.
 
 ## Risks
 
-- `runlocal.sh` and the self-test gate assume PostgreSQL; both change in phase 3.
-- Evidence replay creates disposable PostgreSQL databases; it moves to temporary
-  SQLite files in phase 3.
 - Benchmarks ran on an x86 workstation. Repeat `tools/db-engine-bench` on the
   phone once the app builds for Android.
 - Android may stop the in-process server in the background; refresh must run from

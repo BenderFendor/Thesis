@@ -1083,3 +1083,17 @@ The pre-migration check required the applied history to equal the full migration
 migration could ever be applied to an existing database. Fixed 2026-10-02 in `thesis-db/src/lib.rs`:
 the pre-check accepts a known prefix, and `MigrationsPending` is reported separately from a real
 mismatch. The server now also migrates at startup. A new migration needs no extra step.
+
+## `thesis-server` refuses `THESIS_RUST_DATABASE_URL=postgresql://...`
+
+Since the SQLite port (2026-12-04) the server takes only a SQLite file path or a `sqlite:` URL
+and exits with "database URL must be a sqlite: URL or a SQLite file path". Remove the PostgreSQL
+URL from the environment or `backend/.env`; `./runlocal.sh` then uses
+`SCOOP_DATA_DIR/thesis.sqlite` and copies the earlier PostgreSQL database into it once.
+
+## `/news/country/{code}` returned 500 on the PostgreSQL backend
+
+`country article query failed: ... DateTime<Utc> (TIMESTAMPTZ) is not compatible with SQL type
+TIMESTAMP`: the handler decoded `articles.published_at` (a naive `TIMESTAMP`) as a zoned time.
+The SQLite backend stores both kinds in one form and decodes either, so the route works there
+(692 US articles on the 2026-12-04 local data). Found by the phase 3 parity run.

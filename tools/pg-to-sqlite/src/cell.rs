@@ -3,7 +3,7 @@
 //! Timestamps are re-encoded exactly as `sqlx-sqlite` 0.8.6 encodes chrono values,
 //! so rows the app writes later compare equal to copied rows.
 
-use chrono::{DateTime, NaiveDateTime, SecondsFormat, Utc};
+use chrono::{DateTime, NaiveDateTime};
 use serde_json::Value;
 
 #[derive(Debug, PartialEq)]
@@ -74,19 +74,19 @@ fn decode_bytea(hex: &str) -> Result<Vec<u8>, String> {
         .collect()
 }
 
-/// `timestamptz` as RFC 3339 UTC with `+00:00`, as `sqlx-sqlite` encodes `DateTime<Utc>`.
+/// `timestamptz` in UTC as `YYYY-MM-DD HH:MM:SS.ffffff`, the form the patched `sqlx-sqlite`
+/// (`backend/vendor/README.md`) encodes `DateTime<Utc>` in; microseconds are kept.
 fn zoned(raw: &str) -> Result<String, String> {
     let parsed = DateTime::parse_from_rfc3339(raw).map_err(|error| format!("{raw}: {error}"))?;
-    Ok(parsed
-        .with_timezone(&Utc)
-        .to_rfc3339_opts(SecondsFormat::AutoSi, false))
+    Ok(parsed.naive_utc().format("%F %T%.6f").to_string())
 }
 
-/// `timestamp` as `YYYY-MM-DD HH:MM:SS[.f]`, as `sqlx-sqlite` encodes `NaiveDateTime`.
+/// `timestamp` as `YYYY-MM-DD HH:MM:SS.ffffff`, as the patched `sqlx-sqlite` encodes
+/// `NaiveDateTime`; microseconds are kept.
 fn naive(raw: &str) -> Result<String, String> {
     let parsed = NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S%.f")
         .map_err(|error| format!("{raw}: {error}"))?;
-    Ok(parsed.format("%F %T%.f").to_string())
+    Ok(parsed.format("%F %T%.6f").to_string())
 }
 
 #[cfg(test)]
@@ -96,21 +96,16 @@ mod tests {
 
     #[test]
     fn timestamps_match_sqlx_sqlite_encoding() {
-        let zoned_value = "2026-12-04T15:04:05.25+00:00"
-            .parse::<DateTime<Utc>>()
-            .unwrap();
         assert_eq!(
             convert(
                 "timestamp with time zone",
                 &json!("2026-12-04T10:04:05.25-05:00")
             ),
-            Ok(Cell::Text(
-                zoned_value.to_rfc3339_opts(SecondsFormat::AutoSi, false)
-            ))
+            Ok(Cell::Text("2026-12-04 15:04:05.250000".to_owned()))
         );
         assert_eq!(
             convert("timestamp without time zone", &json!("2026-12-04T10:04:05")),
-            Ok(Cell::Text("2026-12-04 10:04:05".to_owned()))
+            Ok(Cell::Text("2026-12-04 10:04:05.000000".to_owned()))
         );
         assert_eq!(
             convert(
@@ -118,6 +113,15 @@ mod tests {
                 &json!("2026-12-04T10:04:05.123456")
             ),
             Ok(Cell::Text("2026-12-04 10:04:05.123456".to_owned()))
+        );
+    }
+
+    #[test]
+    fn jsonb_numbers_keep_their_text() {
+        let value: Value = serde_json::from_str(r#"{"pct": 1.8800000000000001}"#).unwrap();
+        assert_eq!(
+            convert("jsonb", &value),
+            Ok(Cell::Text(r#"{"pct":1.8800000000000001}"#.to_owned()))
         );
     }
 

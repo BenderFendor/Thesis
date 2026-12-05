@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::Value;
 use sqlx::types::Json;
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
 
 use crate::{empty_json_array, Database};
 
@@ -13,7 +13,9 @@ pub struct WikiSourceMetadataRecord {
     pub credibility_score: Option<f64>,
     pub is_state_media: Option<bool>,
     pub source_type: Option<String>,
+    #[sqlx(json(nullable))]
     pub geographic_focus: Option<Vec<String>>,
+    #[sqlx(json(nullable))]
     pub topic_focus: Option<Vec<String>>,
     pub is_paywalled: Option<bool>,
     pub research_sources: Option<Json<Value>>,
@@ -94,6 +96,7 @@ pub struct WikiReporterDossierRecord {
     pub normalized_name: Option<String>,
     pub bio: Option<String>,
     pub career_history: Option<Json<Value>>,
+    #[sqlx(json(nullable))]
     pub topics: Option<Vec<String>>,
     pub education: Option<Json<Value>>,
     pub political_leaning: Option<String>,
@@ -130,6 +133,7 @@ struct WikiReporterCardRow {
     name: String,
     normalized_name: Option<String>,
     bio: Option<String>,
+    #[sqlx(json(nullable))]
     topics: Option<Vec<String>>,
     political_leaning: Option<String>,
     leaning_confidence: Option<String>,
@@ -195,7 +199,7 @@ impl Database {
                 geographic_focus, topic_focus, is_paywalled, research_sources \
              FROM source_metadata",
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -207,7 +211,7 @@ impl Database {
                 empirical_basis, scored_by, last_scored_at \
              FROM source_analysis_scores",
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -222,7 +226,7 @@ impl Database {
                      FROM wiki_index_status WHERE entity_type = $1",
                 )
                 .bind(entity_type)
-                .fetch_all(&self.pool)
+                .fetch_all(&self.reader)
                 .await
             }
             None => {
@@ -230,7 +234,7 @@ impl Database {
                     "SELECT entity_type, entity_name, status, last_indexed_at \
                      FROM wiki_index_status",
                 )
-                .fetch_all(&self.pool)
+                .fetch_all(&self.reader)
                 .await
             }
         }
@@ -242,7 +246,7 @@ impl Database {
         limit: i64,
     ) -> Result<Vec<WikiReporterCardRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiReporterCardRow>(
-            "SELECT r.id::bigint AS id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
+            "SELECT r.id AS id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
                 r.leaning_confidence, r.article_count, r.wikipedia_url, r.canonical_name, \
                 r.match_status, r.research_confidence \
              FROM reporters r \
@@ -256,7 +260,7 @@ impl Database {
         )
         .bind(source_name)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
         .map(|rows| rows.into_iter().map(Into::into).collect())
     }
@@ -269,15 +273,16 @@ impl Database {
         limit: i64,
         offset: i64,
     ) -> Result<Vec<WikiReporterCardRecord>, sqlx::Error> {
-        let mut query = QueryBuilder::<Postgres>::new(
-            "SELECT r.id::bigint AS id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
+        let mut query = QueryBuilder::<Sqlite>::new(
+            "SELECT r.id AS id, r.name, r.normalized_name, r.bio, r.topics, r.political_leaning, \
                 r.leaning_confidence, r.article_count, r.wikipedia_url, r.canonical_name, \
                 r.match_status, r.research_confidence \
              FROM reporters r WHERE r.retirement_reason IS NULL",
         );
+        // SQLite LIKE ignores case for ASCII letters only (PostgreSQL ILIKE: every letter).
         if let Some(search) = search.filter(|value| !value.is_empty()) {
             query
-                .push(" AND r.name ILIKE ")
+                .push(" AND r.name LIKE ")
                 .push_bind(format!("%{search}%"));
         }
         if let Some(source) = source.filter(|value| !value.is_empty()) {
@@ -294,9 +299,9 @@ impl Database {
                     WHERE a.source = ",
                 )
                 .push_bind(source)
-                .push(" ) OR CAST(r.career_history AS TEXT) ILIKE ")
+                .push(" ) OR CAST(r.career_history AS TEXT) LIKE ")
                 .push_bind(format!("%{escaped_source}%"))
-                .push(" ESCAPE E'\\\\')");
+                .push(" ESCAPE '\\')");
         }
         if let Some(leaning) = leaning.filter(|value| !value.is_empty()) {
             query.push(" AND r.political_leaning = ").push_bind(leaning);
@@ -309,7 +314,7 @@ impl Database {
 
         query
             .build_query_as::<WikiReporterCardRow>()
-            .fetch_all(&self.pool)
+            .fetch_all(&self.reader)
             .await
             .map(|rows| rows.into_iter().map(Into::into).collect())
     }
@@ -324,7 +329,7 @@ impl Database {
             return Ok(None);
         };
         let articles = sqlx::query_as::<_, WikiReporterArticleRecord>(
-            "SELECT a.id::bigint AS id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
+            "SELECT a.id AS id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
              FROM articles a \
              JOIN article_authors aa ON aa.article_id = a.id \
              WHERE aa.reporter_id = $1 \
@@ -346,7 +351,7 @@ impl Database {
             return Ok(None);
         };
         let Some(reporter) = sqlx::query_as::<_, WikiReporterDossierRecord>(
-            "SELECT id::bigint AS id, name, normalized_name, bio, career_history, topics, education, \
+            "SELECT id AS id, name, normalized_name, bio, career_history, topics, education, \
                 political_leaning, leaning_confidence, leaning_sources, twitter_handle, \
                 linkedin_url, wikipedia_url, wikidata_qid, wikidata_url, canonical_name, \
                 match_status, overview, dossier_sections, citations, search_links, \
@@ -363,7 +368,7 @@ impl Database {
             return Ok(None);
         };
         let recent_articles = sqlx::query_as::<_, WikiReporterArticleRecord>(
-            "SELECT a.id::bigint AS id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
+            "SELECT a.id AS id, a.title, a.source, a.published_at, a.url, a.category, a.image_url \
              FROM articles a \
              JOIN article_authors aa ON aa.article_id = a.id \
              WHERE aa.reporter_id = $1 \
@@ -380,10 +385,10 @@ impl Database {
 
     async fn resolve_reporter_id(&self, reporter_id: i64) -> Result<Option<i64>, sqlx::Error> {
         let Some(mut reporter) = sqlx::query_as::<_, ReporterMergeRow>(
-            "SELECT id::bigint AS id, merged_into::bigint AS merged_into, retirement_reason FROM reporters WHERE id = $1",
+            "SELECT id AS id, merged_into AS merged_into, retirement_reason FROM reporters WHERE id = $1",
         )
         .bind(reporter_id)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await?
         else {
             return Ok(None);
@@ -394,10 +399,10 @@ impl Database {
                 break;
             };
             let Some(next) = sqlx::query_as::<_, ReporterMergeRow>(
-                "SELECT id::bigint AS id, merged_into::bigint AS merged_into, retirement_reason FROM reporters WHERE id = $1",
+                "SELECT id AS id, merged_into AS merged_into, retirement_reason FROM reporters WHERE id = $1",
             )
             .bind(next_id)
-            .fetch_optional(&self.pool)
+            .fetch_optional(&self.reader)
             .await?
             else {
                 break;
@@ -416,13 +421,13 @@ impl Database {
         offset: i64,
     ) -> Result<Vec<WikiOrganizationRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiOrganizationRecord>(
-            "SELECT id::bigint AS id, name, org_type, funding_type, media_bias_rating, factual_reporting, \
-                parent_org_id::bigint AS parent_org_id, wikipedia_url, research_confidence \
+            "SELECT id AS id, name, org_type, funding_type, media_bias_rating, factual_reporting, \
+                parent_org_id AS parent_org_id, wikipedia_url, research_confidence \
              FROM organizations ORDER BY name LIMIT $1 OFFSET $2",
         )
         .bind(limit)
         .bind(offset)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 }
@@ -631,9 +636,9 @@ impl Database {
             .collect::<Vec<_>>();
         let metadata_rows = sqlx::query_as::<_, FundingBiasMetadataRow>(
             "SELECT source_name, funding_type, political_bias FROM source_metadata \
-             WHERE source_name = ANY($1)",
+             WHERE source_name IN (SELECT value FROM json_each($1))",
         )
-        .bind(&source_names)
+        .bind(sqlx::types::Json(&source_names))
         .fetch_all(&self.pool)
         .await?;
         let metadata = metadata_rows
@@ -647,9 +652,9 @@ impl Database {
             .collect::<Vec<_>>();
         let external_ids = sqlx::query_as::<_, FundingBiasExternalIdRow>(
             "SELECT value, entity_id FROM entity_external_ids \
-             WHERE scheme = 'rss_catalog_key' AND value = ANY($1)",
+             WHERE scheme = 'rss_catalog_key' AND value IN (SELECT value FROM json_each($1))",
         )
-        .bind(&outlet_ids)
+        .bind(sqlx::types::Json(&outlet_ids))
         .fetch_all(&self.pool)
         .await?;
         let entity_ids_by_outlet = external_ids
@@ -668,12 +673,12 @@ impl Database {
         } else {
             sqlx::query_as::<_, FundingBiasClaimRow>(
                 "SELECT id, subject_entity_id, predicate, object_value, recorded_at \
-                 FROM evidence_claims WHERE subject_entity_id = ANY($1) \
+                 FROM evidence_claims WHERE subject_entity_id IN (SELECT value FROM json_each($1)) \
                    AND predicate IN ('funding_type', 'bias_rating') \
                    AND status = 'accepted' AND retracted_at IS NULL \
                  ORDER BY recorded_at, id",
             )
-            .bind(&subject_ids)
+            .bind(sqlx::types::Json(&subject_ids))
             .fetch_all(&self.pool)
             .await?
         };
@@ -764,6 +769,7 @@ impl Database {
 pub struct WikiSourceReporterSummaryRecord {
     pub id: i64,
     pub name: String,
+    #[sqlx(json(nullable))]
     pub topics: Option<Vec<String>>,
     pub political_leaning: Option<String>,
     pub article_count: Option<i32>,
@@ -815,6 +821,7 @@ pub struct WikiSourceClaimWithEvidence {
 #[derive(Clone, Debug, FromRow)]
 pub struct WikiSourceLedgerArticleRecord {
     pub author: Option<String>,
+    #[sqlx(json(nullable))]
     pub authors: Option<Vec<String>>,
     pub paywall_status: Option<String>,
 }
@@ -838,10 +845,12 @@ impl Database {
         &self,
         source_names: &[String],
     ) -> Result<i64, sqlx::Error> {
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*)::BIGINT FROM articles WHERE source = ANY($1)")
-            .bind(source_names.to_vec())
-            .fetch_one(&self.pool)
-            .await
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM articles WHERE source IN (SELECT value FROM json_each($1))",
+        )
+        .bind(sqlx::types::Json(source_names.to_vec()))
+        .fetch_one(&self.pool)
+        .await
     }
 
     pub async fn wiki_source_reporter_summaries(
@@ -854,10 +863,10 @@ impl Database {
              FROM reporters r \
              JOIN article_authors aa ON aa.reporter_id = r.id \
              JOIN articles a ON a.id = aa.article_id \
-             WHERE a.source = ANY($1) AND r.retirement_reason IS NULL \
+             WHERE a.source IN (SELECT value FROM json_each($1)) AND r.retirement_reason IS NULL \
              LIMIT $2",
         )
-        .bind(source_names.to_vec())
+        .bind(sqlx::types::Json(source_names.to_vec()))
         .bind(limit)
         .fetch_all(&self.pool)
         .await
@@ -868,7 +877,7 @@ impl Database {
         normalized_name: &str,
     ) -> Result<Option<WikiSourceOrganizationRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiSourceOrganizationRecord>(
-            "SELECT id::bigint AS id, name, org_type, funding_type, funding_sources, major_advertisers, \
+            "SELECT id AS id, name, org_type, funding_type, funding_sources, major_advertisers, \
                 ein, annual_revenue, media_bias_rating, factual_reporting, wikipedia_url, \
                 research_confidence \
              FROM organizations WHERE normalized_name = $1",
@@ -883,12 +892,12 @@ impl Database {
         source_names: &[String],
     ) -> Result<Vec<WikiSourceClaimWithEvidence>, sqlx::Error> {
         let claims = sqlx::query_as::<_, WikiSourceClaimRecord>(
-            "SELECT id::bigint AS id, claim_type, claim_kind, claim_value, confidence, parser_version, \
+            "SELECT id AS id, claim_type, claim_kind, claim_value, confidence, parser_version, \
                 valid_from, valid_to \
              FROM source_claims \
-             WHERE source_name = ANY($1) AND is_current = TRUE",
+             WHERE source_name IN (SELECT value FROM json_each($1)) AND is_current = TRUE",
         )
-        .bind(source_names.to_vec())
+        .bind(sqlx::types::Json(source_names.to_vec()))
         .fetch_all(&self.pool)
         .await?;
         let mut results = Vec::with_capacity(claims.len());
@@ -910,34 +919,34 @@ impl Database {
         source_names: &[String],
     ) -> Result<WikiSourceLedgerData, sqlx::Error> {
         let articles = sqlx::query_as::<_, WikiSourceLedgerArticleRecord>(
-            "SELECT author, authors, paywall_status FROM articles WHERE source = ANY($1)",
+            "SELECT author, authors, paywall_status FROM articles WHERE source IN (SELECT value FROM json_each($1))",
         )
-        .bind(source_names.to_vec())
+        .bind(sqlx::types::Json(source_names.to_vec()))
         .fetch_all(&self.pool)
         .await?;
         let correction_count = sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(*)::BIGINT FROM corrections WHERE source = ANY($1)",
+            "SELECT COUNT(*) FROM corrections WHERE source IN (SELECT value FROM json_each($1))",
         )
-        .bind(source_names.to_vec())
+        .bind(sqlx::types::Json(source_names.to_vec()))
         .fetch_one(&self.pool)
         .await?;
         let original_count = sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(*)::BIGINT \
+            "SELECT COUNT(*) \
              FROM story_clusters sc \
              JOIN articles a ON a.id = sc.earliest_article_id \
-             WHERE a.source = ANY($1)",
+             WHERE a.source IN (SELECT value FROM json_each($1))",
         )
-        .bind(source_names.to_vec())
+        .bind(sqlx::types::Json(source_names.to_vec()))
         .fetch_one(&self.pool)
         .await?;
         let relation_counts = sqlx::query_as::<_, WikiSourceLedgerRelationCount>(
-            "SELECT edge.relation, COUNT(edge.id)::BIGINT AS count \
+            "SELECT edge.relation, COUNT(edge.id) AS count \
              FROM article_edges edge \
              JOIN articles target_article ON edge.to_article_id = target_article.id \
-             WHERE target_article.source = ANY($1) \
+             WHERE target_article.source IN (SELECT value FROM json_each($1)) \
              GROUP BY edge.relation",
         )
-        .bind(source_names.to_vec())
+        .bind(sqlx::types::Json(source_names.to_vec()))
         .fetch_all(&self.pool)
         .await?;
         Ok(WikiSourceLedgerData {
@@ -964,7 +973,7 @@ impl Database {
     ) -> Result<Vec<WikiReporterBylineSummaryRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiReporterBylineSummaryRecord>(
             "SELECT a.source, MIN(a.published_at) AS first_published_at, \
-                    MAX(a.published_at) AS last_published_at, COUNT(a.id)::bigint AS article_count \
+                    MAX(a.published_at) AS last_published_at, COUNT(a.id) AS article_count \
              FROM article_authors aa \
              JOIN articles a ON a.id = aa.article_id \
              WHERE aa.reporter_id = $1 AND a.source IS NOT NULL \
@@ -1006,7 +1015,7 @@ pub struct SourceCatalogPromotion {
 }
 
 async fn list_promoted_sources(
-    pool: &PgPool,
+    pool: &SqlitePool,
 ) -> Result<Vec<PersistedSourceCatalogRecord>, sqlx::Error> {
     sqlx::query_as::<_, PersistedSourceCatalogRecord>(
         "SELECT id, name, url, category, country, source_type, funding_type, bias_rating, \
@@ -1018,7 +1027,7 @@ async fn list_promoted_sources(
 }
 
 async fn promote_source(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source: &SourceCatalogPromotion,
 ) -> Result<bool, sqlx::Error> {
     let inserted_id = sqlx::query_scalar::<_, i64>(
@@ -1142,14 +1151,15 @@ impl Database {
             .unwrap_or(domain);
         let gdelt = sqlx::query_as::<_, WikiGdeltCredibilityStats>(
             "SELECT \
-                 (SELECT COUNT(DISTINCT actor1_name)::bigint FROM gdelt_events WHERE source = $1) \
+                 (SELECT COUNT(DISTINCT actor1_name) FROM gdelt_events WHERE source = $1) \
                      AS distinct_actor_names, \
-                 (SELECT COUNT(DISTINCT actor1_country)::bigint FROM gdelt_events WHERE source = $1) \
+                 (SELECT COUNT(DISTINCT actor1_country) FROM gdelt_events WHERE source = $1) \
                      AS distinct_actor_countries, \
-                 (SELECT COUNT(*)::bigint FROM gdelt_events WHERE source = $1) AS event_count, \
+                 (SELECT COUNT(*) FROM gdelt_events WHERE source = $1) AS event_count, \
                  (SELECT AVG(tone) FROM gdelt_events WHERE source = $1) AS source_avg_tone, \
                  (SELECT AVG(tone) FROM gdelt_events) AS global_avg_tone, \
-                 (SELECT STDDEV_POP(tone) FROM gdelt_events) AS global_stddev_tone, \
+                 (SELECT AVG(tone * tone) - AVG(tone) * AVG(tone) FROM gdelt_events) \
+                     AS global_stddev_tone, \
                  (SELECT AVG(goldstein_scale) FROM gdelt_events WHERE source = $1) \
                      AS source_avg_goldstein, \
                  (SELECT AVG(goldstein_scale) FROM gdelt_events) AS global_avg_goldstein",
@@ -1157,6 +1167,14 @@ impl Database {
         .bind(gdelt_source)
         .fetch_one(&self.pool)
         .await?;
+        // SQLite has no standard deviation aggregate (the bundled build has no math
+        // functions either): the query returns the population variance.
+        let gdelt = WikiGdeltCredibilityStats {
+            global_stddev_tone: gdelt
+                .global_stddev_tone
+                .map(|variance| variance.max(0.0).sqrt()),
+            ..gdelt
+        };
         Ok(Some(WikiSourceCredibilityData {
             metadata,
             organization,
@@ -1204,7 +1222,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn list_queries_decode_the_integer_keys_of_the_legacy_schema(pool: PgPool) {
+    async fn list_queries_decode_the_integer_keys_of_the_legacy_schema(pool: SqlitePool) {
         sqlx::query("INSERT INTO reporters (name, is_collective) VALUES ('Ada Writer', FALSE)")
             .execute(&pool)
             .await
@@ -1213,7 +1231,7 @@ mod tests {
             .execute(&pool)
             .await
             .expect("insert organization");
-        let database = crate::Database { pool };
+        let database = crate::Database::from_pool(pool);
 
         let reporters = database
             .wiki_reporters(None, None, None, 10, 0)
@@ -1230,20 +1248,21 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn source_catalog_promotions_are_exact_name_unique_and_ordered(pool: PgPool) {
+    async fn source_catalog_promotions_are_exact_name_unique_and_ordered(pool: SqlitePool) {
         sqlx::query(
             "CREATE TABLE source_catalog (\
-                id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \
-                name TEXT COLLATE \"C\" NOT NULL UNIQUE, url TEXT NOT NULL, category TEXT NOT NULL, \
+                id INTEGER PRIMARY KEY, \
+                name TEXT NOT NULL UNIQUE, url TEXT NOT NULL, category TEXT NOT NULL, \
                 country TEXT NOT NULL, source_type TEXT NOT NULL, funding_type TEXT NOT NULL, \
                 bias_rating TEXT NOT NULL, ownership_label TEXT NOT NULL, \
-                factual_reporting TEXT NOT NULL, is_paywalled BOOLEAN NOT NULL DEFAULT FALSE, \
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+                factual_reporting TEXT NOT NULL, is_paywalled INTEGER NOT NULL DEFAULT 0, \
+                created_at TEXT NOT NULL \
+                    DEFAULT (strftime('%Y-%m-%d %H:%M:%f000', 'now')))",
         )
         .execute(&pool)
         .await
         .expect("create isolated source catalog");
-        let database = crate::Database { pool };
+        let database = crate::Database::from_pool(pool);
 
         let shared_url = "https://same.example/";
         assert!(database
@@ -1382,6 +1401,7 @@ pub struct WikiReporterResearchRecord {
     pub normalized_name: Option<String>,
     pub bio: Option<String>,
     pub career_history: Option<Json<Value>>,
+    #[sqlx(json(nullable))]
     pub topics: Option<Vec<String>>,
     pub education: Option<Json<Value>>,
     pub political_leaning: Option<String>,
@@ -1628,7 +1648,7 @@ fn source_claim_evidence_hash(
 }
 
 pub async fn wiki_upsert_index_status(
-    pool: &PgPool,
+    pool: &SqlitePool,
     entity_type: &str,
     entity_name: &str,
     status: &str,
@@ -1640,12 +1660,8 @@ pub async fn wiki_upsert_index_status(
         .transpose()
         .map_err(|error| sqlx::Error::Protocol(error.to_string()))?;
     let mut transaction = pool.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("wiki-index:{entity_type}:{entity_name}"))
-        .execute(&mut *transaction)
-        .await?;
     let existing_id = sqlx::query_scalar::<_, i64>(
-        "SELECT id::bigint FROM wiki_index_status \
+        "SELECT id FROM wiki_index_status \
          WHERE entity_type = $1 AND entity_name = $2 ORDER BY id LIMIT 1",
     )
     .bind(entity_type)
@@ -1657,13 +1673,13 @@ pub async fn wiki_upsert_index_status(
             r#"UPDATE wiki_index_status
                SET status = $2,
                    error_message = $3,
-                   updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC',
+                   updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'),
                    last_indexed_at = CASE WHEN $2 = 'complete'
-                       THEN CURRENT_TIMESTAMP AT TIME ZONE 'UTC' ELSE last_indexed_at END,
+                       THEN strftime('%Y-%m-%d %H:%M:%f000', 'now') ELSE last_indexed_at END,
                    next_index_at = CASE WHEN $2 = 'complete'
-                       THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '7 days'
+                       THEN strftime('%Y-%m-%d %H:%M:%f000', 'now', '+7 days')
                        WHEN $2 = 'failed'
-                       THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '6 hours'
+                       THEN strftime('%Y-%m-%d %H:%M:%f000', 'now', '+6 hours')
                        ELSE next_index_at END,
                    index_duration_ms = CASE WHEN $2 = 'complete'
                        THEN $4 ELSE index_duration_ms END
@@ -1681,10 +1697,10 @@ pub async fn wiki_upsert_index_status(
                 (entity_type, entity_name, status, error_message, index_duration_ms,
                  last_indexed_at, next_index_at, created_at, updated_at)
                VALUES ($1, $2, $3, $4, $5,
-                 CASE WHEN $3 = 'complete' THEN CURRENT_TIMESTAMP AT TIME ZONE 'UTC' END,
-                 (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') +
-                   CASE WHEN $3 = 'complete' THEN INTERVAL '7 days' ELSE INTERVAL '6 hours' END,
-                 CURRENT_TIMESTAMP AT TIME ZONE 'UTC', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"#,
+                 CASE WHEN $3 = 'complete' THEN strftime('%Y-%m-%d %H:%M:%f000', 'now') END,
+                 strftime('%Y-%m-%d %H:%M:%f000', 'now',
+                   CASE WHEN $3 = 'complete' THEN '+7 days' ELSE '+6 hours' END),
+                 strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now'))"#,
         )
         .bind(entity_type)
         .bind(entity_name)
@@ -1698,7 +1714,7 @@ pub async fn wiki_upsert_index_status(
 }
 
 async fn resolve_organization_parent(
-    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     input: &WikiOrganizationWriteRecord,
 ) -> Result<Option<i32>, sqlx::Error> {
     if let Some(parent_id) = input.parent_org_id {
@@ -1722,17 +1738,13 @@ async fn resolve_organization_parent(
 }
 
 pub async fn wiki_upsert_organization(
-    pool: &PgPool,
+    pool: &SqlitePool,
     input: &WikiOrganizationWriteRecord,
 ) -> Result<Option<i64>, sqlx::Error> {
     if input.normalized_name.is_empty() {
         return Ok(None);
     }
     let mut transaction = pool.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("organization:{}", input.normalized_name))
-        .execute(&mut *transaction)
-        .await?;
     let parent_id = resolve_organization_parent(&mut transaction, input).await?;
     let existing_id = sqlx::query_scalar::<_, i32>(
         "SELECT id FROM organizations WHERE normalized_name = $1 ORDER BY id DESC LIMIT 1",
@@ -1770,7 +1782,7 @@ pub async fn wiki_upsert_organization(
                 cik = COALESCE($26, cik),
                 opensecrets_data = COALESCE($27, opensecrets_data),
                 conflict_flags = COALESCE($28, conflict_flags),
-                updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
+                updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now')
              WHERE id = $1"#,
         )
         .bind(id)
@@ -1813,12 +1825,12 @@ pub async fn wiki_upsert_organization(
                  research_confidence, owned_by, parent_orgs, part_of, subsidiaries, headquarters,
                  inception, official_website, cik, opensecrets_data, conflict_flags, created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                     $15, $16, $17, COALESCE($18, '[]'::json), COALESCE($19, '[]'::json),
-                     COALESCE($20, '[]'::json), COALESCE($21, '[]'::json),
-                     COALESCE($22, '[]'::json), $23, $24, $25,
-                     COALESCE($26, '{}'::json), COALESCE($27, '[]'::json),
-                     CURRENT_TIMESTAMP AT TIME ZONE 'UTC', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
-             RETURNING id::bigint"#,
+                     $15, $16, $17, COALESCE($18, '[]'), COALESCE($19, '[]'),
+                     COALESCE($20, '[]'), COALESCE($21, '[]'),
+                     COALESCE($22, '[]'), $23, $24, $25,
+                     COALESCE($26, '{}'), COALESCE($27, '[]'),
+                     strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now'))
+             RETURNING id"#,
         )
         .bind(&input.name)
         .bind(&input.normalized_name)
@@ -1855,16 +1867,12 @@ pub async fn wiki_upsert_organization(
 }
 
 pub async fn wiki_upsert_source_analysis_scores(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source_name: &str,
     scores: &[WikiSourceAnalysisScoreInput],
 ) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin().await?;
     for score in scores {
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!("source-score:{source_name}:{}", score.axis_name))
-            .execute(&mut *transaction)
-            .await?;
         let existing_id = sqlx::query_scalar::<_, i32>(
             "SELECT id FROM source_analysis_scores \
              WHERE source_name = $1 AND axis_name = $2 ORDER BY id LIMIT 1",
@@ -1877,8 +1885,8 @@ pub async fn wiki_upsert_source_analysis_scores(
             sqlx::query(
                 r#"UPDATE source_analysis_scores SET score = $3, confidence = $4,
                        prose_explanation = $5, citations = $6, empirical_basis = $7,
-                       scored_by = $8, last_scored_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC',
-                       updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
+                       scored_by = $8, last_scored_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'),
+                       updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now')
                    WHERE id = $1 AND source_name = $2"#,
             )
             .bind(id)
@@ -1897,9 +1905,9 @@ pub async fn wiki_upsert_source_analysis_scores(
                     (source_name, axis_name, score, confidence, prose_explanation, citations,
                      empirical_basis, scored_by, last_scored_at, created_at, updated_at)
                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-                           CURRENT_TIMESTAMP AT TIME ZONE 'UTC',
-                           CURRENT_TIMESTAMP AT TIME ZONE 'UTC',
-                           CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"#,
+                           strftime('%Y-%m-%d %H:%M:%f000', 'now'),
+                           strftime('%Y-%m-%d %H:%M:%f000', 'now'),
+                           strftime('%Y-%m-%d %H:%M:%f000', 'now'))"#,
             )
             .bind(source_name)
             .bind(&score.axis_name)
@@ -1924,19 +1932,12 @@ struct CurrentSourceClaimRow {
 }
 
 pub async fn wiki_sync_source_claims(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source_name: &str,
     claims: &[WikiSourceClaimInput],
 ) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin().await?;
     for incoming in claims {
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!(
-                "source-claim:{source_name}:{}",
-                incoming.claim_type
-            ))
-            .execute(&mut *transaction)
-            .await?;
         let active = sqlx::query_as::<_, CurrentSourceClaimRow>(
             "SELECT id, claim_value, claim_kind FROM source_claims \
              WHERE source_name = $1 AND claim_type = $2 AND is_current = TRUE \
@@ -1954,7 +1955,7 @@ pub async fn wiki_sync_source_claims(
         let claim_id = if let Some(matching) = matching {
             sqlx::query(
                 "UPDATE source_claims SET confidence = $2, parser_version = $3, \
-                 updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC' WHERE id = $1",
+                 updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') WHERE id = $1",
             )
             .bind(matching.id)
             .bind(incoming.confidence)
@@ -1965,8 +1966,8 @@ pub async fn wiki_sync_source_claims(
         } else {
             sqlx::query(
                 "UPDATE source_claims SET is_current = FALSE, \
-                    valid_to = CURRENT_TIMESTAMP AT TIME ZONE 'UTC', \
-                    updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC' \
+                    valid_to = strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
+                    updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
                  WHERE source_name = $1 AND claim_type = $2 AND is_current = TRUE",
             )
             .bind(source_name)
@@ -1978,9 +1979,9 @@ pub async fn wiki_sync_source_claims(
                     (source_name, claim_type, claim_value, claim_kind, confidence, parser_version, \
                      is_current, valid_from, created_at, updated_at) \
                  VALUES ($1, $2, $3, $4, $5, $6, TRUE, \
-                         CURRENT_TIMESTAMP AT TIME ZONE 'UTC', \
-                         CURRENT_TIMESTAMP AT TIME ZONE 'UTC', \
-                         CURRENT_TIMESTAMP AT TIME ZONE 'UTC') RETURNING id",
+                         strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
+                         strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
+                         strftime('%Y-%m-%d %H:%M:%f000', 'now')) RETURNING id",
             )
             .bind(source_name)
             .bind(&incoming.claim_type)
@@ -2008,8 +2009,8 @@ pub async fn wiki_sync_source_claims(
                 "INSERT INTO source_claim_evidence \
                     (claim_id, source_type, source_name, source_url, retrieved_at, raw_excerpt, raw_hash, created_at) \
                  VALUES ($1, $2, $3, $4, \
-                    COALESCE($5, CURRENT_TIMESTAMP AT TIME ZONE 'UTC'), $6, $7, \
-                    CURRENT_TIMESTAMP AT TIME ZONE 'UTC')",
+                    COALESCE($5, strftime('%Y-%m-%d %H:%M:%f000', 'now')), $6, $7, \
+                    strftime('%Y-%m-%d %H:%M:%f000', 'now'))",
             )
             .bind(claim_id)
             .bind(&evidence.source_type)
@@ -2041,25 +2042,12 @@ fn normalized_profile_topics(topics: &[String]) -> Vec<String> {
 }
 
 pub async fn wiki_upsert_reporter_profile(
-    pool: &PgPool,
+    pool: &SqlitePool,
     input: &WikiReporterProfileWriteRecord,
 ) -> Result<i64, sqlx::Error> {
     let topics = normalized_profile_topics(&input.topics);
-    let identity = input
-        .resolver_key
-        .as_deref()
-        .map(|key| format!("resolver:{key}"))
-        .unwrap_or_else(|| {
-            format!(
-                "normalized:{}",
-                input.normalized_name.as_deref().unwrap_or_default()
-            )
-        });
+    // The single-connection writer pool serializes this lookup-then-write.
     let mut transaction = pool.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("reporter:{identity}"))
-        .execute(&mut *transaction)
-        .await?;
     let existing_id = if let Some(resolver_key) = input.resolver_key.as_deref() {
         sqlx::query_scalar::<_, i32>(
             "SELECT id FROM reporters WHERE resolver_key = $1 ORDER BY id LIMIT 1",
@@ -2083,7 +2071,7 @@ pub async fn wiki_upsert_reporter_profile(
     };
 
     let id = if let Some(id) = existing_id {
-        let mut query = QueryBuilder::<Postgres>::new("UPDATE reporters SET ");
+        let mut query = QueryBuilder::<Sqlite>::new("UPDATE reporters SET ");
         query
             .push("name = ")
             .push_bind(&input.name)
@@ -2098,7 +2086,7 @@ pub async fn wiki_upsert_reporter_profile(
             .push(", career_history = ")
             .push_bind(input.career_history.as_ref().map(Json))
             .push(", topics = ")
-            .push_bind(&topics)
+            .push_bind(Json(&topics))
             .push(", education = ")
             .push_bind(input.education.as_ref().map(Json))
             .push(", political_leaning = ")
@@ -2154,13 +2142,13 @@ pub async fn wiki_upsert_reporter_profile(
             .push(", institutional_affiliations = COALESCE(")
             .push_bind(input.institutional_affiliations.as_ref().map(Json))
             .push(", institutional_affiliations)")
-            .push(", last_researched_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'")
-            .push(", updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC' WHERE id = ")
+            .push(", last_researched_at = strftime('%Y-%m-%d %H:%M:%f000', 'now')")
+            .push(", updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') WHERE id = ")
             .push_bind(id);
         query.build().execute(&mut *transaction).await?;
         id as i64
     } else {
-        let mut query = QueryBuilder::<Postgres>::new(
+        let mut query = QueryBuilder::<Sqlite>::new(
             "INSERT INTO reporters \
              (name, normalized_name, resolver_key, raw_name, bio, career_history, topics, education, \
               political_leaning, leaning_confidence, leaning_sources, twitter_handle, linkedin_url, \
@@ -2179,7 +2167,7 @@ pub async fn wiki_upsert_reporter_profile(
                 .push_bind(&input.raw_name)
                 .push_bind(&input.bio)
                 .push_bind(input.career_history.as_ref().map(Json))
-                .push_bind(&topics)
+                .push_bind(Json(&topics))
                 .push_bind(input.education.as_ref().map(Json))
                 .push_bind(&input.political_leaning)
                 .push_bind(&input.leaning_confidence)
@@ -2208,11 +2196,11 @@ pub async fn wiki_upsert_reporter_profile(
                 .push_bind(input.claims_count)
                 .push_bind(input.institutional_affiliations.as_ref().map(Json));
             values.push_unseparated(
-                ", CURRENT_TIMESTAMP AT TIME ZONE 'UTC', FALSE, \
-                 CURRENT_TIMESTAMP AT TIME ZONE 'UTC', CURRENT_TIMESTAMP AT TIME ZONE 'UTC'",
+                ", strftime('%Y-%m-%d %H:%M:%f000', 'now'), FALSE, \
+                 strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now')",
             );
         }
-        query.push(") RETURNING id::bigint");
+        query.push(") RETURNING id");
         query
             .build_query_scalar::<i64>()
             .fetch_one(&mut *transaction)
@@ -2223,7 +2211,7 @@ pub async fn wiki_upsert_reporter_profile(
 }
 
 pub async fn wiki_insert_article_author_links(
-    pool: &PgPool,
+    pool: &SqlitePool,
     reporter_id: i64,
     links: &[WikiArticleAuthorLinkInput],
 ) -> Result<u64, sqlx::Error> {
@@ -2238,15 +2226,11 @@ pub async fn wiki_insert_article_author_links(
     let mut transaction = pool.begin().await?;
     let mut inserted = 0;
     for (article_id, link) in unique_links {
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!("article-author:{article_id}:{reporter_id}"))
-            .execute(&mut *transaction)
-            .await?;
         inserted += sqlx::query(
             "INSERT INTO article_authors \
                 (article_id, reporter_id, author_role, author_confidence, observation_source, \
                  author_url_raw, created_at) \
-             SELECT $1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP AT TIME ZONE 'UTC' \
+             SELECT $1, $2, $3, $4, $5, $6, strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE NOT EXISTS (SELECT 1 FROM article_authors \
                                WHERE article_id = $1 AND reporter_id = $2)",
         )
@@ -2320,8 +2304,8 @@ impl Database {
     ) -> Result<Option<i32>, sqlx::Error> {
         sqlx::query_scalar::<_, i32>(
             "UPDATE reporters \
-             SET article_count = (SELECT COUNT(*)::int FROM article_authors WHERE reporter_id = $1), \
-                 updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC' \
+             SET article_count = (SELECT COUNT(*) FROM article_authors WHERE reporter_id = $1), \
+                 updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE id = $1 \
              RETURNING article_count",
         )
@@ -2335,8 +2319,8 @@ impl Database {
         author_name: &str,
         source_name: Option<&str>,
     ) -> Result<Vec<WikiUnresolvedAuthorArticle>, sqlx::Error> {
-        let mut query = QueryBuilder::<Postgres>::new(
-            "SELECT id::bigint AS article_id, author, source AS source_name, authors, author_urls, \
+        let mut query = QueryBuilder::<Sqlite>::new(
+            "SELECT id AS article_id, author, source AS source_name, authors, author_urls, \
                     title, url, published_at, category FROM articles WHERE author = ",
         );
         query.push_bind(author_name);
@@ -2374,7 +2358,9 @@ struct WikiUnresolvedArticleRow {
     article_id: i64,
     author: String,
     source_name: Option<String>,
+    #[sqlx(json(nullable))]
     authors: Option<Vec<String>>,
+    #[sqlx(json(nullable))]
     author_urls: Option<Vec<String>>,
     title: String,
     url: String,
@@ -2452,7 +2438,7 @@ impl Database {
     ) -> Result<WikiArticleBehaviorStats, sqlx::Error> {
         let cutoff = chrono::Utc::now().naive_utc() - chrono::Duration::days(days);
         let article_count = sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(*)::bigint FROM articles \
+            "SELECT COUNT(*) FROM articles \
              WHERE source = $1 AND published_at >= $2",
         )
         .bind(source_name)
@@ -2460,7 +2446,7 @@ impl Database {
         .fetch_one(&self.pool)
         .await?;
         let categories = sqlx::query_as::<_, (Option<String>, i64)>(
-            "SELECT category, COUNT(*)::bigint AS article_count FROM articles \
+            "SELECT category, COUNT(*) AS article_count FROM articles \
              WHERE source = $1 AND published_at >= $2 \
              GROUP BY category ORDER BY article_count DESC LIMIT 5",
         )
@@ -2485,7 +2471,7 @@ impl Database {
         if limit <= 0 {
             return Ok(Vec::new());
         }
-        let mut query = QueryBuilder::<Postgres>::new(
+        let mut query = QueryBuilder::<Sqlite>::new(
             "SELECT DISTINCT author, source AS source_name FROM articles \
              WHERE author IS NOT NULL AND author <> ''",
         );
@@ -2529,8 +2515,8 @@ impl Database {
             return Ok(all_authors);
         }
 
-        let mut article_query = QueryBuilder::<Postgres>::new(
-            "SELECT id::bigint AS article_id, author, source AS source_name, authors, author_urls, \
+        let mut article_query = QueryBuilder::<Sqlite>::new(
+            "SELECT id AS article_id, author, source AS source_name, authors, author_urls, \
                     title, url, published_at, category FROM articles WHERE ",
         );
         for (index, candidate) in all_authors.iter().enumerate() {
@@ -2629,8 +2615,8 @@ impl Database {
         &self,
         resolver_key: &str,
     ) -> Result<Option<WikiReporterResearchRecord>, sqlx::Error> {
-        let mut query = QueryBuilder::<Postgres>::new(
-            "SELECT id::bigint AS id, NULL::bigint AS redirected_from_id, name, normalized_name, \
+        let mut query = QueryBuilder::<Sqlite>::new(
+            "SELECT id AS id, NULL AS redirected_from_id, name, normalized_name, \
                     bio, career_history, topics, education, political_leaning, leaning_confidence, \
                     leaning_sources, twitter_handle, linkedin_url, wikipedia_url, wikidata_qid, \
                     wikidata_url, canonical_name, resolver_key, match_status, overview, \
@@ -2653,8 +2639,8 @@ impl Database {
         let Some(resolved_id) = self.resolve_reporter_id(reporter_id).await? else {
             return Ok(None);
         };
-        let mut query = QueryBuilder::<Postgres>::new(
-            "SELECT id::bigint AS id, NULL::bigint AS redirected_from_id, name, normalized_name, \
+        let mut query = QueryBuilder::<Sqlite>::new(
+            "SELECT id AS id, NULL AS redirected_from_id, name, normalized_name, \
                     bio, career_history, topics, education, political_leaning, leaning_confidence, \
                     leaning_sources, twitter_handle, linkedin_url, wikipedia_url, wikidata_qid, \
                     wikidata_url, canonical_name, resolver_key, match_status, overview, \
@@ -2680,7 +2666,7 @@ impl Database {
         offset: i64,
     ) -> Result<Vec<WikiReporterResearchRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiReporterResearchRecord>(
-            "SELECT id::bigint AS id, NULL::bigint AS redirected_from_id, name, normalized_name, \
+            "SELECT id AS id, NULL AS redirected_from_id, name, normalized_name, \
                     bio, career_history, topics, education, political_leaning, leaning_confidence, \
                     leaning_sources, twitter_handle, linkedin_url, wikipedia_url, wikidata_qid, \
                     wikidata_url, canonical_name, resolver_key, match_status, overview, \
@@ -2706,8 +2692,8 @@ impl Database {
         normalized_name: &str,
     ) -> Result<Option<WikiOrganizationResearchRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiOrganizationResearchRecord>(
-            "SELECT id::bigint AS id, name, normalized_name, org_type, \
-                    parent_org_id::bigint AS parent_org_id, parent_orgs ->> 0 AS parent_org, \
+            "SELECT id AS id, name, normalized_name, org_type, \
+                    parent_org_id AS parent_org_id, parent_orgs ->> 0 AS parent_org, \
                     ownership_percentage, funding_type, funding_sources, major_advertisers, ein, \
                     annual_revenue, top_donors, media_bias_rating, factual_reporting, website, \
                     wikipedia_url, owned_by, parent_orgs, part_of, subsidiaries, headquarters, \
@@ -2725,8 +2711,8 @@ impl Database {
         organization_id: i64,
     ) -> Result<Option<WikiOrganizationResearchRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiOrganizationResearchRecord>(
-            "SELECT id::bigint AS id, name, normalized_name, org_type, \
-                    parent_org_id::bigint AS parent_org_id, parent_orgs ->> 0 AS parent_org, \
+            "SELECT id AS id, name, normalized_name, org_type, \
+                    parent_org_id AS parent_org_id, parent_orgs ->> 0 AS parent_org, \
                     ownership_percentage, funding_type, funding_sources, major_advertisers, ein, \
                     annual_revenue, top_donors, media_bias_rating, factual_reporting, website, \
                     wikipedia_url, owned_by, parent_orgs, part_of, subsidiaries, headquarters, \
@@ -2745,8 +2731,8 @@ impl Database {
         offset: i64,
     ) -> Result<Vec<WikiOrganizationResearchRecord>, sqlx::Error> {
         sqlx::query_as::<_, WikiOrganizationResearchRecord>(
-            "SELECT id::bigint AS id, name, normalized_name, org_type, \
-                    parent_org_id::bigint AS parent_org_id, parent_orgs ->> 0 AS parent_org, \
+            "SELECT id AS id, name, normalized_name, org_type, \
+                    parent_org_id AS parent_org_id, parent_orgs ->> 0 AS parent_org, \
                     ownership_percentage, funding_type, funding_sources, major_advertisers, ein, \
                     annual_revenue, top_donors, media_bias_rating, factual_reporting, website, \
                     wikipedia_url, owned_by, parent_orgs, part_of, subsidiaries, headquarters, \
@@ -2773,10 +2759,6 @@ impl Database {
         normalized_name: &str,
     ) -> Result<i64, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!("reporter-split:{normalized_name}"))
-            .execute(&mut *transaction)
-            .await?;
         let existing_id = sqlx::query_scalar::<_, i32>(
             "SELECT id FROM reporters WHERE normalized_name = $1 \
              ORDER BY article_count DESC NULLS LAST, id ASC LIMIT 1",
@@ -2789,9 +2771,9 @@ impl Database {
         } else {
             sqlx::query_scalar::<_, i64>(
                 "INSERT INTO reporters (name, normalized_name, created_at, updated_at) \
-                 VALUES ($1, $2, CURRENT_TIMESTAMP AT TIME ZONE 'UTC', \
-                         CURRENT_TIMESTAMP AT TIME ZONE 'UTC') \
-                 RETURNING id::bigint",
+                 VALUES ($1, $2, strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
+                         strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
+                 RETURNING id",
             )
             .bind(name.trim())
             .bind(normalized_name)
@@ -2841,7 +2823,7 @@ fn organization_parent_orgs(input: &WikiOrganizationWriteRecord) -> Json<Value> 
 }
 
 async fn wiki_save_organization_research_cache(
-    pool: &PgPool,
+    pool: &SqlitePool,
     input: &WikiOrganizationWriteRecord,
 ) -> Result<Option<i64>, sqlx::Error> {
     if input.normalized_name.is_empty() {
@@ -2859,10 +2841,6 @@ async fn wiki_save_organization_research_cache(
     let conflict_flags = organization_json_list(input.conflict_flags.as_ref());
 
     let mut transaction = pool.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("organization:{}", input.normalized_name))
-        .execute(&mut *transaction)
-        .await?;
     let existing_id = sqlx::query_scalar::<_, i32>(
         "SELECT id FROM organizations WHERE normalized_name = $1 ORDER BY id DESC LIMIT 1",
     )
@@ -2878,7 +2856,7 @@ async fn wiki_save_organization_research_cache(
                     wikipedia_url = $15, research_sources = $16, research_confidence = $17, \
                     owned_by = $18, parent_orgs = $19, part_of = $20, subsidiaries = $21, \
                     headquarters = $22, inception = $23, official_website = $24, cik = $25, \
-                    conflict_flags = $26, updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC' \
+                    conflict_flags = $26, updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE id = $1",
         )
         .bind(id)
@@ -2919,9 +2897,9 @@ async fn wiki_save_organization_research_cache(
               part_of, subsidiaries, headquarters, inception, official_website, cik, conflict_flags, \
               opensecrets_data, created_at, updated_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-                     $17, $18, $19, $20, $21, $22, $23, $24, $25, '{}'::json, \
-                     CURRENT_TIMESTAMP AT TIME ZONE 'UTC', CURRENT_TIMESTAMP AT TIME ZONE 'UTC') \
-             RETURNING id::bigint",
+                     $17, $18, $19, $20, $21, $22, $23, $24, $25, '{}', \
+                     strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
+             RETURNING id",
         )
         .bind(&input.name)
         .bind(&input.normalized_name)

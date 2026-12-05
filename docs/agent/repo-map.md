@@ -15,7 +15,9 @@ specifications and previous implementations remain in Git history.
 - `frontend`: Next.js pages, components, contracts and tests.
 - `runlocal.sh`: native backend/frontend launch and owned process cleanup.
 - `scripts/scoop`: OpenAPI CLI and native evidence replay.
-- `scripts/with-test-postgres`: disposable local test database lifecycle.
+- `scripts/runlocal-database`: local SQLite path; one-time import of an earlier PostgreSQL database.
+- `tools/sql-check.py`: compiles literal SQL against the SQLite schema.
+- `tools/pg-to-sqlite`, `tools/pg-schema-to-sqlite.py`: PostgreSQL to SQLite data and schema converters.
 - `scripts/check-rust`: one serialized Cargo verification queue.
 - `scripts/self-test` and `verify.sh`: concurrent full-repository checks.
 

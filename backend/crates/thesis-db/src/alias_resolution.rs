@@ -12,6 +12,7 @@ pub struct ResolveCandidate {
     pub alias_id: i64,
     pub display_name: String,
     pub outlet_scope: String,
+    #[sqlx(json)]
     pub headlines: Vec<String>,
 }
 
@@ -40,16 +41,17 @@ impl Database {
     ) -> Result<Vec<ResolveCandidate>, sqlx::Error> {
         sqlx::query_as(
             "SELECT a.id AS alias_id, a.display_name, a.outlet_scope, \
-                    COALESCE(ARRAY(SELECT ar.title FROM byline_observations o \
+                    (SELECT json_group_array(latest.title ORDER BY latest.published_at DESC) \
+                     FROM (SELECT ar.title, ar.published_at FROM byline_observations o \
                         JOIN articles ar ON ar.id = o.article_id WHERE o.alias_id = a.id \
-                        ORDER BY ar.published_at DESC LIMIT 5), '{}') AS headlines \
+                        ORDER BY ar.published_at DESC LIMIT 5) AS latest) AS headlines \
              FROM author_aliases a \
              LEFT JOIN alias_resolutions r ON r.alias_id = a.id \
              WHERE NOT a.is_collective AND a.reporter_id IS NULL \
                AND (SELECT COUNT(*) FROM byline_observations o WHERE o.alias_id = a.id) >= $2 \
                AND (r.alias_id IS NULL \
-                    OR (r.state = 'failed' AND r.checked_at < now() - make_interval(hours => $4)) \
-                    OR (r.state <> 'failed' AND r.checked_at < now() - make_interval(days => $3))) \
+                    OR (r.state = 'failed' AND r.checked_at < strftime('%Y-%m-%d %H:%M:%f000', 'now', '-' || $4 || ' hours')) \
+                    OR (r.state <> 'failed' AND r.checked_at < strftime('%Y-%m-%d %H:%M:%f000', 'now', '-' || $3 || ' days'))) \
              ORDER BY (SELECT COUNT(*) FROM byline_observations o WHERE o.alias_id = a.id) DESC, a.id \
              LIMIT $1",
         )
@@ -57,7 +59,7 @@ impl Database {
         .bind(min_observations)
         .bind(stale_days)
         .bind(failed_hours)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -70,7 +72,7 @@ impl Database {
              VALUES ($1, $2, $3, $4, $5, $6) \
              ON CONFLICT (alias_id) DO UPDATE SET state = EXCLUDED.state, qid = EXCLUDED.qid, \
                  score = EXCLUDED.score, explanation = EXCLUDED.explanation, \
-                 candidates = EXCLUDED.candidates, checked_at = now()",
+                 candidates = EXCLUDED.candidates, checked_at = strftime('%Y-%m-%d %H:%M:%f000', 'now')",
         )
         .bind(write.alias_id)
         .bind(write.state)
@@ -96,7 +98,7 @@ impl Database {
                              wikidata_qid, wikidata_url, is_collective, match_status, \
                              created_at, updated_at) \
                          SELECT a.display_name, a.normalized_name, a.display_name, $2, $3, FALSE, \
-                                'matched', (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc') \
+                                'matched', strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now') \
                          FROM author_aliases a WHERE a.id = $1 RETURNING id",
                     )
                     .bind(write.alias_id)
@@ -119,7 +121,7 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::ResolutionWrite;
     use crate::{ArticleUpsert, BylineObservationWrite, Database};
@@ -170,7 +172,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn candidates_need_enough_articles_and_are_not_retried_while_fresh(pool: PgPool) {
+    async fn candidates_need_enough_articles_and_are_not_retried_while_fresh(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let alias = alias_with_articles(&database, 3).await;
         assert!(database
@@ -221,7 +223,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn a_match_creates_one_reporter_per_item_and_links_the_alias(pool: PgPool) {
+    async fn a_match_creates_one_reporter_per_item_and_links_the_alias(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let alias = alias_with_articles(&database, 2).await;
         let matched = ResolutionWrite {

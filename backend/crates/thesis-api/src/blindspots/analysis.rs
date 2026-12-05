@@ -450,14 +450,14 @@ mod tests {
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
     async fn native_analysis_uses_persisted_story_ids_and_writes_daily_topic_counts(
-        pool: sqlx::PgPool,
+        pool: sqlx::SqlitePool,
     ) {
         sqlx::query(
             "INSERT INTO articles (id,title,url,source,category,published_at) VALUES \
-            (1,'A science story','https://a.test/1','A','science',now()),\
-            (2,'The same science story','https://b.test/2','B','science',now()),\
-            (3,'Another science story','https://c.test/3','C','science',now()),\
-            (4,'A sport story','https://s.test/4','Sport','sport',now())",
+            (1,'A science story','https://a.test/1','A','science',strftime('%Y-%m-%d %H:%M:%f000', 'now')),\
+            (2,'The same science story','https://b.test/2','B','science',strftime('%Y-%m-%d %H:%M:%f000', 'now')),\
+            (3,'Another science story','https://c.test/3','C','science',strftime('%Y-%m-%d %H:%M:%f000', 'now')),\
+            (4,'A sport story','https://s.test/4','Sport','sport',strftime('%Y-%m-%d %H:%M:%f000', 'now'))",
         )
         .execute(&pool)
         .await

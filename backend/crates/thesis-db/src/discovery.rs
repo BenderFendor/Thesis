@@ -1,7 +1,7 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde_json::Value;
 use sqlx::types::Json;
-use sqlx::{FromRow, PgPool, Postgres, Transaction};
+use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 use std::collections::{HashMap, HashSet};
 
 use crate::Database;
@@ -19,6 +19,7 @@ pub struct DiscoveryArticleRecord {
     pub url: Option<String>,
     pub content: Option<String>,
     pub author: Option<String>,
+    #[sqlx(json)]
     pub authors: Vec<String>,
     pub credibility: Option<String>,
 }
@@ -26,14 +27,14 @@ pub struct DiscoveryArticleRecord {
 pub type ArticleRecordById = DiscoveryArticleRecord;
 
 async fn load_discovery_articles_since(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<DiscoveryArticleRecord>, sqlx::Error> {
     sqlx::query_as::<_, DiscoveryArticleRecord>(
-        "SELECT id::bigint AS id, title, source, source_id, summary, image_url, \
-                published_at::timestamptz AS published_at, category, url, content, author, \
-                COALESCE(authors, ARRAY[]::text[]) AS authors, credibility \
+        "SELECT id AS id, title, source, source_id, summary, image_url, \
+                published_at AS published_at, category, url, content, author, \
+                COALESCE(authors, '[]') AS authors, credibility \
          FROM articles \
          WHERE published_at >= $1 \
          ORDER BY published_at DESC, id DESC LIMIT $2",
@@ -45,46 +46,46 @@ async fn load_discovery_articles_since(
 }
 
 async fn load_discovery_articles_by_ids(
-    pool: &PgPool,
+    pool: &SqlitePool,
     ids: &[i64],
 ) -> Result<Vec<ArticleRecordById>, sqlx::Error> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
     sqlx::query_as::<_, ArticleRecordById>(
-        "SELECT id::bigint AS id, title, source, source_id, summary, image_url, \
-                published_at::timestamptz AS published_at, category, url, content, author, \
-                COALESCE(authors, ARRAY[]::text[]) AS authors, credibility \
-         FROM articles WHERE id = ANY($1) ORDER BY id ASC",
+        "SELECT id AS id, title, source, source_id, summary, image_url, \
+                published_at AS published_at, category, url, content, author, \
+                COALESCE(authors, '[]') AS authors, credibility \
+         FROM articles WHERE id IN (SELECT value FROM json_each($1)) ORDER BY id ASC",
     )
-    .bind(ids)
+    .bind(sqlx::types::Json(ids))
     .fetch_all(pool)
     .await
 }
 
 async fn count_discovery_articles_since(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: DateTime<Utc>,
 ) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar("SELECT COUNT(*)::bigint FROM articles WHERE published_at >= $1")
+    sqlx::query_scalar("SELECT COUNT(*) FROM articles WHERE published_at >= $1")
         .bind(since)
         .fetch_one(pool)
         .await
 }
 
 async fn list_article_gdelt_events_by_article_ids(
-    pool: &PgPool,
+    pool: &SqlitePool,
     article_ids: &[i64],
 ) -> Result<Vec<ArticleGdeltEventRecord>, sqlx::Error> {
     if article_ids.is_empty() {
         return Ok(Vec::new());
     }
     sqlx::query_as::<_, ArticleGdeltEventRecord>(
-        "SELECT id::bigint AS id, article_id::bigint AS article_id, event_root_code, tone, goldstein_scale \
-         FROM gdelt_events WHERE article_id = ANY($1) \
+        "SELECT id AS id, article_id AS article_id, event_root_code, tone, goldstein_scale \
+         FROM gdelt_events WHERE article_id IN (SELECT value FROM json_each($1)) \
          ORDER BY published_at DESC, id DESC",
     )
-    .bind(article_ids)
+    .bind(sqlx::types::Json(article_ids))
     .fetch_all(pool)
     .await
 }
@@ -244,28 +245,28 @@ impl Database {
         since: DateTime<Utc>,
         limit: i64,
     ) -> Result<Vec<DiscoveryArticleRecord>, sqlx::Error> {
-        load_discovery_articles_since(&self.pool, since, limit).await
+        load_discovery_articles_since(&self.reader, since, limit).await
     }
 
     pub async fn load_discovery_articles_by_ids(
         &self,
         ids: &[i64],
     ) -> Result<Vec<ArticleRecordById>, sqlx::Error> {
-        load_discovery_articles_by_ids(&self.pool, ids).await
+        load_discovery_articles_by_ids(&self.reader, ids).await
     }
 
     pub async fn count_discovery_articles_since(
         &self,
         since: DateTime<Utc>,
     ) -> Result<i64, sqlx::Error> {
-        count_discovery_articles_since(&self.pool, since).await
+        count_discovery_articles_since(&self.reader, since).await
     }
 
     pub async fn list_article_gdelt_events_by_article_ids(
         &self,
         article_ids: &[i64],
     ) -> Result<Vec<ArticleGdeltEventRecord>, sqlx::Error> {
-        list_article_gdelt_events_by_article_ids(&self.pool, article_ids).await
+        list_article_gdelt_events_by_article_ids(&self.reader, article_ids).await
     }
 }
 
@@ -279,7 +280,7 @@ impl Database {
 }
 
 async fn persist_story_lineage_in_pool(
-    pool: &PgPool,
+    pool: &SqlitePool,
     input: &StoryLineageWrite,
 ) -> Result<Option<PersistedStoryLineage>, sqlx::Error> {
     if input.articles.is_empty() {
@@ -315,17 +316,19 @@ async fn persist_story_lineage_in_pool(
 }
 
 async fn persist_story_lineage_in_transaction(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Sqlite>,
     input: &StoryLineageWrite,
     external_cluster_id: i32,
     article_ids: &[i32],
 ) -> Result<PersistedStoryLineage, sqlx::Error> {
-    let existing_ids = sqlx::query_scalar::<_, i32>("SELECT id FROM articles WHERE id = ANY($1)")
-        .bind(article_ids)
-        .fetch_all(&mut **transaction)
-        .await?
-        .into_iter()
-        .collect::<HashSet<_>>();
+    let existing_ids = sqlx::query_scalar::<_, i32>(
+        "SELECT id FROM articles WHERE id IN (SELECT value FROM json_each($1))",
+    )
+    .bind(sqlx::types::Json(article_ids))
+    .fetch_all(&mut **transaction)
+    .await?
+    .into_iter()
+    .collect::<HashSet<_>>();
 
     let usable_articles = input
         .articles
@@ -361,17 +364,17 @@ async fn persist_story_lineage_in_transaction(
         "INSERT INTO story_clusters \
              (external_cluster_id, label, keywords, first_seen_at, last_seen_at, \
               earliest_article_id, current_summary, confidence, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, strftime('%Y-%m-%d %H:%M:%f000', 'now'), strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
          ON CONFLICT (external_cluster_id) DO UPDATE SET \
              label = EXCLUDED.label, keywords = EXCLUDED.keywords, \
              first_seen_at = EXCLUDED.first_seen_at, \
              last_seen_at = EXCLUDED.last_seen_at, \
              earliest_article_id = EXCLUDED.earliest_article_id, \
              current_summary = EXCLUDED.current_summary, \
-             confidence = EXCLUDED.confidence, updated_at = CURRENT_TIMESTAMP \
-         RETURNING id::bigint AS id, \
-             external_cluster_id::bigint AS external_cluster_id, label, keywords, \
-             first_seen_at, last_seen_at, earliest_article_id::bigint AS earliest_article_id, \
+             confidence = EXCLUDED.confidence, updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
+         RETURNING id AS id, \
+             external_cluster_id AS external_cluster_id, label, keywords, \
+             first_seen_at, last_seen_at, earliest_article_id AS earliest_article_id, \
              current_summary, confidence, created_at, updated_at",
     )
     .bind(external_cluster_id)
@@ -399,12 +402,12 @@ async fn persist_story_lineage_in_transaction(
         let record = sqlx::query_as::<_, StoryLineageArticleEdgeRecord>(
             "INSERT INTO article_edges \
                  (story_cluster_id, from_article_id, to_article_id, relation, evidence, confidence, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP) \
+             VALUES ($1, $2, $3, $4, $5, $6, strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
              ON CONFLICT (story_cluster_id, from_article_id, to_article_id, relation) \
              DO UPDATE SET evidence = EXCLUDED.evidence, confidence = EXCLUDED.confidence \
-             RETURNING id::bigint AS id, story_cluster_id::bigint AS story_cluster_id, \
-                 from_article_id::bigint AS from_article_id, \
-                 to_article_id::bigint AS to_article_id, relation, evidence, confidence, created_at",
+             RETURNING id AS id, story_cluster_id AS story_cluster_id, \
+                 from_article_id AS from_article_id, \
+                 to_article_id AS to_article_id, relation, evidence, confidence, created_at",
         )
         .bind(story_cluster_id)
         .bind(from_article_id)
@@ -429,15 +432,15 @@ async fn persist_story_lineage_in_transaction(
             "INSERT INTO extracted_claims \
                  (story_cluster_id, article_id, claim_text, normalized_claim, claim_hash, \
                   claim_type, checkability, evidence_span, entities, numbers, extracted_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
              ON CONFLICT (article_id, claim_hash) DO UPDATE SET \
                  claim_text = EXCLUDED.claim_text, \
                  normalized_claim = EXCLUDED.normalized_claim, \
                  claim_type = EXCLUDED.claim_type, checkability = EXCLUDED.checkability, \
                  evidence_span = EXCLUDED.evidence_span, entities = EXCLUDED.entities, \
                  numbers = EXCLUDED.numbers \
-             RETURNING id::bigint AS id, story_cluster_id::bigint AS story_cluster_id, \
-                 article_id::bigint AS article_id, claim_text, normalized_claim, claim_hash, \
+             RETURNING id AS id, story_cluster_id AS story_cluster_id, \
+                 article_id AS article_id, claim_text, normalized_claim, claim_hash, \
                  claim_type, checkability, evidence_span, entities, numbers, extracted_at",
         )
         .bind(story_cluster_id)
@@ -472,11 +475,11 @@ async fn persist_story_lineage_in_transaction(
         let record = sqlx::query_as::<_, StoryLineageClaimEdgeRecord>(
             "INSERT INTO claim_edges \
                  (story_cluster_id, from_claim_id, to_claim_id, relation, evidence, confidence, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP) \
+             VALUES ($1, $2, $3, $4, $5, $6, strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
              ON CONFLICT (story_cluster_id, from_claim_id, to_claim_id, relation) \
              DO UPDATE SET evidence = EXCLUDED.evidence, confidence = EXCLUDED.confidence \
-             RETURNING id::bigint AS id, story_cluster_id::bigint AS story_cluster_id, \
-                 from_claim_id::bigint AS from_claim_id, to_claim_id::bigint AS to_claim_id, \
+             RETURNING id AS id, story_cluster_id AS story_cluster_id, \
+                 from_claim_id AS from_claim_id, to_claim_id AS to_claim_id, \
                  relation, evidence, confidence, created_at",
         )
         .bind(story_cluster_id)
@@ -491,9 +494,9 @@ async fn persist_story_lineage_in_transaction(
     }
 
     let mut corrections = sqlx::query_as::<_, StoryLineageCorrectionRecord>(
-        "SELECT id::bigint AS id, source, article_id::bigint AS article_id, \
+        "SELECT id AS id, source, article_id AS article_id, \
                 correction_url, correction_text, \
-                corrected_claim_id::bigint AS corrected_claim_id, \
+                corrected_claim_id AS corrected_claim_id, \
                 downstream_article_ids, published_at, created_at \
          FROM corrections \
          WHERE corrected_claim_id IN \
@@ -506,9 +509,9 @@ async fn persist_story_lineage_in_transaction(
 
     if corrections.is_empty() {
         corrections = sqlx::query_as::<_, StoryLineageCorrectionRecord>(
-            "SELECT id::bigint AS id, source, article_id::bigint AS article_id, \
+            "SELECT id AS id, source, article_id AS article_id, \
                     correction_url, correction_text, \
-                    corrected_claim_id::bigint AS corrected_claim_id, \
+                    corrected_claim_id AS corrected_claim_id, \
                     downstream_article_ids, published_at, created_at \
              FROM corrections WHERE article_id = $1 ORDER BY id",
         )
@@ -529,7 +532,7 @@ async fn persist_story_lineage_in_transaction(
 #[cfg(test)]
 mod tests {
     #[sqlx::test(migrations = "./migrations")]
-    async fn recent_articles_include_those_without_stored_full_text(pool: sqlx::PgPool) {
+    async fn recent_articles_include_those_without_stored_full_text(pool: sqlx::SqlitePool) {
         // Feeds give a summary; full text is fetched on demand, so `content` is normally NULL and
         // title-based clustering must still see the article.
         let database = crate::Database::from_pool(pool);
@@ -564,29 +567,29 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    async fn create_story_lineage_tables(pool: &PgPool, reject_claim_edges: bool) {
+    async fn create_story_lineage_tables(pool: &SqlitePool, reject_claim_edges: bool) {
         for statement in [
             "CREATE TABLE articles (id INTEGER PRIMARY KEY)",
             "CREATE TABLE story_clusters (\
-                 id SERIAL PRIMARY KEY, external_cluster_id INTEGER NOT NULL UNIQUE, \
-                 label VARCHAR, keywords JSON, first_seen_at TIMESTAMP, last_seen_at TIMESTAMP, \
-                 earliest_article_id INTEGER, current_summary TEXT, confidence FLOAT, \
-                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, \
-                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\
+                 id INTEGER PRIMARY KEY, external_cluster_id INTEGER NOT NULL UNIQUE, \
+                 label TEXT, keywords TEXT, first_seen_at TEXT, last_seen_at TEXT, \
+                 earliest_article_id INTEGER, current_summary TEXT, confidence REAL, \
+                 created_at TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f000', 'now')), \
+                 updated_at TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f000', 'now'))\
              )",
             "CREATE TABLE article_edges (\
-                 id SERIAL PRIMARY KEY, story_cluster_id INTEGER NOT NULL, \
+                 id INTEGER PRIMARY KEY, story_cluster_id INTEGER NOT NULL, \
                  from_article_id INTEGER NOT NULL, to_article_id INTEGER NOT NULL, \
-                 relation VARCHAR NOT NULL, evidence JSON, confidence FLOAT, \
-                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, \
+                 relation TEXT NOT NULL, evidence TEXT, confidence REAL, \
+                 created_at TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f000', 'now')), \
                  UNIQUE (story_cluster_id, from_article_id, to_article_id, relation)\
              )",
             "CREATE TABLE extracted_claims (\
-                 id SERIAL PRIMARY KEY, story_cluster_id INTEGER NOT NULL, \
+                 id INTEGER PRIMARY KEY, story_cluster_id INTEGER NOT NULL, \
                  article_id INTEGER NOT NULL, claim_text TEXT NOT NULL, \
-                 normalized_claim TEXT NOT NULL, claim_hash VARCHAR NOT NULL, \
-                 claim_type VARCHAR, checkability VARCHAR, evidence_span TEXT, \
-                 entities JSON, numbers JSON, extracted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, \
+                 normalized_claim TEXT NOT NULL, claim_hash TEXT NOT NULL, \
+                 claim_type TEXT, checkability TEXT, evidence_span TEXT, \
+                 entities TEXT, numbers TEXT, extracted_at TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f000', 'now')), \
                  UNIQUE (article_id, claim_hash)\
              )",
         ] {
@@ -603,10 +606,10 @@ mod tests {
         };
         let claim_edges_sql = format!(
             "CREATE TABLE claim_edges (\
-                 id SERIAL PRIMARY KEY, story_cluster_id INTEGER NOT NULL, \
+                 id INTEGER PRIMARY KEY, story_cluster_id INTEGER NOT NULL, \
                  from_claim_id INTEGER NOT NULL, to_claim_id INTEGER NOT NULL, \
-                 relation VARCHAR NOT NULL, evidence JSON, confidence FLOAT, \
-                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, \
+                 relation TEXT NOT NULL, evidence TEXT, confidence REAL, \
+                 created_at TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f000', 'now')), \
                  UNIQUE (story_cluster_id, from_claim_id, to_claim_id, relation){claim_edge_constraint}\
              )"
         );
@@ -617,10 +620,10 @@ mod tests {
 
         sqlx::query(
             "CREATE TABLE corrections (\
-                 id SERIAL PRIMARY KEY, source VARCHAR NOT NULL, article_id INTEGER, \
-                 correction_url VARCHAR UNIQUE, correction_text TEXT NOT NULL, \
-                 corrected_claim_id INTEGER, downstream_article_ids JSON, \
-                 published_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\
+                 id INTEGER PRIMARY KEY, source TEXT NOT NULL, article_id INTEGER, \
+                 correction_url TEXT UNIQUE, correction_text TEXT NOT NULL, \
+                 corrected_claim_id INTEGER, downstream_article_ids TEXT, \
+                 published_at TEXT, created_at TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f000', 'now'))\
              )",
         )
         .execute(pool)
@@ -702,13 +705,13 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn lineage_upserts_are_idempotent_and_claim_corrections_win(pool: PgPool) {
+    async fn lineage_upserts_are_idempotent_and_claim_corrections_win(pool: SqlitePool) {
         create_story_lineage_tables(&pool, false).await;
         sqlx::query("INSERT INTO articles (id) VALUES (10), (20), (30)")
             .execute(&pool)
             .await
             .expect("insert articles");
-        let database = Database { pool: pool.clone() };
+        let database = Database::from_pool(pool.clone());
         let input = story_input(44, &[(10, "Reuters"), (20, "AP"), (30, "Reuters")]);
 
         let first = database
@@ -805,10 +808,10 @@ mod tests {
 
         let counts = sqlx::query_as::<_, (i64, i64, i64, i64)>(
             "SELECT \
-                 (SELECT COUNT(*) FROM story_clusters)::BIGINT, \
-                 (SELECT COUNT(*) FROM article_edges)::BIGINT, \
-                 (SELECT COUNT(*) FROM extracted_claims)::BIGINT, \
-                 (SELECT COUNT(*) FROM claim_edges)::BIGINT",
+                 (SELECT COUNT(*) FROM story_clusters), \
+                 (SELECT COUNT(*) FROM article_edges), \
+                 (SELECT COUNT(*) FROM extracted_claims), \
+                 (SELECT COUNT(*) FROM claim_edges)",
         )
         .fetch_one(&pool)
         .await
@@ -817,9 +820,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn existing_article_claim_keeps_its_original_story_cluster(pool: PgPool) {
+    async fn existing_article_claim_keeps_its_original_story_cluster(pool: SqlitePool) {
         create_story_lineage_tables(&pool, false).await;
-        let database = Database { pool: pool.clone() };
+        let database = Database::from_pool(pool.clone());
         let first_input = story_input(60, &[(10, "Reuters")]);
         let first = database
             .persist_story_lineage(&first_input)
@@ -840,8 +843,8 @@ mod tests {
         assert_eq!(second.claims[0].story_cluster_id, first.story.id);
         assert_eq!(second.claims[0].claim_text, "claim for article 10.");
         let counts = sqlx::query_as::<_, (i64, i64)>(
-            "SELECT (SELECT COUNT(*) FROM story_clusters)::BIGINT, \
-                    (SELECT COUNT(*) FROM extracted_claims)::BIGINT",
+            "SELECT (SELECT COUNT(*) FROM story_clusters), \
+                    (SELECT COUNT(*) FROM extracted_claims)",
         )
         .fetch_one(&pool)
         .await
@@ -850,7 +853,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn lineage_filters_existing_articles_and_falls_back_when_none_exist(pool: PgPool) {
+    async fn lineage_filters_existing_articles_and_falls_back_when_none_exist(pool: SqlitePool) {
         create_story_lineage_tables(&pool, false).await;
         sqlx::query("INSERT INTO articles (id) VALUES (20), (30)")
             .execute(&pool)
@@ -863,7 +866,7 @@ mod tests {
         .execute(&pool)
         .await
         .expect("insert article correction");
-        let database = Database { pool: pool.clone() };
+        let database = Database::from_pool(pool.clone());
         let filtered_input = story_input(50, &[(10, "Reuters"), (20, "AP"), (30, "BBC")]);
 
         let filtered = database
@@ -907,7 +910,7 @@ mod tests {
             .await
             .expect("empty lineage is a no-op")
             .is_none());
-        let story_count: i64 = sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM story_clusters")
+        let story_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM story_clusters")
             .fetch_one(&pool)
             .await
             .expect("count stories");
@@ -915,19 +918,19 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn lineage_failure_rolls_back_all_graph_rows(pool: PgPool) {
+    async fn lineage_failure_rolls_back_all_graph_rows(pool: SqlitePool) {
         create_story_lineage_tables(&pool, true).await;
-        let database = Database { pool: pool.clone() };
+        let database = Database::from_pool(pool.clone());
         let mut input = story_input(77, &[(10, "Reuters"), (20, "AP")]);
         input.claim_edges[0].relation = "force_error".to_owned();
 
         assert!(database.persist_story_lineage(&input).await.is_err());
         let counts = sqlx::query_as::<_, (i64, i64, i64, i64)>(
             "SELECT \
-                 (SELECT COUNT(*) FROM story_clusters)::BIGINT, \
-                 (SELECT COUNT(*) FROM article_edges)::BIGINT, \
-                 (SELECT COUNT(*) FROM extracted_claims)::BIGINT, \
-                 (SELECT COUNT(*) FROM claim_edges)::BIGINT",
+                 (SELECT COUNT(*) FROM story_clusters), \
+                 (SELECT COUNT(*) FROM article_edges), \
+                 (SELECT COUNT(*) FROM extracted_claims), \
+                 (SELECT COUNT(*) FROM claim_edges)",
         )
         .fetch_one(&pool)
         .await

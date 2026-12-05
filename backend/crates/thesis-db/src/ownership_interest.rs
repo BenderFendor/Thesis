@@ -3,7 +3,7 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 use sqlx::types::Json;
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, SqlitePool};
 use thesis_evidence::ownership::{InterestRange, InterestType, OwnershipEdge, OwnershipMathError};
 
 const OWNERSHIP_EDGE_QUERY: &str = "SELECT id, subject_entity_id, object_entity_id, qualifiers \
@@ -55,7 +55,7 @@ impl From<OwnershipMathError> for OwnershipEdgeLoadError {
 }
 
 pub(super) async fn load_ownership_edges(
-    pool: &PgPool,
+    pool: &SqlitePool,
 ) -> Result<Vec<OwnershipEdge>, OwnershipEdgeLoadError> {
     let rows = sqlx::query_as::<_, OwnershipRelationshipRow>(OWNERSHIP_EDGE_QUERY)
         .fetch_all(pool)

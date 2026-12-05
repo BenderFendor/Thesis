@@ -40,19 +40,19 @@ impl Database {
             "INSERT INTO source_metadata AS sm (source_name, normalized_name, domain, country, \
                  political_bias, factual_rating, funding_type, is_paywalled, paywall_model, research_sources, \
                  created_at, updated_at) \
-             SELECT r.source_name, r.normalized_name, r.domain, r.country, r.political_bias, \
-                    r.factual_rating, r.funding_type, r.is_paywalled, r.paywall_model, to_json(ARRAY[$2::text]), \
-                    (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc') \
-             FROM jsonb_to_recordset($1::jsonb) AS r(source_name text, normalized_name text, \
-                  domain text, country text, political_bias text, factual_rating text, \
-                  funding_type text, is_paywalled boolean, paywall_model text) \
+             SELECT r.value->>'source_name', r.value->>'normalized_name', r.value->>'domain', \
+                    r.value->>'country', r.value->>'political_bias', r.value->>'factual_rating', \
+                    r.value->>'funding_type', r.value->>'is_paywalled', r.value->>'paywall_model', \
+                    json_array($2), strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
+                    strftime('%Y-%m-%d %H:%M:%f000', 'now') \
+             FROM json_each($1) AS r WHERE TRUE \
              ON CONFLICT (source_name) DO UPDATE SET \
                  normalized_name = EXCLUDED.normalized_name, domain = EXCLUDED.domain, \
                  country = EXCLUDED.country, political_bias = EXCLUDED.political_bias, \
                  factual_rating = EXCLUDED.factual_rating, funding_type = EXCLUDED.funding_type, \
                  is_paywalled = EXCLUDED.is_paywalled, paywall_model = EXCLUDED.paywall_model, \
-                 updated_at = (now() AT TIME ZONE 'utc') \
-             WHERE sm.research_sources::jsonb ? $2",
+                 updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
+             WHERE EXISTS (SELECT 1 FROM json_each(sm.research_sources) WHERE value = $2)",
         )
         .bind(Json(rows))
         .bind(CATALOG_ORIGIN)
@@ -64,7 +64,7 @@ impl Database {
 
 #[cfg(test)]
 mod tests {
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::SourceRatingWrite;
     use crate::Database;
@@ -84,7 +84,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn catalog_rows_refresh_but_foreign_rows_are_left_alone(pool: PgPool) {
+    async fn catalog_rows_refresh_but_foreign_rows_are_left_alone(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         assert_eq!(
             database
@@ -106,7 +106,7 @@ mod tests {
         assert_eq!((bias.as_deref(), factual), (Some("Left-Center"), None));
 
         sqlx::query(
-            "UPDATE source_metadata SET research_sources = '[\"reviewed\"]'::json, \
+            "UPDATE source_metadata SET research_sources = '[\"reviewed\"]', \
              political_bias = 'Right' WHERE source_name = 'Other'",
         )
         .execute(&pool)
@@ -128,7 +128,7 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn the_blindspot_loader_prefers_observed_paywall_status_over_the_catalog_model(
-        pool: PgPool,
+        pool: SqlitePool,
     ) {
         let database = Database::from_pool(pool.clone());
         let mut metered = rating("Metered Paper", None);

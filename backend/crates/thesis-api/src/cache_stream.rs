@@ -1940,8 +1940,8 @@ mod tests {
     }
 
     fn test_database() -> Database {
-        Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL")
+        Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL")
     }
 
     fn app(state: CacheStreamState) -> Router {

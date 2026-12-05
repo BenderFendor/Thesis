@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
 
 /// The two client-visible country lens modes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -38,7 +38,9 @@ pub struct CountryArticleRecord {
     pub category: Option<String>,
     pub url: Option<String>,
     pub author: Option<String>,
+    #[sqlx(json(nullable))]
     pub authors: Option<Vec<String>>,
+    #[sqlx(json(nullable))]
     pub tags: Option<Vec<String>>,
     pub original_language: Option<String>,
     pub translated: Option<bool>,
@@ -46,6 +48,7 @@ pub struct CountryArticleRecord {
     pub embedding_generated: Option<bool>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
+    #[sqlx(json(nullable))]
     pub mentioned_countries: Option<Vec<String>>,
 }
 
@@ -93,18 +96,18 @@ struct CountryMentionCountRow {
 }
 
 const COUNTRY_ARTICLE_SELECT: &str = "SELECT \
-    id::bigint AS id, title, source, source_id, country, credibility, bias, summary, content, \
+    id AS id, title, source, source_id, country, credibility, bias, summary, content, \
     image_url, published_at, category, url, author, authors, tags, original_language, translated, \
     chroma_id, embedding_generated, created_at, updated_at, mentioned_countries \
     FROM articles";
 
 /// Count recent article mentions and source-origin coverage.
 pub async fn load_country_counts(
-    pool: &PgPool,
+    pool: &SqlitePool,
     since: DateTime<Utc>,
 ) -> Result<CountryCountSnapshot, sqlx::Error> {
     let source_rows = sqlx::query_as::<_, CountryCountRow>(
-        "SELECT country, COUNT(*)::bigint AS count \
+        "SELECT country, COUNT(*) AS count \
          FROM articles \
          WHERE published_at >= $1 AND country IS NOT NULL AND country <> '' \
          GROUP BY country \
@@ -120,13 +123,12 @@ pub async fn load_country_counts(
     }
 
     let mention_rows = sqlx::query_as::<_, CountryMentionCountRow>(
-        "SELECT mention.country, COUNT(*)::bigint AS count \
-         FROM articles, unnest(articles.mentioned_countries) AS mention(country) \
+        "SELECT mention.value AS country, COUNT(*) AS count \
+         FROM articles, json_each(articles.mentioned_countries) AS mention \
          WHERE published_at >= $1 \
            AND mentioned_countries IS NOT NULL \
-           AND cardinality(mentioned_countries) > 0 \
-         GROUP BY mention.country \
-         ORDER BY count DESC, mention.country ASC",
+         GROUP BY mention.value \
+         ORDER BY count DESC, mention.value ASC",
     )
     .bind(since)
     .fetch_all(pool)
@@ -141,11 +143,11 @@ pub async fn load_country_counts(
     }
 
     let articles_with_country = sqlx::query_as::<_, CountRow>(
-        "SELECT COUNT(*)::bigint AS count \
+        "SELECT COUNT(*) AS count \
          FROM articles \
          WHERE published_at >= $1 \
            AND mentioned_countries IS NOT NULL \
-           AND cardinality(mentioned_countries) > 0",
+           AND json_array_length(mentioned_countries) > 0",
     )
     .bind(since)
     .fetch_one(pool)
@@ -153,7 +155,7 @@ pub async fn load_country_counts(
     .count;
 
     let total_articles = sqlx::query_as::<_, CountRow>(
-        "SELECT COUNT(*)::bigint AS count FROM articles WHERE published_at >= $1",
+        "SELECT COUNT(*) AS count FROM articles WHERE published_at >= $1",
     )
     .bind(since)
     .fetch_one(pool)
@@ -174,7 +176,7 @@ pub async fn load_country_counts(
 /// a same-country mention; when that result is empty, they intentionally fall
 /// back to source-origin rows, matching the public Local Lens contract.
 pub async fn load_country_articles(
-    pool: &PgPool,
+    pool: &SqlitePool,
     code: &str,
     view: CountryView,
     since: Option<DateTime<Utc>>,
@@ -204,7 +206,7 @@ pub async fn load_country_articles(
 }
 
 async fn load_country_page(
-    pool: &PgPool,
+    pool: &SqlitePool,
     code: &str,
     view: CountryView,
     since: Option<DateTime<Utc>>,
@@ -212,8 +214,7 @@ async fn load_country_page(
     limit: i64,
     offset: i64,
 ) -> Result<(Vec<CountryArticleRecord>, i64, i64), sqlx::Error> {
-    let mut count_query =
-        QueryBuilder::<Postgres>::new("SELECT COUNT(*)::bigint AS count FROM articles");
+    let mut count_query = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) AS count FROM articles");
     append_country_filter(&mut count_query, code, view, since, match_mentions);
     let total = count_query
         .build_query_as::<CountRow>()
@@ -221,9 +222,8 @@ async fn load_country_page(
         .await?
         .count;
 
-    let mut source_count_query = QueryBuilder::<Postgres>::new(
-        "SELECT COUNT(DISTINCT source)::bigint AS count FROM articles",
-    );
+    let mut source_count_query =
+        QueryBuilder::<Sqlite>::new("SELECT COUNT(DISTINCT source) AS count FROM articles");
     append_country_filter(&mut source_count_query, code, view, since, match_mentions);
     let source_count = source_count_query
         .build_query_as::<CountRow>()
@@ -231,7 +231,7 @@ async fn load_country_page(
         .await?
         .count;
 
-    let mut article_query = QueryBuilder::<Postgres>::new(COUNTRY_ARTICLE_SELECT);
+    let mut article_query = QueryBuilder::<Sqlite>::new(COUNTRY_ARTICLE_SELECT);
     append_country_filter(&mut article_query, code, view, since, match_mentions);
     article_query
         .push(" ORDER BY published_at DESC, id DESC LIMIT ")
@@ -247,7 +247,7 @@ async fn load_country_page(
 }
 
 fn append_country_filter(
-    query: &mut QueryBuilder<'_, Postgres>,
+    query: &mut QueryBuilder<'_, Sqlite>,
     code: &str,
     view: CountryView,
     since: Option<DateTime<Utc>>,
@@ -263,7 +263,7 @@ fn append_country_filter(
         push_condition(query, &mut has_condition);
         query
             .push_bind(code.to_owned())
-            .push(" = ANY(mentioned_countries)");
+            .push(" IN (SELECT value FROM json_each(mentioned_countries))");
     }
 
     match view {
@@ -280,13 +280,15 @@ fn append_country_filter(
     }
 }
 
-fn push_condition(query: &mut QueryBuilder<'_, Postgres>, has_condition: &mut bool) {
+fn push_condition(query: &mut QueryBuilder<'_, Sqlite>, has_condition: &mut bool) {
     query.push(if *has_condition { " AND " } else { " WHERE " });
     *has_condition = true;
 }
 
 /// Load the persisted source-country picker rows.
-pub async fn load_available_countries(pool: &PgPool) -> Result<Vec<CountrySummary>, sqlx::Error> {
+pub async fn load_available_countries(
+    pool: &SqlitePool,
+) -> Result<Vec<CountrySummary>, sqlx::Error> {
     #[derive(Debug, FromRow)]
     struct CountrySummaryRow {
         code: String,
@@ -295,7 +297,7 @@ pub async fn load_available_countries(pool: &PgPool) -> Result<Vec<CountrySummar
     }
 
     let rows = sqlx::query_as::<_, CountrySummaryRow>(
-        "SELECT country AS code, COUNT(*)::bigint AS article_count, MAX(published_at) AT TIME ZONE 'UTC' AS latest_article \
+        "SELECT country AS code, COUNT(*) AS article_count, MAX(published_at) AS latest_article \
          FROM articles \
          WHERE country IS NOT NULL AND country <> '' \
          GROUP BY country \

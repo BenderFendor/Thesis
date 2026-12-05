@@ -8,7 +8,7 @@ use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::types::Json;
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, SqlitePool};
 use thesis_evidence::corpus::{self, CorpusError, CorpusValidation};
 
 use crate::{sha256_hex, CapturedEvidence, ClaimReviewOutcome, Database, StatementOutcome};
@@ -217,7 +217,7 @@ struct ReplayClaimRow {
 /// The caller must supply a migrated, disposable PostgreSQL database. Existing evidence data is
 /// rejected so this function cannot replay into an application database by accident.
 pub async fn replay_corpus_on_pool(
-    pool: &PgPool,
+    pool: &SqlitePool,
     corpus_root: &Path,
     mode: ReplayMode,
 ) -> Result<ReplayReport, ReplayError> {
@@ -573,7 +573,7 @@ fn capture_index(case_id: &str, record: &Value) -> Result<usize, ReplayError> {
     })
 }
 
-async fn ensure_empty_evidence_spine(pool: &PgPool) -> Result<(), ReplayError> {
+async fn ensure_empty_evidence_spine(pool: &SqlitePool) -> Result<(), ReplayError> {
     let has_data = sqlx::query_scalar::<_, bool>(
         "SELECT EXISTS (SELECT 1 FROM evidence_documents) \
          OR EXISTS (SELECT 1 FROM document_snapshots) \
@@ -594,7 +594,7 @@ async fn ensure_empty_evidence_spine(pool: &PgPool) -> Result<(), ReplayError> {
 }
 
 async fn replay_case(
-    pool: &PgPool,
+    pool: &SqlitePool,
     database: &Database,
     case: &PreparedCase,
 ) -> Result<ReplayCaseResult, ReplayError> {
@@ -627,9 +627,9 @@ async fn replay_case(
         claim_ids.push(outcome.claim_id);
     }
     let candidates = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM evidence_claims WHERE id = ANY($1) AND status = 'candidate'",
+        "SELECT COUNT(*) FROM evidence_claims WHERE id IN (SELECT value FROM json_each($1)) AND status = 'candidate'",
     )
-    .bind(&claim_ids)
+    .bind(sqlx::types::Json(&claim_ids))
     .fetch_one(pool)
     .await? as usize;
 
@@ -738,7 +738,7 @@ async fn dispatch_adapter(
 }
 
 async fn load_claim_rows(
-    pool: &PgPool,
+    pool: &SqlitePool,
     claim_ids: &[String],
 ) -> Result<Vec<ReplayClaimRow>, ReplayError> {
     Ok(sqlx::query_as::<_, ReplayClaimRow>(
@@ -748,9 +748,9 @@ async fn load_claim_rows(
          FROM evidence_claims AS claim \
          LEFT JOIN evidence_entities AS subject ON subject.id = claim.subject_entity_id \
          LEFT JOIN evidence_entities AS object ON object.id = claim.object_entity_id \
-         WHERE claim.id = ANY($1)",
+         WHERE claim.id IN (SELECT value FROM json_each($1))",
     )
-    .bind(claim_ids)
+    .bind(sqlx::types::Json(claim_ids))
     .fetch_all(pool)
     .await?)
 }
@@ -865,8 +865,8 @@ fn normalize_name(value: &str) -> String {
         .to_owned()
 }
 
-async fn load_counts(pool: &PgPool) -> Result<ReplayCounts, ReplayError> {
-    async fn count(pool: &PgPool, sql: &'static str) -> Result<i64, sqlx::Error> {
+async fn load_counts(pool: &SqlitePool) -> Result<ReplayCounts, ReplayError> {
+    async fn count(pool: &SqlitePool, sql: &'static str) -> Result<i64, sqlx::Error> {
         sqlx::query_scalar(sql).fetch_one(pool).await
     }
 

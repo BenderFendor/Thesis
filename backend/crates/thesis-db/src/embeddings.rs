@@ -68,7 +68,7 @@ impl Database {
         )
         .bind(model)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -100,7 +100,7 @@ impl Database {
                  VALUES ($1, $2, $3, $4, $5) \
                  ON CONFLICT (article_id) DO UPDATE SET model = EXCLUDED.model, \
                      dimension = EXCLUDED.dimension, vector = EXCLUDED.vector, \
-                     text_revision = EXCLUDED.text_revision, created_at = now()",
+                     text_revision = EXCLUDED.text_revision, created_at = strftime('%Y-%m-%d %H:%M:%f000', 'now')",
             )
             .bind(article_id)
             .bind(model)
@@ -124,12 +124,12 @@ impl Database {
         let rows: Vec<(i32, Vec<u8>)> = sqlx::query_as(
             "SELECT e.article_id, e.vector FROM article_embeddings e \
              JOIN articles a ON a.id = e.article_id \
-             WHERE e.model = $1 AND e.article_id = ANY($2) \
+             WHERE e.model = $1 AND e.article_id IN (SELECT value FROM json_each($2)) \
                  AND e.text_revision = a.embedding_text_revision",
         )
         .bind(model)
-        .bind(ids)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(ids))
+        .fetch_all(&self.reader)
         .await?;
         Ok(rows
             .into_iter()
@@ -153,7 +153,7 @@ impl Database {
         .bind(model)
         .bind(source_id)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(rows
             .into_iter()
@@ -179,7 +179,7 @@ impl Database {
         .bind(model)
         .bind(after_id)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(rows
             .into_iter()
@@ -196,7 +196,7 @@ impl Database {
 
 #[cfg(test)]
 mod tests {
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::{decode_vector, encode_vector};
     use crate::{ArticleUpsert, Database};
@@ -231,7 +231,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn backlog_is_newest_first_and_stored_vectors_load_back(pool: PgPool) {
+    async fn backlog_is_newest_first_and_stored_vectors_load_back(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let ids = database
             .upsert_articles(&[
@@ -297,7 +297,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn corrections_hide_stale_vectors_and_reject_in_flight_old_text(pool: PgPool) {
+    async fn corrections_hide_stale_vectors_and_reject_in_flight_old_text(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let original = article("https://e.org/correction", "Original", "World", 1);
         let ids = database

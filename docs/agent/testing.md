@@ -4,15 +4,17 @@ Run `scripts/self-test` for the full gate. It reports check durations and failur
 output. Thresholds remain unchanged; quality debt can fail the gate while the
 Rust port is complete. Use `--json` for machine-readable check results.
 
-The gate starts a disposable PostgreSQL instance when `DATABASE_URL` is unset.
-It uses a private Unix socket and removes only its own temporary cluster. An
-explicit `DATABASE_URL` is checked immediately and is never reconfigured.
+Database tests need no service: `sqlx::test` gives each test a temporary SQLite
+file with the migrations applied. `tools/sql-check.py` compiles every literal SQL
+statement against the schema and flags PostgreSQL-only syntax and short
+timestamps; tests must cover statements built with `format!` or `QueryBuilder`.
 
 ## Focused checks
 
 ```bash
-scripts/with-test-postgres scripts/check-rust
-scripts/with-test-postgres cargo test --offline --locked --manifest-path backend/Cargo.toml --workspace
+scripts/check-rust
+cargo test --offline --locked --manifest-path backend/Cargo.toml --workspace
+tools/sql-check.py
 npm run cli:test
 npm run cli:typecheck
 npm --prefix frontend test -- --maxWorkers=4
@@ -21,9 +23,9 @@ npm --prefix frontend run build
 node tools/export-openapi.mjs --check
 ```
 
-`check-rust` runs formatting, strict Clippy, tests, the model-enabled native build,
+`check-rust` runs formatting, the SQL check, strict Clippy, tests, the model-enabled native build,
 and contract validation once. Cargo uses one queue rather than competing builds.
-Four test threads avoid excessive concurrent database creation; override
+Four test threads bound concurrent test database creation; override
 `RUST_TEST_THREADS` to measure another workload.
 
 ## Timing targets

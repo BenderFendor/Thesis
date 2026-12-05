@@ -18,8 +18,8 @@ usage() {
     cat <<'USAGE'
 Usage: ./runlocal.sh [setup|services|backend|frontend|frontend-release|all|release|killall|help]
 
-  setup             Check installed Rust, Node.js and PostgreSQL tools; install nothing
-  services          Start the persistent local PostgreSQL database
+  setup             Check installed Rust and Node.js tools; install nothing
+  services          Prepare the local SQLite database (imports an earlier PostgreSQL one once)
   backend           Build and run thesis-server; SQL migrations run at startup
   frontend          Run Next.js development server
   frontend-release  Build and run Next.js production server
@@ -30,7 +30,7 @@ Usage: ./runlocal.sh [setup|services|backend|frontend|frontend-release|all|relea
 
 Configuration:
   THESIS_RUST_DATABASE_URL / THESIS_DATABASE_URL / DATABASE_URL
-                     Optional external PostgreSQL URL, exported or in backend/.env
+                     Optional SQLite file path or sqlite: URL, exported or in backend/.env
   BACKEND_PORT       Backend port (default 8000)
   FRONTEND_PORT      Frontend port (default 3000)
   THESIS_RUST_BIND    Backend socket address (default 0.0.0.0:<BACKEND_PORT>)
@@ -42,9 +42,11 @@ Configuration:
   NEXT_PUBLIC_API_URL  Browser API URL (default http://localhost:<BACKEND_PORT>)
   RUNLOCAL_STATE_DIR  Owned process records (default .runlocal)
 
-PostgreSQL is the only external backend service. Embeddings run inside Rust.
-PostgreSQL starts automatically and keeps its data under SCOOP_DATA_DIR/postgres.
-The database stays running when the app stops. No privileged service changes.
+The backend has no external services: the database is the SQLite file
+SCOOP_DATA_DIR/thesis.sqlite and embeddings run inside Rust. On the first start
+without that file, an earlier PostgreSQL database in SCOOP_DATA_DIR/postgres is
+copied into it once with tools/pg-to-sqlite; the PostgreSQL data stays on disk.
+No privileged service changes.
 The Rust server loads backend/.env; exported settings take precedence.
 Starting stops any earlier run recorded by this launcher, then checks that its ports are free.
 USAGE
@@ -127,7 +129,7 @@ cleanup() {
 
 check_database() {
     local local_url
-    local_url="$(bash "$ROOT_DIR/scripts/runlocal-postgres")"
+    local_url="$(bash "$ROOT_DIR/scripts/runlocal-database")"
     if [[ -n "$local_url" ]]; then
         export THESIS_RUST_DATABASE_URL="$local_url"
     fi
@@ -181,7 +183,7 @@ main() {
     case "$target" in
         help|--help|-h) usage; return ;;
         setup)
-            for cmd in cargo node npm pg_isready setsid; do require_cmd "$cmd"; done
+            for cmd in cargo node npm flock setsid; do require_cmd "$cmd"; done
             printf 'Required tools are installed. Run ./runlocal.sh to start the app.\n'
             return ;;
         services) check_database; return ;;

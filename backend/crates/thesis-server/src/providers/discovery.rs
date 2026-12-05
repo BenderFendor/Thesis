@@ -2271,7 +2271,7 @@ mod tests {
     }
 
     fn database() -> Database {
-        Database::connect_lazy("postgres://unused:unused@127.0.0.1:1/unused")
+        Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
             .expect("valid lazy database URL")
     }
 

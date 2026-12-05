@@ -228,7 +228,7 @@ mod tests {
     use axum::body::{to_bytes, Body};
     use axum::http::{Request, StatusCode};
     use serde_json::Value;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
     use thesis_db::{ArticleUpsert, BylineObservationWrite, Database};
     use tower::ServiceExt;
 
@@ -250,7 +250,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
-    async fn directory_and_profile_show_tier_evidence_and_unresolved_names(pool: PgPool) {
+    async fn directory_and_profile_show_tier_evidence_and_unresolved_names(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let article = ArticleUpsert {
             url: "https://e.org/1".to_owned(),

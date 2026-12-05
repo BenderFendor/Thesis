@@ -1,8 +1,14 @@
 #[path = "atlas_materialization.rs"]
 mod materialization;
+#[path = "atlas_proof.rs"]
+mod proof;
 #[path = "atlas_timeline.rs"]
 mod timeline;
 
+pub use proof::{
+    RelationshipProofClaim, RelationshipProofData, RelationshipProofEndpoint,
+    RelationshipProofLoadError,
+};
 pub use timeline::AtlasReporterOwnershipEdgeRecord;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -10,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use chrono::NaiveDateTime;
 use serde_json::Value;
 use sqlx::types::Json;
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder, Transaction};
+use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool, Transaction};
 
 use crate::{Database, WikiIndexStatusRecord, WikiSourceAnalysisScoreRecord};
 
@@ -25,7 +31,9 @@ pub struct AtlasSourceMetadataRecord {
     pub credibility_score: Option<f64>,
     pub parent_company: Option<String>,
     pub research_confidence: Option<String>,
+    #[sqlx(json(nullable))]
     pub geographic_focus: Option<Vec<String>>,
+    #[sqlx(json(nullable))]
     pub topic_focus: Option<Vec<String>>,
     pub updated_at: Option<NaiveDateTime>,
 }
@@ -271,6 +279,7 @@ pub struct AtlasReporterDetailRecord {
     pub wikipedia_url: Option<String>,
     pub wikidata_url: Option<String>,
     pub career_history: Option<Json<Value>>,
+    #[sqlx(json(nullable))]
     pub topics: Option<Vec<String>>,
     pub education: Option<Json<Value>>,
     pub political_leaning: Option<String>,
@@ -328,6 +337,7 @@ pub struct AtlasMediaArticleRecord {
     pub content: Option<String>,
     pub published_at: NaiveDateTime,
     pub author: Option<String>,
+    #[sqlx(json(nullable))]
     pub tags: Option<Vec<String>>,
 }
 
@@ -355,79 +365,6 @@ pub struct AtlasMediaMeasurementData {
     pub article_authors: Vec<AtlasMediaArticleAuthorRecord>,
     pub ownership_relationships: Vec<AtlasMediaOwnershipRelationshipRecord>,
     pub owner_entities: Vec<AtlasOwnerEntityRecord>,
-}
-
-#[derive(Clone, Debug, FromRow)]
-pub struct RelationshipProofEndpoint {
-    pub id: String,
-    pub record_kind: String,
-    pub canonical_name: String,
-    pub privacy_scope: String,
-}
-
-#[derive(Clone, Debug)]
-pub struct RelationshipProofClaim {
-    pub id: String,
-    pub subject_entity_id: String,
-    pub predicate: String,
-    pub object_entity_id: Option<String>,
-    pub object_value: Option<Json<Value>>,
-    pub qualifiers: Json<Value>,
-    pub valid_from: Option<NaiveDateTime>,
-    pub valid_to: Option<NaiveDateTime>,
-    pub recorded_at: NaiveDateTime,
-    pub retracted_at: Option<NaiveDateTime>,
-    pub asserted_by: String,
-    pub evidence_class: String,
-    pub status: String,
-    pub method_version: String,
-    pub observation_ids: Vec<String>,
-}
-
-#[derive(Clone, Debug)]
-pub struct RelationshipProofData {
-    pub relationship: AtlasAcceptedRelationshipRecord,
-    pub subject: RelationshipProofEndpoint,
-    pub object_entity: RelationshipProofEndpoint,
-    pub claims: Vec<RelationshipProofClaim>,
-    pub observations: Vec<AtlasObservationRecord>,
-    pub snapshots: Vec<AtlasSnapshotRecord>,
-    pub documents: Vec<AtlasDocumentRecord>,
-    pub calculation_traces: Vec<CalculationTraceRecord>,
-}
-
-#[derive(Debug)]
-pub enum RelationshipProofLoadError {
-    NotFound,
-    EndpointsNotFound,
-    Database(sqlx::Error),
-}
-
-impl std::fmt::Display for RelationshipProofLoadError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NotFound => formatter.write_str("relationship not found"),
-            Self::EndpointsNotFound => formatter.write_str("relationship endpoints do not resolve"),
-            Self::Database(error) => {
-                write!(formatter, "failed to load relationship proof: {error}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for RelationshipProofLoadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Database(error) => Some(error),
-            Self::NotFound | Self::EndpointsNotFound => None,
-        }
-    }
-}
-
-impl From<sqlx::Error> for RelationshipProofLoadError {
-    fn from(error: sqlx::Error) -> Self {
-        Self::Database(error)
-    }
 }
 
 #[derive(Debug)]
@@ -463,7 +400,7 @@ impl From<sqlx::Error> for MaterializeClaimError {
 }
 
 async fn fetch_observations(
-    executor: &mut Transaction<'_, Postgres>,
+    executor: &mut Transaction<'_, Sqlite>,
     ids: &[String],
 ) -> Result<Vec<AtlasObservationRecord>, sqlx::Error> {
     if ids.is_empty() {
@@ -472,15 +409,15 @@ async fn fetch_observations(
     sqlx::query_as::<_, AtlasObservationRecord>(
         "SELECT id, snapshot_id, locator, quoted_text, structured_value, context_before, \
                 context_after, extractor, extractor_version, ocr_confidence, entailment, reviewed_by \
-         FROM evidence_observations WHERE id = ANY($1) ORDER BY id",
+         FROM evidence_observations WHERE id IN (SELECT value FROM json_each($1)) ORDER BY id",
     )
-    .bind(ids)
+    .bind(sqlx::types::Json(ids))
     .fetch_all(&mut **executor)
     .await
 }
 
 async fn fetch_snapshots(
-    executor: &mut Transaction<'_, Postgres>,
+    executor: &mut Transaction<'_, Sqlite>,
     ids: &[String],
 ) -> Result<Vec<AtlasSnapshotRecord>, sqlx::Error> {
     if ids.is_empty() {
@@ -489,15 +426,15 @@ async fn fetch_snapshots(
     sqlx::query_as::<_, AtlasSnapshotRecord>(
         "SELECT id, document_id, sha256_raw, retrieved_at, sha256_canonical_text, \
                 extraction_tool, extraction_version FROM document_snapshots \
-         WHERE id = ANY($1) ORDER BY id",
+         WHERE id IN (SELECT value FROM json_each($1)) ORDER BY id",
     )
-    .bind(ids)
+    .bind(sqlx::types::Json(ids))
     .fetch_all(&mut **executor)
     .await
 }
 
 async fn fetch_documents(
-    executor: &mut Transaction<'_, Postgres>,
+    executor: &mut Transaction<'_, Sqlite>,
     ids: &[String],
 ) -> Result<Vec<AtlasDocumentRecord>, sqlx::Error> {
     if ids.is_empty() {
@@ -505,15 +442,15 @@ async fn fetch_documents(
     }
     sqlx::query_as::<_, AtlasDocumentRecord>(
         "SELECT id, source_url, document_type, title, published_at, source_class \
-         FROM evidence_documents WHERE id = ANY($1) ORDER BY id",
+         FROM evidence_documents WHERE id IN (SELECT value FROM json_each($1)) ORDER BY id",
     )
-    .bind(ids)
+    .bind(sqlx::types::Json(ids))
     .fetch_all(&mut **executor)
     .await
 }
 
 async fn fetch_claim_evidence_links(
-    executor: &mut Transaction<'_, Postgres>,
+    executor: &mut Transaction<'_, Sqlite>,
     claim_ids: &[String],
 ) -> Result<Vec<AtlasClaimEvidenceLinkRecord>, sqlx::Error> {
     if claim_ids.is_empty() {
@@ -521,15 +458,15 @@ async fn fetch_claim_evidence_links(
     }
     sqlx::query_as::<_, AtlasClaimEvidenceLinkRecord>(
         "SELECT claim_id, observation_id FROM claim_evidence_links \
-         WHERE claim_id = ANY($1) ORDER BY claim_id, observation_id",
+         WHERE claim_id IN (SELECT value FROM json_each($1)) ORDER BY claim_id, observation_id",
     )
-    .bind(claim_ids)
+    .bind(sqlx::types::Json(claim_ids))
     .fetch_all(&mut **executor)
     .await
 }
 
 async fn root_ids_by_claim(
-    executor: &mut Transaction<'_, Postgres>,
+    executor: &mut Transaction<'_, Sqlite>,
     claim_ids: &[String],
     lineage: &[AtlasSourceLineageRecord],
 ) -> Result<BTreeMap<String, BTreeSet<String>>, sqlx::Error> {
@@ -542,9 +479,9 @@ async fn root_ids_by_claim(
          FROM claim_evidence_links AS links \
          JOIN evidence_observations AS observations ON observations.id = links.observation_id \
          JOIN document_snapshots AS snapshots ON snapshots.id = observations.snapshot_id \
-         WHERE links.claim_id = ANY($1)",
+         WHERE links.claim_id IN (SELECT value FROM json_each($1))",
     )
-    .bind(claim_ids)
+    .bind(sqlx::types::Json(claim_ids))
     .fetch_all(&mut **executor)
     .await?;
     let roots = lineage_root_map(lineage);
@@ -601,7 +538,7 @@ pub(crate) fn lineage_root_map(lineage: &[AtlasSourceLineageRecord]) -> HashMap<
 }
 
 async fn load_projection(
-    pool: &PgPool,
+    pool: &SqlitePool,
     as_of: NaiveDateTime,
     known_at: NaiveDateTime,
     reporter_limit: Option<i64>,
@@ -621,7 +558,7 @@ async fn load_projection(
     .fetch_all(&mut *transaction)
     .await?;
     let article_counts = sqlx::query_as::<_, AtlasArticleCountRecord>(
-        "SELECT source, COUNT(*)::bigint AS count FROM articles GROUP BY source",
+        "SELECT source, COUNT(*) AS count FROM articles GROUP BY source",
     )
     .fetch_all(&mut *transaction)
     .await?;
@@ -631,8 +568,8 @@ async fn load_projection(
     .fetch_all(&mut *transaction)
     .await?;
 
-    let mut reporter_query = QueryBuilder::<Postgres>::new(
-        "SELECT id::bigint AS id, name, canonical_name, article_count, political_leaning, match_status, \
+    let mut reporter_query = QueryBuilder::<Sqlite>::new(
+        "SELECT id AS id, name, canonical_name, article_count, political_leaning, match_status, \
                 research_confidence, author_page_url, canonical_author_url, wikipedia_url, \
                 wikidata_url, updated_at, last_researched_at, retirement_reason, is_collective, \
                 institutional_affiliations FROM reporters \
@@ -649,7 +586,7 @@ async fn load_projection(
 
     let reporter_byline_counts = sqlx::query_as::<_, AtlasReporterBylineCountRecord>(
         "SELECT entities.canonical_name, claims.object_entity_id, \
-                COUNT(DISTINCT links.observation_id)::bigint AS evidence_count \
+                COUNT(DISTINCT links.observation_id) AS evidence_count \
          FROM evidence_claims AS claims \
          JOIN evidence_entities AS entities ON entities.id = claims.subject_entity_id \
          JOIN claim_evidence_links AS links ON links.claim_id = claims.id \
@@ -710,9 +647,9 @@ async fn load_projection(
     } else {
         sqlx::query_as::<_, AtlasRelationshipClaimLinkRecord>(
             "SELECT relationship_id, claim_id FROM relationship_claim_links \
-             WHERE relationship_id = ANY($1) ORDER BY relationship_id, claim_id",
+             WHERE relationship_id IN (SELECT value FROM json_each($1)) ORDER BY relationship_id, claim_id",
         )
-        .bind(&accepted_ids)
+        .bind(sqlx::types::Json(&accepted_ids))
         .fetch_all(&mut *transaction)
         .await?
     };
@@ -802,10 +739,10 @@ async fn load_projection(
         sqlx::query_as::<_, CalculationTraceRecord>(
             "SELECT id, relationship_id, measurement_name, input_claim_ids, subgraph, \
                     algorithm_version, result, created_at FROM calculation_traces \
-             WHERE measurement_name = 'ownership_interest' AND relationship_id = ANY($1) \
+             WHERE measurement_name = 'ownership_interest' AND relationship_id IN (SELECT value FROM json_each($1)) \
              ORDER BY id",
         )
-        .bind(&accepted_ids)
+        .bind(sqlx::types::Json(&accepted_ids))
         .fetch_all(&mut *transaction)
         .await?
     };
@@ -835,12 +772,12 @@ async fn load_projection(
 }
 
 async fn load_media_measurement_data(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source_name: Option<&str>,
 ) -> Result<AtlasMediaMeasurementData, sqlx::Error> {
     let mut transaction = pool.begin().await?;
-    let mut article_query = QueryBuilder::<Postgres>::new(
-        "SELECT id::bigint AS id, title, source, content, published_at, author, tags FROM articles",
+    let mut article_query = QueryBuilder::<Sqlite>::new(
+        "SELECT id AS id, title, source, content, published_at, author, tags FROM articles",
     );
     if let Some(source_name) = source_name.filter(|value| !value.is_empty()) {
         article_query
@@ -857,13 +794,13 @@ async fn load_media_measurement_data(
         Vec::new()
     } else {
         sqlx::query_as::<_, AtlasMediaArticleAuthorRecord>(
-            "SELECT authors.article_id::bigint AS article_id, reporters.name AS reporter_name \
+            "SELECT authors.article_id AS article_id, reporters.name AS reporter_name \
              FROM article_authors AS authors \
              JOIN reporters ON reporters.id = authors.reporter_id \
-             WHERE authors.article_id = ANY($1) \
+             WHERE authors.article_id IN (SELECT value FROM json_each($1)) \
              ORDER BY authors.article_id, reporters.name",
         )
-        .bind(&article_ids)
+        .bind(sqlx::types::Json(&article_ids))
         .fetch_all(&mut *transaction)
         .await?
     };
@@ -885,9 +822,9 @@ async fn load_media_measurement_data(
         Vec::new()
     } else {
         sqlx::query_as::<_, AtlasOwnerEntityRecord>(
-            "SELECT id, canonical_name FROM evidence_entities WHERE id = ANY($1)",
+            "SELECT id, canonical_name FROM evidence_entities WHERE id IN (SELECT value FROM json_each($1))",
         )
-        .bind(&owner_ids)
+        .bind(sqlx::types::Json(&owner_ids))
         .fetch_all(&mut *transaction)
         .await?
     };
@@ -898,132 +835,6 @@ async fn load_media_measurement_data(
         ownership_relationships,
         owner_entities,
     })
-}
-
-async fn load_relationship_proof_data(
-    pool: &PgPool,
-    relationship_id: &str,
-) -> Result<Option<RelationshipProofData>, RelationshipProofLoadError> {
-    let mut transaction = pool.begin().await?;
-    let Some(relationship) = sqlx::query_as::<_, AtlasAcceptedRelationshipRecord>(
-        "SELECT id, subject_entity_id, predicate, object_entity_id, qualifiers, valid_from, valid_to, \
-                recorded_at, retracted_at, acceptance_policy_version, status, lifecycle_state, materialized_at \
-         FROM accepted_relationships WHERE id = $1",
-    )
-    .bind(relationship_id)
-    .fetch_optional(&mut *transaction)
-    .await?
-    else {
-        transaction.rollback().await?;
-        return Ok(None);
-    };
-    let endpoint_ids = [
-        relationship.subject_entity_id.clone(),
-        relationship.object_entity_id.clone(),
-    ];
-    let endpoints = sqlx::query_as::<_, RelationshipProofEndpoint>(
-        "SELECT id, record_kind, canonical_name, privacy_scope FROM evidence_entities \
-         WHERE id = ANY($1) ORDER BY id",
-    )
-    .bind(endpoint_ids.as_slice())
-    .fetch_all(&mut *transaction)
-    .await?;
-    let by_id = endpoints
-        .into_iter()
-        .map(|row| (row.id.clone(), row))
-        .collect::<HashMap<_, _>>();
-    let Some(subject) = by_id.get(&relationship.subject_entity_id).cloned() else {
-        return Err(RelationshipProofLoadError::EndpointsNotFound);
-    };
-    let Some(object_entity) = by_id.get(&relationship.object_entity_id).cloned() else {
-        return Err(RelationshipProofLoadError::EndpointsNotFound);
-    };
-    let link_rows = sqlx::query_as::<_, AtlasRelationshipClaimLinkRecord>(
-        "SELECT relationship_id, claim_id FROM relationship_claim_links \
-         WHERE relationship_id = $1 ORDER BY claim_id",
-    )
-    .bind(relationship_id)
-    .fetch_all(&mut *transaction)
-    .await?;
-    let claim_ids = link_rows
-        .iter()
-        .map(|row| row.claim_id.clone())
-        .collect::<Vec<_>>();
-    let claim_rows = if claim_ids.is_empty() {
-        Vec::new()
-    } else {
-        sqlx::query_as::<_, AtlasEvidenceClaimRecord>(
-            "SELECT id, subject_entity_id, predicate, object_entity_id, object_value, qualifiers, \
-                    valid_from, valid_to, recorded_at, retracted_at, asserted_by, evidence_class, status, method_version \
-             FROM evidence_claims WHERE id = ANY($1) ORDER BY id",
-        )
-        .bind(&claim_ids)
-        .fetch_all(&mut *transaction)
-        .await?
-    };
-    let claim_evidence_links = fetch_claim_evidence_links(&mut transaction, &claim_ids).await?;
-    let mut observation_ids_by_claim = BTreeMap::<String, Vec<String>>::new();
-    for link in &claim_evidence_links {
-        observation_ids_by_claim
-            .entry(link.claim_id.clone())
-            .or_default()
-            .push(link.observation_id.clone());
-    }
-    let claims = claim_rows
-        .into_iter()
-        .map(|claim| RelationshipProofClaim {
-            observation_ids: observation_ids_by_claim
-                .remove(&claim.id)
-                .unwrap_or_default(),
-            id: claim.id,
-            subject_entity_id: claim.subject_entity_id,
-            predicate: claim.predicate,
-            object_entity_id: claim.object_entity_id,
-            object_value: claim.object_value,
-            qualifiers: claim.qualifiers,
-            valid_from: claim.valid_from,
-            valid_to: claim.valid_to,
-            recorded_at: claim.recorded_at,
-            retracted_at: claim.retracted_at,
-            asserted_by: claim.asserted_by,
-            evidence_class: claim.evidence_class,
-            status: claim.status,
-            method_version: claim.method_version,
-        })
-        .collect::<Vec<_>>();
-    let observation_ids = claim_evidence_links
-        .iter()
-        .map(|row| row.observation_id.clone())
-        .collect::<Vec<_>>();
-    let observations = fetch_observations(&mut transaction, &observation_ids).await?;
-    let snapshot_ids = observations
-        .iter()
-        .map(|row| row.snapshot_id.clone())
-        .collect::<Vec<_>>();
-    let snapshots = fetch_snapshots(&mut transaction, &snapshot_ids).await?;
-    let document_ids = snapshots
-        .iter()
-        .map(|row| row.document_id.clone())
-        .collect::<Vec<_>>();
-    let documents = fetch_documents(&mut transaction, &document_ids).await?;
-    let calculation_traces = sqlx::query_as::<_, CalculationTraceRecord>(
-        "SELECT id, relationship_id, measurement_name, input_claim_ids, subgraph, algorithm_version, result, created_at \
-         FROM calculation_traces WHERE relationship_id = $1 ORDER BY id",
-    )
-    .bind(relationship_id)
-    .fetch_all(&mut *transaction)
-    .await?;
-    transaction.commit().await?;
-    Ok(Some(RelationshipProofData {
-        relationship,
-        subject,
-        object_entity,
-        claims,
-        observations,
-        snapshots,
-        documents,
-        calculation_traces,
-    }))
 }
 
 impl Database {
@@ -1042,16 +853,10 @@ impl Database {
     ) -> Result<AtlasMediaMeasurementData, sqlx::Error> {
         load_media_measurement_data(&self.pool, source_name).await
     }
-
-    pub async fn load_relationship_proof_data(
-        &self,
-        relationship_id: &str,
-    ) -> Result<Option<RelationshipProofData>, RelationshipProofLoadError> {
-        load_relationship_proof_data(&self.pool, relationship_id).await
-    }
 }
+
 async fn load_claim_evidence_data(
-    pool: &PgPool,
+    pool: &SqlitePool,
     claim_ids: &[String],
 ) -> Result<
     (
@@ -1084,7 +889,7 @@ async fn load_claim_evidence_data(
 }
 
 async fn resolve_outlet_source(
-    pool: &PgPool,
+    pool: &SqlitePool,
     outlet_id: &str,
 ) -> Result<Option<(String, String)>, sqlx::Error> {
     sqlx::query_as::<_, (String, String)>(
@@ -1100,7 +905,7 @@ async fn resolve_outlet_source(
 }
 
 async fn load_atlas_entity_detail_data(
-    pool: &PgPool,
+    pool: &SqlitePool,
     entity_id: &str,
     catalog_source_name: Option<&str>,
 ) -> Result<Option<AtlasEntityDetailData>, sqlx::Error> {
@@ -1159,7 +964,7 @@ async fn load_atlas_entity_detail_data(
     };
     let source_claims = if let Some(name) = source_name.as_deref() {
         sqlx::query_as::<_, AtlasSourceClaimRecord>(
-            "SELECT id::bigint AS id, source_name, claim_type, claim_value, claim_kind, confidence, valid_from, valid_to \
+            "SELECT id AS id, source_name, claim_type, claim_value, claim_kind, confidence, valid_from, valid_to \
              FROM source_claims WHERE source_name = $1 AND is_current = TRUE ORDER BY id",
         )
         .bind(name)
@@ -1173,10 +978,10 @@ async fn load_atlas_entity_detail_data(
         Vec::new()
     } else {
         sqlx::query_as::<_, AtlasSourceClaimEvidenceRecord>(
-            "SELECT claim_id::bigint AS claim_id, source_type, source_name, source_url, retrieved_at, raw_excerpt, raw_hash \
-             FROM source_claim_evidence WHERE claim_id = ANY($1) ORDER BY claim_id, id",
+            "SELECT claim_id AS claim_id, source_type, source_name, source_url, retrieved_at, raw_excerpt, raw_hash \
+             FROM source_claim_evidence WHERE claim_id IN (SELECT value FROM json_each($1)) ORDER BY claim_id, id",
         )
-        .bind(&source_claim_ids)
+        .bind(sqlx::types::Json(&source_claim_ids))
         .fetch_all(pool)
         .await?
     };
@@ -1194,7 +999,7 @@ async fn load_atlas_entity_detail_data(
     };
     let reporter = if let Some(id) = reporter_id {
         sqlx::query_as::<_, AtlasReporterDetailRecord>(
-            "SELECT id::bigint AS id, name, canonical_name, author_page_url, canonical_author_url, wikipedia_url, \
+            "SELECT id AS id, name, canonical_name, author_page_url, canonical_author_url, wikipedia_url, \
                     wikidata_url, career_history, topics, education, political_leaning, \
                     leaning_confidence, research_sources, match_status, research_confidence, \
                     match_explanation, institutional_affiliations, article_count, updated_at, \
@@ -1247,7 +1052,7 @@ async fn load_atlas_entity_detail_data(
                     organization.media_bias_rating, organization.factual_reporting, \
                     organization.last_researched_at \
              FROM entity_external_ids AS external_id \
-             JOIN organizations AS organization ON organization.id::text = external_id.value \
+             JOIN organizations AS organization ON CAST(organization.id AS TEXT) = external_id.value \
              WHERE external_id.entity_id = $1 AND external_id.scheme = 'legacy_organization_id' \
              LIMIT 1",
         )
@@ -1285,7 +1090,7 @@ impl Database {
         entity_id: &str,
         catalog_source_name: Option<&str>,
     ) -> Result<Option<AtlasEntityDetailData>, sqlx::Error> {
-        load_atlas_entity_detail_data(&self.pool, entity_id, catalog_source_name).await
+        load_atlas_entity_detail_data(&self.reader, entity_id, catalog_source_name).await
     }
 
     pub async fn persist_calculation_traces(
@@ -1296,7 +1101,7 @@ impl Database {
             return Ok(Vec::new());
         }
         let mut transaction = self.pool.begin().await?;
-        let mut query = QueryBuilder::<Postgres>::new(
+        let mut query = QueryBuilder::<Sqlite>::new(
             "INSERT INTO calculation_traces \
              (id, relationship_id, measurement_name, input_claim_ids, subgraph, algorithm_version, result, created_at) ",
         );
@@ -1319,9 +1124,9 @@ impl Database {
         let records = sqlx::query_as::<_, CalculationTraceRecord>(
             "SELECT id, relationship_id, measurement_name, input_claim_ids, subgraph, \
                     algorithm_version, result, created_at FROM calculation_traces \
-             WHERE id = ANY($1) ORDER BY id",
+             WHERE id IN (SELECT value FROM json_each($1)) ORDER BY id",
         )
-        .bind(&ids)
+        .bind(sqlx::types::Json(&ids))
         .fetch_all(&mut *transaction)
         .await?;
         transaction.commit().await?;

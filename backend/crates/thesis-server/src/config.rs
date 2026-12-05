@@ -3,15 +3,14 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use reqwest::Url;
-
 const DEFAULT_BIND_ADDRESS: &str = "127.0.0.1:8120";
 const DEFAULT_SHUTDOWN_TIMEOUT_SECONDS: u64 = 30;
 const DEFAULT_READINESS_INTERVAL_SECONDS: u64 = 5;
 const MAX_SHUTDOWN_TIMEOUT_SECONDS: u64 = 300;
 const MAX_READINESS_INTERVAL_SECONDS: u64 = 60;
 
-/// Database URL whose credentials are never included in debug output.
+/// SQLite database (`sqlite:` URL or file path), never included in debug output: the path
+/// can name the user's home directory.
 #[derive(Clone)]
 pub(crate) struct DatabaseUrl(String);
 
@@ -65,7 +64,7 @@ impl fmt::Display for RuntimeConfigError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::MissingDatabaseUrl => "set THESIS_RUST_DATABASE_URL or a database URL",
-            Self::InvalidDatabaseUrl => "database URL must be a valid PostgreSQL URL",
+            Self::InvalidDatabaseUrl => "database URL must be a sqlite: URL or a SQLite file path",
             Self::InvalidBindAddress => "THESIS_RUST_BIND must be a socket address",
             Self::InvalidShutdownTimeout => {
                 "THESIS_RUST_SHUTDOWN_TIMEOUT_SECONDS must be between 1 and 300"
@@ -89,13 +88,11 @@ impl RuntimeConfig {
             .or_else(|| get("THESIS_DATABASE_URL"))
             .or_else(|| get("DATABASE_URL"))
             .ok_or(RuntimeConfigError::MissingDatabaseUrl)?;
-        let normalized_database_url =
-            raw_database_url.replace("postgresql+asyncpg://", "postgresql://");
-        let parsed_database_url = Url::parse(&normalized_database_url)
-            .map_err(|_| RuntimeConfigError::InvalidDatabaseUrl)?;
-        if !matches!(parsed_database_url.scheme(), "postgres" | "postgresql")
-            || parsed_database_url.host_str().is_none()
-        {
+        // Any other URL (a PostgreSQL one left in the environment, say) would otherwise be
+        // opened as a file of that name.
+        let other_scheme =
+            raw_database_url.contains("://") && !raw_database_url.starts_with("sqlite:");
+        if raw_database_url.trim().is_empty() || other_scheme {
             return Err(RuntimeConfigError::InvalidDatabaseUrl);
         }
 
@@ -117,7 +114,7 @@ impl RuntimeConfig {
         .ok_or(RuntimeConfigError::InvalidReadinessInterval)?;
 
         Ok(Self {
-            database_url: DatabaseUrl(normalized_database_url),
+            database_url: DatabaseUrl(raw_database_url),
             bind_address,
             shutdown_timeout: Duration::from_secs(shutdown_seconds),
             readiness_interval: Duration::from_secs(readiness_seconds),
@@ -151,7 +148,7 @@ mod tests {
 
     #[test]
     fn config_redacts_database_credentials_from_debug_output() {
-        let config = config_with("postgresql://reader:secret-token@database.example/thesis");
+        let config = config_with("sqlite:///home/reader/secret-token/thesis.sqlite");
         let debug = format!("{config:?}");
         assert!(debug.contains("[REDACTED]"));
         assert!(!debug.contains("secret-token"));
@@ -159,25 +156,38 @@ mod tests {
     }
 
     #[test]
-    fn asyncpg_database_scheme_is_normalized_for_sqlx() {
-        let config =
-            config_with("postgresql+asyncpg://reader:secret-token@database.example/thesis");
-        assert_eq!(
-            config.database_url.as_str(),
-            "postgresql://reader:secret-token@database.example/thesis"
-        );
-        assert!(!format!("{:?}", config.database_url).contains("secret-token"));
+    fn sqlite_urls_and_paths_are_accepted_and_other_schemes_refused() {
+        for accepted in [
+            "sqlite:///var/lib/thesis.sqlite",
+            "sqlite://thesis.sqlite",
+            "thesis.sqlite",
+        ] {
+            assert_eq!(config_with(accepted).database_url.as_str(), accepted);
+        }
+        for refused in [
+            "postgresql://reader@db/thesis",
+            "https://db.example/thesis",
+            " ",
+        ] {
+            let result = RuntimeConfig::from_lookup(|name| {
+                (name == "THESIS_RUST_DATABASE_URL").then(|| refused.to_owned())
+            });
+            assert!(
+                matches!(result, Err(RuntimeConfigError::InvalidDatabaseUrl)),
+                "{refused}"
+            );
+        }
     }
 
     #[test]
     fn rust_database_url_takes_precedence_over_python_fallbacks() {
         let config = RuntimeConfig::from_lookup(|name| match name {
-            "THESIS_RUST_DATABASE_URL" => Some("postgres://rust@db/thesis".to_owned()),
-            "THESIS_DATABASE_URL" => Some("postgres://python@db/thesis".to_owned()),
+            "THESIS_RUST_DATABASE_URL" => Some("rust.sqlite".to_owned()),
+            "THESIS_DATABASE_URL" => Some("python.sqlite".to_owned()),
             _ => None,
         })
         .expect("runtime config");
-        assert_eq!(config.database_url.as_str(), "postgres://rust@db/thesis");
+        assert_eq!(config.database_url.as_str(), "rust.sqlite");
     }
 
     #[test]
@@ -198,7 +208,7 @@ mod tests {
         ));
 
         let invalid_bind = RuntimeConfig::from_lookup(|name| match name {
-            "THESIS_RUST_DATABASE_URL" => Some("postgres://db/thesis".to_owned()),
+            "THESIS_RUST_DATABASE_URL" => Some("thesis.sqlite".to_owned()),
             "THESIS_RUST_BIND" => Some("0.0.0.0".to_owned()),
             _ => None,
         });
@@ -208,7 +218,7 @@ mod tests {
         ));
 
         let unbounded_timeout = RuntimeConfig::from_lookup(|name| match name {
-            "THESIS_RUST_DATABASE_URL" => Some("postgres://db/thesis".to_owned()),
+            "THESIS_RUST_DATABASE_URL" => Some("thesis.sqlite".to_owned()),
             "THESIS_RUST_SHUTDOWN_TIMEOUT_SECONDS" => Some("301".to_owned()),
             _ => None,
         });
@@ -220,7 +230,7 @@ mod tests {
 
     #[test]
     fn database_url_debug_is_redacted_without_a_runtime_config() {
-        let url = DatabaseUrl("postgres://reader:secret@db/thesis".to_owned());
+        let url = DatabaseUrl("/home/reader/secret/thesis.sqlite".to_owned());
         assert_eq!(format!("{url:?}"), "[REDACTED]");
     }
 }

@@ -39,8 +39,8 @@ impl QueueDigestProvider for FixedProvider {
 }
 
 fn route(state: QueueDigestState) -> Router {
-    let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-        .expect("valid lazy PostgreSQL URL");
+    let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+        .expect("valid lazy SQLite URL");
     router_with_sidecars(database, RouterSidecars::default().with_queue_digest(state))
 }
 

@@ -106,7 +106,7 @@ impl Database {
                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) \
                  ON CONFLICT (url) DO UPDATE SET title=EXCLUDED.title, content=EXCLUDED.content, \
                  source=EXCLUDED.source, published_at=EXCLUDED.published_at, metadata=EXCLUDED.metadata, \
-                 model=EXCLUDED.model, dimension=EXCLUDED.dimension, vector=EXCLUDED.vector, retrieved_at=now() \
+                 model=EXCLUDED.model, dimension=EXCLUDED.dimension, vector=EXCLUDED.vector, retrieved_at=strftime('%Y-%m-%d %H:%M:%f000', 'now') \
                  RETURNING id,url,title,content,source,published_at,metadata,model,vector",
             )
             .bind(&document.url).bind(&document.title).bind(&document.content).bind(&document.source)
@@ -131,7 +131,7 @@ impl Database {
         )
         .bind(after_id)
         .bind(limit.clamp(1, 5_000))
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         rows.into_iter().map(TryInto::try_into).collect()
     }
@@ -146,10 +146,10 @@ impl Database {
         }
         let rows = sqlx::query_as::<_, StoredDocument>(
             "SELECT id,url,title,content,source,published_at,metadata,model,vector \
-             FROM research_documents WHERE id=ANY($1) ORDER BY id",
+             FROM research_documents WHERE id IN (SELECT value FROM json_each($1)) ORDER BY id",
         )
-        .bind(ids)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(ids))
+        .fetch_all(&self.reader)
         .await?;
         rows.into_iter().map(TryInto::try_into).collect()
     }
@@ -161,7 +161,7 @@ mod tests {
 
     #[sqlx::test(migrations = "../thesis-db/migrations")]
     async fn rag_documents_keep_unknown_dates_and_stable_ids_without_becoming_news(
-        pool: sqlx::PgPool,
+        pool: sqlx::SqlitePool,
     ) {
         let database = Database::from_pool(pool.clone());
         let mut input = ResearchDocumentWrite {

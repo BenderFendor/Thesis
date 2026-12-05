@@ -10,7 +10,7 @@ for (const path of ['package.json', 'frontend/package.json']) {
     console.log(`${path}: ${Object.keys(manifest.scripts ?? {}).join(', ')}`);
 }
 console.log('Backend: backend/Cargo.toml; entry: backend/crates/thesis-server/src/main.rs');
-console.log('Verification: scripts/self-test; private PostgreSQL starts when DATABASE_URL is unset');
+console.log('Verification: scripts/self-test; Rust tests use temporary SQLite databases');
 console.log('Agent docs:');
 for (const name of readdirSync('docs/agent').filter(name => name.endsWith('.md')).sort()) {
     console.log(`- docs/agent/${name}`);

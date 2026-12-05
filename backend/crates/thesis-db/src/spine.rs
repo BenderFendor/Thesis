@@ -127,7 +127,7 @@ impl Database {
         if let Some((id, existing_record_kind, existing_entity_kind)) = existing {
             if existing_entity_kind == existing_record_kind && entity_kind != record_kind {
                 sqlx::query(
-                    "UPDATE evidence_entities SET entity_kind = $2, updated_at = (now() AT TIME ZONE 'utc') \
+                    "UPDATE evidence_entities SET entity_kind = $2, updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
                      WHERE id = $1",
                 )
                 .bind(&id)
@@ -145,8 +145,8 @@ impl Database {
         sqlx::query(
             "INSERT INTO evidence_entities (id, record_kind, entity_kind, canonical_name, status, \
                  privacy_scope, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, 'accepted', 'public', (now() AT TIME ZONE 'utc'), \
-                 (now() AT TIME ZONE 'utc')) ON CONFLICT (id) DO NOTHING",
+             VALUES ($1, $2, $3, $4, 'accepted', 'public', strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
+                 strftime('%Y-%m-%d %H:%M:%f000', 'now')) ON CONFLICT (id) DO NOTHING",
         )
         .bind(&id)
         .bind(record_kind)
@@ -156,7 +156,7 @@ impl Database {
         .await?;
         sqlx::query(
             "INSERT INTO entity_external_ids (entity_id, scheme, value, merge_authority, created_at) \
-             VALUES ($1, $2, $3, 'candidate_only', (now() AT TIME ZONE 'utc')) \
+             VALUES ($1, $2, $3, 'candidate_only', strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
              ON CONFLICT (scheme, value) DO NOTHING",
         )
         .bind(&id)
@@ -178,7 +178,7 @@ impl Database {
     ) -> Result<(), sqlx::Error> {
         sqlx::query(
             "INSERT INTO entity_external_ids (entity_id, scheme, value, merge_authority, created_at) \
-             VALUES ($1, $2, $3, 'candidate_only', (now() AT TIME ZONE 'utc')) \
+             VALUES ($1, $2, $3, 'candidate_only', strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
              ON CONFLICT (scheme, value) DO NOTHING",
         )
         .bind(entity_id)
@@ -195,11 +195,11 @@ impl Database {
         schemes: &[&str],
     ) -> Result<Vec<(String, String, String)>, sqlx::Error> {
         sqlx::query_as(
-            "SELECT scheme, value, entity_id FROM entity_external_ids WHERE scheme = ANY($1) \
+            "SELECT scheme, value, entity_id FROM entity_external_ids WHERE scheme IN (SELECT value FROM json_each($1)) \
              ORDER BY scheme, value",
         )
-        .bind(schemes)
-        .fetch_all(&self.pool)
+        .bind(sqlx::types::Json(schemes))
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -210,7 +210,7 @@ impl Database {
         )
         .bind(source)
         .bind(key)
-        .fetch_one(&self.pool)
+        .fetch_one(&self.reader)
         .await
     }
 
@@ -220,9 +220,9 @@ impl Database {
         entity_ids: &[String],
     ) -> Result<std::collections::HashMap<String, String>, sqlx::Error> {
         let rows: Vec<(String, String)> =
-            sqlx::query_as("SELECT id, canonical_name FROM evidence_entities WHERE id = ANY($1)")
-                .bind(entity_ids)
-                .fetch_all(&self.pool)
+            sqlx::query_as("SELECT id, canonical_name FROM evidence_entities WHERE id IN (SELECT value FROM json_each($1))")
+                .bind(sqlx::types::Json(entity_ids))
+                .fetch_all(&self.reader)
                 .await?;
         Ok(rows.into_iter().collect())
     }
@@ -236,7 +236,7 @@ impl Database {
         name: &str,
     ) -> Result<bool, sqlx::Error> {
         let result = sqlx::query(
-            "UPDATE evidence_entities SET canonical_name = $3, updated_at = (now() AT TIME ZONE 'utc') \
+            "UPDATE evidence_entities SET canonical_name = $3, updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE id = $1 AND canonical_name = $2",
         )
         .bind(entity_id)
@@ -272,7 +272,7 @@ impl Database {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT entity_id, class_qid FROM entity_classes ORDER BY entity_id, class_qid",
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         let mut map = std::collections::HashMap::<String, Vec<String>>::new();
         for (entity, class) in rows {
@@ -293,14 +293,14 @@ impl Database {
         sqlx::query_as(
             "SELECT x.entity_id, x.value FROM entity_external_ids x \
              LEFT JOIN source_checks c ON c.source = $1 AND c.key = x.value \
-             WHERE x.scheme = $2 AND (c.key IS NULL OR c.checked_at < now() - make_interval(days => $3)) \
+             WHERE x.scheme = $2 AND (c.key IS NULL OR c.checked_at < strftime('%Y-%m-%d %H:%M:%f000', 'now', '-' || $3 || ' days')) \
              ORDER BY c.checked_at NULLS FIRST, x.value LIMIT $4",
         )
         .bind(source)
         .bind(scheme)
         .bind(fresh_days)
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -313,7 +313,7 @@ impl Database {
     ) -> Result<(), sqlx::Error> {
         sqlx::query(
             "INSERT INTO source_checks (source, key, outcome, detail) VALUES ($1, $2, $3, $4) \
-             ON CONFLICT (source, key) DO UPDATE SET checked_at = now(), outcome = EXCLUDED.outcome, \
+             ON CONFLICT (source, key) DO UPDATE SET checked_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'), outcome = EXCLUDED.outcome, \
                  detail = EXCLUDED.detail",
         )
         .bind(source)
@@ -328,10 +328,10 @@ impl Database {
     /// Items walked within `fresh_days` days; they are skipped by the walker.
     pub async fn recently_walked_qids(&self, fresh_days: i32) -> Result<Vec<String>, sqlx::Error> {
         sqlx::query_scalar(
-            "SELECT qid FROM wikidata_walks WHERE walked_at > now() - make_interval(days => $1)",
+            "SELECT qid FROM wikidata_walks WHERE walked_at > strftime('%Y-%m-%d %H:%M:%f000', 'now', '-' || $1 || ' days')",
         )
         .bind(fresh_days)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -343,7 +343,7 @@ impl Database {
     ) -> Result<(), sqlx::Error> {
         sqlx::query(
             "INSERT INTO wikidata_walks (qid, statements, accepted) VALUES ($1, $2, $3) \
-             ON CONFLICT (qid) DO UPDATE SET walked_at = now(), statements = EXCLUDED.statements, \
+             ON CONFLICT (qid) DO UPDATE SET walked_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'), statements = EXCLUDED.statements, \
                  accepted = EXCLUDED.accepted",
         )
         .bind(qid)
@@ -366,7 +366,7 @@ impl Database {
              WHERE c.subject_entity_id = $1 AND c.predicate = 'directly_owns'",
         )
         .bind(entity_id)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -377,7 +377,7 @@ impl Database {
              JOIN entity_external_ids x ON x.entity_id = e.id AND x.scheme = 'wikidata_qid' \
              WHERE e.record_kind = 'publication' ORDER BY e.canonical_name",
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 
@@ -402,7 +402,7 @@ impl Database {
         let document = &statement.document;
         sqlx::query(
             "INSERT INTO evidence_documents (id, source_url, document_type, title, source_class, created_at) \
-             VALUES ($1, $2, $3, $4, $5, (now() AT TIME ZONE 'utc')) ON CONFLICT (id) DO NOTHING",
+             VALUES ($1, $2, $3, $4, $5, strftime('%Y-%m-%d %H:%M:%f000', 'now')) ON CONFLICT (id) DO NOTHING",
         )
         .bind(&document.id)
         .bind(&document.source_url)
@@ -417,8 +417,8 @@ impl Database {
         sqlx::query(
             "INSERT INTO document_snapshots (id, document_id, sha256_raw, storage_path, retrieved_at, \
                  http_status, content_type, retriever, retriever_version, response_headers, created_at, content_bytes) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '{}'::json, \
-                 (now() AT TIME ZONE 'utc'), $10) ON CONFLICT (id) DO UPDATE \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '{}', \
+                 strftime('%Y-%m-%d %H:%M:%f000', 'now'), $10) ON CONFLICT (id) DO UPDATE \
                  SET content_bytes = COALESCE(document_snapshots.content_bytes, EXCLUDED.content_bytes)",
         )
         .bind(&snapshot_id)
@@ -462,11 +462,11 @@ impl Database {
             "INSERT INTO evidence_observations (id, snapshot_id, locator, quoted_text, structured_value, extractor, \
                  extractor_version, entailment, reviewed_by, reviewed_at, created_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, \
-                 CASE WHEN $8::text IS NULL THEN 'unevaluated' ELSE 'reviewed_yes' END, $8, \
-                 CASE WHEN $8::text IS NULL THEN NULL ELSE (now() AT TIME ZONE 'utc') END, \
-                 (now() AT TIME ZONE 'utc')) \
+                 CASE WHEN $8 IS NULL THEN 'unevaluated' ELSE 'reviewed_yes' END, $8, \
+                 CASE WHEN $8 IS NULL THEN NULL ELSE strftime('%Y-%m-%d %H:%M:%f000', 'now') END, \
+                 strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
              ON CONFLICT (id) DO UPDATE SET entailment = 'reviewed_yes', reviewed_by = EXCLUDED.reviewed_by, \
-                 reviewed_at = (now() AT TIME ZONE 'utc') \
+                 reviewed_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
              WHERE evidence_observations.entailment <> 'reviewed_yes' AND EXCLUDED.reviewed_by IS NOT NULL",
         )
         .bind(&observation_id)
@@ -502,7 +502,7 @@ impl Database {
         let claim_created = sqlx::query(
             "INSERT INTO evidence_claims (id, subject_entity_id, predicate, object_entity_id, qualifiers, \
                  recorded_at, asserted_by, evidence_class, status, method_version, claim_hash, object_value) \
-             VALUES ($1, $2, $3, $4, $5, (now() AT TIME ZONE 'utc'), $6, $7, 'candidate', $8, $9, $10) \
+             VALUES ($1, $2, $3, $4, $5, strftime('%Y-%m-%d %H:%M:%f000', 'now'), $6, $7, 'candidate', $8, $9, $10) \
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(&claim_id)
@@ -521,7 +521,7 @@ impl Database {
             > 0;
         let inserted_link = sqlx::query(
             "INSERT INTO claim_evidence_links (claim_id, observation_id, role, created_at) \
-             VALUES ($1, $2, 'supporting', (now() AT TIME ZONE 'utc')) ON CONFLICT DO NOTHING",
+             VALUES ($1, $2, 'supporting', strftime('%Y-%m-%d %H:%M:%f000', 'now')) ON CONFLICT DO NOTHING",
         )
         .bind(&claim_id)
         .bind(&observation_id)
@@ -550,7 +550,7 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::{stable_hash, SpineDocument, SpineStatement, StatementObject};
     use crate::Database;
@@ -602,7 +602,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn a_placeholder_name_is_replaced_but_a_real_name_is_kept(pool: PgPool) {
+    async fn a_placeholder_name_is_replaced_but_a_real_name_is_kept(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let entity = database
             .resolve_external_entity("wikidata_qid", "Q49653", "legal_entity", "Q49653")
@@ -627,7 +627,7 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn recording_is_idempotent_and_a_referenced_claim_materializes_under_the_real_policy(
-        pool: PgPool,
+        pool: SqlitePool,
     ) {
         let database = Database::from_pool(pool.clone());
         let outlet = database
@@ -682,7 +682,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn captured_metadata_and_domain_entity_kinds_survive_spine_writes(pool: PgPool) {
+    async fn captured_metadata_and_domain_entity_kinds_survive_spine_writes(pool: SqlitePool) {
         let database = Database::from_pool(pool.clone());
         let entity = database
             .resolve_external_entity_with_kind(
@@ -756,7 +756,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn an_unreferenced_statement_stays_a_candidate_the_policy_refuses(pool: PgPool) {
+    async fn an_unreferenced_statement_stays_a_candidate_the_policy_refuses(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let outlet = database
             .resolve_external_entity("wikidata_qid", "Q1", "publication", "Outlet")
@@ -780,7 +780,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn bridge_identifiers_are_listed_by_scheme_and_checks_are_remembered(pool: PgPool) {
+    async fn bridge_identifiers_are_listed_by_scheme_and_checks_are_remembered(pool: SqlitePool) {
         let database = Database::from_pool(pool);
         let outlet = database
             .resolve_external_entity("domain", "example.org", "publication", "Outlet")
@@ -808,7 +808,7 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn a_reviewed_registry_filing_is_accepted_once_however_often_it_is_recorded(
-        pool: PgPool,
+        pool: SqlitePool,
     ) {
         let database = Database::from_pool(pool.clone());
         let child = database
@@ -839,7 +839,7 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn a_government_record_value_claim_is_accepted_as_an_attribute_and_an_assessment_is_not(
-        pool: PgPool,
+        pool: SqlitePool,
     ) {
         let database = Database::from_pool(pool.clone());
         let outlet = database

@@ -114,8 +114,8 @@ impl DebugState {
         log_directory: impl Into<PathBuf>,
         providers: DebugProviders,
     ) -> Self {
-        let database = Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-            .expect("valid lazy PostgreSQL URL");
+        let database = Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite")
+            .expect("valid lazy SQLite URL");
         Self::build(
             database,
             CacheStreamState::new(),

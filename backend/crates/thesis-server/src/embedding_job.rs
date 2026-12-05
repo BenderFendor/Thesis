@@ -1,5 +1,5 @@
 //! Embedding worker (plan 03 section 3): keep an embedding for every article and the in-memory
-//! search index in step with the database. Postgres is the source of truth.
+//! search index in step with the database. Sqlite is the source of truth.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -396,7 +396,7 @@ fn revision_needs_vector_refresh(
     (row.updated_at, row.id) > (cursor.updated_after, cursor.after_id)
 }
 
-/// Replace one reconciled lexical page and return ids that no longer exist in Postgres.
+/// Replace one reconciled lexical page and return ids that no longer exist in Sqlite.
 fn reconcile_bm25_page(
     index: &Bm25Index,
     ids: &[i64],
@@ -672,7 +672,7 @@ pub(crate) async fn embedding_run(
     database: Database,
     search: SearchIndex,
 ) -> Result<JobReport, JobError> {
-    // Build lexical state from Postgres independently of model availability.
+    // Build lexical state from Sqlite independently of model availability.
     let mut report = json!({});
     if !search.bm25_loaded.load(Ordering::Acquire) {
         let loaded = load_bm25_index(&database, &search).await?;

@@ -68,7 +68,7 @@ impl Database {
         outcome: &JobRunOutcome,
     ) -> Result<(), sqlx::Error> {
         sqlx::query(
-            "UPDATE job_runs SET finished_at = now(), status = $2, counts = $3, \
+            "UPDATE job_runs SET finished_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'), status = $2, counts = $3, \
              detail = $4, retryable = $5 WHERE id = $1",
         )
         .bind(id)
@@ -84,7 +84,7 @@ impl Database {
     /// Runs left `running` by a previous process are closed as failed and retryable.
     pub async fn close_abandoned_job_runs(&self) -> Result<u64, sqlx::Error> {
         sqlx::query(
-            "UPDATE job_runs SET finished_at = now(), status = 'failed', retryable = TRUE, \
+            "UPDATE job_runs SET finished_at = strftime('%Y-%m-%d %H:%M:%f000', 'now'), status = 'failed', retryable = TRUE, \
              detail = 'process stopped before the run finished' WHERE status = 'running'",
         )
         .execute(&self.pool)
@@ -101,7 +101,7 @@ impl Database {
              ORDER BY finished_at DESC LIMIT 1",
         )
         .bind(job)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await
     }
 
@@ -111,7 +111,7 @@ impl Database {
              FROM job_runs ORDER BY started_at DESC, id DESC LIMIT $1",
         )
         .bind(limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await
     }
 }
@@ -119,14 +119,14 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use sqlx::PgPool;
+    use sqlx::SqlitePool;
 
     use super::{JobRunOutcome, JobRunStatus};
     use crate::Database;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn ledger_records_runs_and_closes_abandoned_ones(pool: PgPool) {
-        let database = Database { pool };
+    async fn ledger_records_runs_and_closes_abandoned_ones(pool: SqlitePool) {
+        let database = Database::from_pool(pool);
         let done = database.start_job_run("rss_refresh").await.expect("start");
         database
             .finish_job_run(

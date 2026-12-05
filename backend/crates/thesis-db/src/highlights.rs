@@ -143,18 +143,18 @@ const FIND_DUPLICATE_HIGHLIGHT_QUERY: &str =
     WHERE user_id = $1 AND article_url = $2 AND highlighted_text = $3 \
       AND character_start = $4 AND character_end = $5 \
     ORDER BY id ASC \
-    LIMIT 1 \
-    FOR UPDATE";
+    LIMIT 1";
 
 const INSERT_HIGHLIGHT_QUERY: &str = "INSERT INTO highlights \
     (user_id, article_url, highlighted_text, color, note, character_start, character_end, created_at, updated_at) \
-    VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW()) \
+    VALUES ($1, $2, $3, $4, $5, $6, $7, strftime('%Y-%m-%d %H:%M:%f000', 'now'), \
+        strftime('%Y-%m-%d %H:%M:%f000', 'now')) \
     RETURNING id, user_id, article_url, highlighted_text, color, note, character_start, character_end, created_at, updated_at";
 
 const UPDATE_HIGHLIGHT_QUERY: &str = "UPDATE highlights \
     SET color = COALESCE($3, color), \
         note = CASE WHEN $4 THEN $5 ELSE note END, \
-        updated_at = NOW() \
+        updated_at = strftime('%Y-%m-%d %H:%M:%f000', 'now') \
     WHERE id = $1 AND user_id = $2 \
     RETURNING id, user_id, article_url, highlighted_text, color, note, character_start, character_end, created_at, updated_at";
 
@@ -208,18 +208,6 @@ fn validate_create(user_id: i32, request: &HighlightCreate) -> Result<(), Highli
     Ok(())
 }
 
-fn duplicate_lock_key(user_id: i32, request: &HighlightCreate) -> String {
-    format!(
-        "{user_id}\u{1f}{}:{}\u{1f}{}:{}\u{1f}{}\u{1f}{}",
-        request.article_url.len(),
-        request.article_url,
-        request.highlighted_text.len(),
-        request.highlighted_text,
-        request.character_start,
-        request.character_end,
-    )
-}
-
 impl Database {
     /// List highlights owned by one user in newest-created order.
     pub async fn list_highlights(&self, user_id: i32) -> Result<Vec<HighlightRecord>, sqlx::Error> {
@@ -250,10 +238,9 @@ impl Database {
 
     /// Persist one highlight, returning the existing logical row on a duplicate.
     ///
-    /// The advisory lock is transaction-scoped and keyed by the full logical
-    /// identity because the deployed legacy table has no uniqueness constraint
-    /// for highlight ranges.  It closes the check-then-insert race for Rust
-    /// writers without changing the public schema or deleting legacy rows.
+    /// The legacy table has no uniqueness constraint for highlight ranges. The
+    /// transaction holds the only writer connection, so the duplicate check and
+    /// the insert cannot interleave with another writer.
     pub async fn create_highlight(
         &self,
         user_id: i32,
@@ -261,12 +248,6 @@ impl Database {
     ) -> Result<HighlightRecord, HighlightError> {
         validate_create(user_id, &request)?;
         let mut transaction = self.pool.begin().await?;
-        let lock_key = duplicate_lock_key(user_id, &request);
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0::bigint))")
-            .bind(lock_key)
-            .execute(&mut *transaction)
-            .await?;
-
         if let Some(row) = sqlx::query_as::<_, HighlightRow>(FIND_DUPLICATE_HIGHLIGHT_QUERY)
             .bind(user_id)
             .bind(&request.article_url)
@@ -340,27 +321,5 @@ impl Database {
             .is_some();
         transaction.commit().await?;
         Ok(deleted)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{duplicate_lock_key, HighlightCreate};
-
-    #[test]
-    fn duplicate_lock_key_includes_owner_and_range_identity() {
-        let request = HighlightCreate {
-            article_url: "https://example.test/story".to_owned(),
-            highlighted_text: "A sentence".to_owned(),
-            color: "yellow".to_owned(),
-            note: None,
-            character_start: 2,
-            character_end: 12,
-        };
-        assert_ne!(
-            duplicate_lock_key(1, &request),
-            duplicate_lock_key(2, &request)
-        );
-        assert!(duplicate_lock_key(1, &request).contains("https://example.test/story"));
     }
 }

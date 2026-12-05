@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 use sqlx::types::Json;
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, SqlitePool};
 
 use crate::{empty_json_array, Database};
 #[derive(Debug)]
@@ -166,7 +166,7 @@ fn material_round(value: Option<f64>, decimal_places: i32) -> Option<f64> {
 }
 
 async fn query_material_country_resources(
-    pool: &PgPool,
+    pool: &SqlitePool,
     country_codes: &[String],
 ) -> Result<Vec<WikiMaterialCountryResource>, sqlx::Error> {
     if country_codes.is_empty() {
@@ -178,9 +178,9 @@ async fn query_material_country_resources(
         .collect::<Vec<_>>();
     let rows = sqlx::query_as::<_, WikiMaterialCountryResourceRow>(
         "SELECT country_code, natural_resources, top_exports, top_imports, economic_sectors \
-         FROM country_resources WHERE country_code = ANY($1) ORDER BY country_code",
+         FROM country_resources WHERE country_code IN (SELECT value FROM json_each($1)) ORDER BY country_code",
     )
-    .bind(codes)
+    .bind(sqlx::types::Json(codes))
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -196,7 +196,7 @@ async fn query_material_country_resources(
 }
 
 async fn query_material_gdelt_context(
-    pool: &PgPool,
+    pool: &SqlitePool,
     country_codes: &[String],
     cutoff: chrono::NaiveDateTime,
 ) -> Result<WikiMaterialGdeltContext, sqlx::Error> {
@@ -226,10 +226,10 @@ async fn query_material_gdelt_context(
              COUNT(*) AS total_events \
          FROM gdelt_events \
          WHERE published_at >= $1 \
-           AND (actor1_country = ANY($2) OR actor2_country = ANY($2))",
+           AND (actor1_country IN (SELECT value FROM json_each($2)) OR actor2_country IN (SELECT value FROM json_each($2)))",
     )
     .bind(cutoff)
-    .bind(codes)
+    .bind(sqlx::types::Json(codes))
     .fetch_one(pool)
     .await?;
     Ok(WikiMaterialGdeltContext {
@@ -243,7 +243,7 @@ async fn query_material_gdelt_context(
 }
 
 async fn query_material_trade_flow(
-    pool: &PgPool,
+    pool: &SqlitePool,
     exporter: &str,
     importer: &str,
 ) -> Result<WikiMaterialTradeFlow, sqlx::Error> {
@@ -251,14 +251,15 @@ async fn query_material_trade_flow(
         "SELECT aggregate.total_trade_value_usd, aggregate.product_count, \
                 product.product_code, product.product_name, product.trade_value_usd \
          FROM ( \
-             SELECT SUM(trade_value_usd) AS total_trade_value_usd, COUNT(*)::bigint AS product_count \
+             SELECT SUM(trade_value_usd) AS total_trade_value_usd, COUNT(*) AS product_count \
              FROM trade_flows WHERE exporter_country = $1 AND importer_country = $2 \
          ) AS aggregate \
-         LEFT JOIN LATERAL ( \
+         LEFT JOIN ( \
              SELECT product_code, product_name, trade_value_usd \
              FROM trade_flows WHERE exporter_country = $1 AND importer_country = $2 \
              ORDER BY trade_value_usd DESC LIMIT 5 \
-         ) AS product ON TRUE",
+         ) AS product ON TRUE \
+         ORDER BY product.trade_value_usd DESC",
     )
     .bind(exporter)
     .bind(importer)
@@ -287,7 +288,7 @@ async fn query_material_trade_flow(
 }
 
 async fn query_material_commodity_context(
-    pool: &PgPool,
+    pool: &SqlitePool,
     commodity_names: &[String],
     cutoff: chrono::NaiveDateTime,
 ) -> Result<Vec<WikiMaterialCommodityContext>, sqlx::Error> {
@@ -296,10 +297,10 @@ async fn query_material_commodity_context(
     }
     let rows = sqlx::query_as::<_, WikiMaterialCommodityPriceRow>(
         "SELECT commodity_name, price_usd FROM commodity_prices \
-         WHERE commodity_name = ANY($1) AND date >= $2 \
+         WHERE commodity_name IN (SELECT value FROM json_each($1)) AND date >= $2 \
          ORDER BY commodity_name, date DESC",
     )
-    .bind(commodity_names)
+    .bind(sqlx::types::Json(commodity_names))
     .bind(cutoff)
     .fetch_all(pool)
     .await?;
@@ -332,12 +333,12 @@ async fn query_material_commodity_context(
 }
 
 async fn query_material_source_owner_interests(
-    pool: &PgPool,
+    pool: &SqlitePool,
     source_name: &str,
 ) -> Result<WikiMaterialSourceOwnerInterests, sqlx::Error> {
     let normalized_name = source_name.trim().to_lowercase();
     let organization = sqlx::query_as::<_, WikiMaterialOrganizationRow>(
-        "SELECT name, org_type, funding_type, parent_org_id::bigint AS parent_org_id, \
+        "SELECT name, org_type, funding_type, parent_org_id AS parent_org_id, \
                 funding_sources, major_advertisers, media_bias_rating, factual_reporting \
          FROM organizations WHERE LOWER(normalized_name) = $1 LIMIT 1",
     )
@@ -380,7 +381,7 @@ impl Database {
         &self,
         country_codes: &[String],
     ) -> Result<Vec<WikiMaterialCountryResource>, sqlx::Error> {
-        query_material_country_resources(&self.pool, country_codes).await
+        query_material_country_resources(&self.reader, country_codes).await
     }
 
     pub async fn wiki_material_interest_snapshot(
@@ -393,7 +394,7 @@ impl Database {
     ) -> Result<WikiMaterialInterestSnapshot, sqlx::Error> {
         let connection = self.pool.acquire().await?;
         drop(connection);
-        let country_resources = query_material_country_resources(&self.pool, countries).await;
+        let country_resources = query_material_country_resources(&self.reader, countries).await;
         let commodity_names = country_resources
             .as_ref()
             .ok()
@@ -418,9 +419,10 @@ impl Database {
         let commodity_context = if commodity_names.is_empty() {
             Ok(Vec::new())
         } else {
-            query_material_commodity_context(&self.pool, &commodity_names, commodity_cutoff).await
+            query_material_commodity_context(&self.reader, &commodity_names, commodity_cutoff).await
         };
-        let gdelt_context = query_material_gdelt_context(&self.pool, countries, gdelt_cutoff).await;
+        let gdelt_context =
+            query_material_gdelt_context(&self.reader, countries, gdelt_cutoff).await;
         let mut trade_relationships = Vec::new();
         for (index, exporter) in countries.iter().enumerate() {
             for importer in countries.iter().skip(index + 1) {
@@ -429,13 +431,13 @@ impl Database {
                 trade_relationships.push(WikiMaterialTradePair {
                     exporter: exporter.clone(),
                     importer: importer.clone(),
-                    data: query_material_trade_flow(&self.pool, &exporter_code, &importer_code)
+                    data: query_material_trade_flow(&self.reader, &exporter_code, &importer_code)
                         .await,
                 });
             }
         }
         let source_owner_interests =
-            query_material_source_owner_interests(&self.pool, source_name).await;
+            query_material_source_owner_interests(&self.reader, source_name).await;
         Ok(WikiMaterialInterestSnapshot {
             gdelt_context,
             country_resources,
@@ -472,7 +474,7 @@ mod material_interest_tests {
     use chrono::{NaiveDate, NaiveDateTime};
     use serde_json::{json, Value};
     use sqlx::types::Json;
-    use sqlx::{PgPool, Row};
+    use sqlx::{Row, SqlitePool};
 
     fn date(year: i32, month: u32, day: u32) -> NaiveDateTime {
         NaiveDate::from_ymd_opt(year, month, day)
@@ -481,26 +483,26 @@ mod material_interest_tests {
             .expect("valid time")
     }
 
-    async fn create_material_interest_tables(pool: &PgPool) {
+    async fn create_material_interest_tables(pool: &SqlitePool) {
         for statement in [
-            "CREATE TABLE gdelt_events (id BIGSERIAL PRIMARY KEY, event_root_code TEXT, \
-                actor1_country TEXT, actor2_country TEXT, tone DOUBLE PRECISION, \
-                goldstein_scale DOUBLE PRECISION, published_at TIMESTAMP)",
+            "CREATE TABLE gdelt_events (id INTEGER PRIMARY KEY, event_root_code TEXT, \
+                actor1_country TEXT, actor2_country TEXT, tone REAL, \
+                goldstein_scale REAL, published_at TEXT)",
             "CREATE TABLE country_resources (country_code TEXT PRIMARY KEY, natural_resources JSON, \
                 top_exports JSON, top_imports JSON, economic_sectors JSON)",
-            "CREATE TABLE trade_flows (id BIGSERIAL PRIMARY KEY, exporter_country TEXT NOT NULL, \
+            "CREATE TABLE trade_flows (id INTEGER PRIMARY KEY, exporter_country TEXT NOT NULL, \
                 importer_country TEXT NOT NULL, product_code TEXT NOT NULL, product_name TEXT NOT NULL, \
-                trade_value_usd DOUBLE PRECISION)",
-            "CREATE TABLE commodity_prices (id BIGSERIAL PRIMARY KEY, commodity_name TEXT NOT NULL, \
-                price_usd DOUBLE PRECISION, date TIMESTAMP, source TEXT)",
-            "CREATE TABLE organizations (id SERIAL PRIMARY KEY, name TEXT NOT NULL, \
+                trade_value_usd REAL)",
+            "CREATE TABLE commodity_prices (id INTEGER PRIMARY KEY, commodity_name TEXT NOT NULL, \
+                price_usd REAL, date TEXT, source TEXT)",
+            "CREATE TABLE organizations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, \
                 normalized_name TEXT, org_type TEXT, parent_org_id INTEGER, funding_type TEXT, \
                 funding_sources JSON, major_advertisers JSON, media_bias_rating TEXT, \
                 factual_reporting TEXT)",
-            "CREATE TABLE source_analysis_scores (id SERIAL PRIMARY KEY, source_name TEXT NOT NULL, \
+            "CREATE TABLE source_analysis_scores (id INTEGER PRIMARY KEY, source_name TEXT NOT NULL, \
                 axis_name TEXT NOT NULL, score INTEGER NOT NULL, prose_explanation TEXT)",
-            "CREATE TABLE material_interest_analyses (id SERIAL PRIMARY KEY, article_url TEXT NOT NULL, \
-                source_name TEXT NOT NULL, analysis_json JSON NOT NULL, created_at TIMESTAMP)",
+            "CREATE TABLE material_interest_analyses (id INTEGER PRIMARY KEY, article_url TEXT NOT NULL, \
+                source_name TEXT NOT NULL, analysis_json JSON NOT NULL, created_at TEXT)",
         ] {
             sqlx::query(statement)
                 .execute(pool)
@@ -510,7 +512,7 @@ mod material_interest_tests {
     }
 
     async fn insert_trade_product(
-        pool: &PgPool,
+        pool: &SqlitePool,
         exporter: &str,
         importer: &str,
         code: &str,
@@ -531,7 +533,7 @@ mod material_interest_tests {
         .expect("insert isolated trade flow");
     }
 
-    async fn seed_material_interest_tables(pool: &PgPool) {
+    async fn seed_material_interest_tables(pool: &SqlitePool) {
         sqlx::query(
             "INSERT INTO country_resources \
              (country_code, natural_resources, top_exports, top_imports, economic_sectors) \
@@ -620,11 +622,11 @@ mod material_interest_tests {
 
     #[sqlx::test(migrations = false)]
     async fn material_interest_snapshot_reads_real_tables_and_preserves_section_failures(
-        pool: PgPool,
+        pool: SqlitePool,
     ) {
         create_material_interest_tables(&pool).await;
         seed_material_interest_tables(&pool).await;
-        let database = Database { pool: pool.clone() };
+        let database = Database::from_pool(pool.clone());
         let countries = vec!["us".to_owned(), "ca".to_owned(), "mx".to_owned()];
         let commodity_cutoff = date(2025, 1, 1);
         let gdelt_cutoff = date(2025, 1, 1);
@@ -821,9 +823,9 @@ mod material_interest_tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn material_interest_snapshot_propagates_pool_acquisition_failure(pool: PgPool) {
+    async fn material_interest_snapshot_propagates_pool_acquisition_failure(pool: SqlitePool) {
         pool.close().await;
-        let database = Database { pool };
+        let database = Database::from_pool(pool);
         let result = database
             .wiki_material_interest_snapshot(
                 &[],

@@ -10,8 +10,7 @@ const RESPONSE_LIMIT_BYTES: usize = 256 * 1024;
 const TEST_TIMESTAMP: &str = "2026-09-24T00:00:00+00:00";
 
 fn test_database() -> Database {
-    Database::connect_lazy("postgres://user:pass@127.0.0.1/thesis")
-        .expect("valid lazy PostgreSQL URL")
+    Database::connect_lazy("sqlite:///nonexistent/thesis.sqlite").expect("valid lazy SQLite URL")
 }
 
 fn populated_cache() -> cache_stream::CacheStreamState {

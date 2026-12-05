@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, SqlitePool};
 
 use crate::Database;
 
@@ -22,7 +22,7 @@ pub struct VerificationCacheWrite {
 }
 
 async fn get_verification_cache(
-    pool: &PgPool,
+    pool: &SqlitePool,
     claim_hash: &str,
     now: DateTime<Utc>,
 ) -> Result<Option<VerificationCacheRecord>, sqlx::Error> {
@@ -38,13 +38,13 @@ async fn get_verification_cache(
 }
 
 async fn upsert_verification_cache(
-    pool: &PgPool,
+    pool: &SqlitePool,
     write: VerificationCacheWrite,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO source_cross_reference_cache \
              (claim_hash, claim_text, sources_json, verified_at, expires_at) \
-         VALUES ($1, $2, $3, NOW(), $4) \
+         VALUES ($1, $2, $3, strftime('%Y-%m-%d %H:%M:%f000', 'now'), $4) \
          ON CONFLICT (claim_hash) DO UPDATE SET \
              claim_text = EXCLUDED.claim_text, sources_json = EXCLUDED.sources_json, \
              verified_at = EXCLUDED.verified_at, expires_at = EXCLUDED.expires_at",
@@ -59,7 +59,7 @@ async fn upsert_verification_cache(
 }
 
 async fn clear_expired_verification_cache(
-    pool: &PgPool,
+    pool: &SqlitePool,
     now: DateTime<Utc>,
 ) -> Result<u64, sqlx::Error> {
     Ok(
@@ -85,7 +85,7 @@ impl Database {
         &self,
         claim_hash: &str,
     ) -> Result<Option<VerificationCacheRecord>, sqlx::Error> {
-        get_verification_cache(&self.pool, claim_hash, Utc::now()).await
+        get_verification_cache(&self.reader, claim_hash, Utc::now()).await
     }
 
     pub async fn upsert_verification_cache_ttl(
@@ -118,7 +118,7 @@ impl Database {
         claim_hash: &str,
         now: DateTime<Utc>,
     ) -> Result<Option<VerificationCacheRecord>, sqlx::Error> {
-        get_verification_cache(&self.pool, claim_hash, now).await
+        get_verification_cache(&self.reader, claim_hash, now).await
     }
 
     pub async fn upsert_verification_cache(
@@ -149,7 +149,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn related_source_cache_round_trips_and_expiry_removes_the_record(pool: sqlx::PgPool) {
+    async fn related_source_cache_round_trips_and_expiry_removes_the_record(
+        pool: sqlx::SqlitePool,
+    ) {
         let database = crate::Database::from_pool(pool);
         let now = chrono::Utc::now();
         let sources = serde_json::json!([{"id":"article:1","url":"https://example.org/report","excerpt":"A related report"}]);
