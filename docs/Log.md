@@ -1,5 +1,6 @@
 # Change log
 
+- [2026-12-05: Saved page redesign and release signing](Log/2026-12-05-saved-redesign.md)
 - [2026-12-05: Android audit fixes](Log/2026-12-05-android-audit-fixes.md)
 - [2026-12-05: Mobile-first UI for the phone app](Log/2026-12-05-mobile-ui.md)
 - [2026-12-04: Android app and SQLite backend, phases 1 to 7](Log/2026-12-04-android-sqlite.md)

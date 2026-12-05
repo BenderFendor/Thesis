@@ -227,3 +227,7 @@ PostgreSQL copy.
   with `TAURI_WEBVIEW_AUTOMATION=true` works.
 - `kill $(pgrep -f 'target/debug/scoop-app')` killed the shell again (exit 144);
   `pgrep -x scoop-app` matches the process name only.
+- Saved redesign (`f9ec411`, `docs/Log/2026-12-05-saved-redesign.md`): three sections,
+  filter and search, editorial rows; checked in headless Chrome (the DevTools MCP
+  screenshots stopped returning frames). Release key made under `~/.config/scoop/android`;
+  release APKs are signed with it through `SCOOP_ANDROID_SIGNING`.
