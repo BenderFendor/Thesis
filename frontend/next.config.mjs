@@ -18,6 +18,8 @@ const earlierEntityPaths = [
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
+    // The apps' server has no AI provider or admin tools; `lib/app-build.ts` reads this.
+    env: { SCOOP_APP_BUILD: String(staticExport) },
     // These ESM packages are imported by the real Jest component paths. Keep
     // Them in the Next transpilation set so tests exercise the shipped modules.
     images: {

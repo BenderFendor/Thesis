@@ -5,6 +5,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { requestInlineDefinition } from "../lib/api";
 import type { DeepReadonly } from "@/lib/deep-readonly";
+import { APP_BUILD } from "@/lib/app-build";
 
 interface InlineDefinitionResult {
   readonly term: string;
@@ -195,7 +196,7 @@ function useInlineDefinition() {
   useEffect(() => {
     // Avoid installing selection listeners in jsdom/unit tests where
     // Range.getBoundingClientRect may be missing. Detect jsdom via userAgent.
-    if (globalThis.navigator?.userAgent.includes("jsdom")) {
+    if (APP_BUILD || globalThis.navigator?.userAgent.includes("jsdom")) {
       return () => {};
     }
     return setupInlineDefinitionListeners({

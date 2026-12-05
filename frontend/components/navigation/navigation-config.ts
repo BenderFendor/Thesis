@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { APP_BUILD } from "@/lib/app-build";
 
 type ViewMode = "globe" | "grid" | "scroll" | "blindspot" | "live-news";
 
@@ -29,7 +30,46 @@ interface RouteNavigationItem {
   readonly description: string;
   readonly icon: LucideIcon;
   readonly match: (pathname: string) => boolean;
+  /** Needs the AI provider or admin tools of the web deployment; the apps leave it out. */
+  readonly webOnly?: true;
 }
+
+const ALL_WIKI_NAVIGATION: readonly RouteNavigationItem[] = [
+  {
+    description: "Investigate a question with sources and live tool activity",
+    href: "/search",
+    icon: Search,
+    label: "Research",
+    match: (pathname) => pathname === "/search",
+    webOnly: true,
+  },
+  {
+    description: "Review pending claims, entity merges, alias links, and identity matches",
+    href: "/wiki/review",
+    icon: ClipboardCheck,
+    label: "Review Queue",
+    match: (pathname) => pathname === "/wiki/review" || pathname.startsWith("/wiki/review/"),
+    webOnly: true,
+  },
+  {
+    description: "Browse outlet-scoped byline records and profiles",
+    href: "/wiki/reporters",
+    icon: Users,
+    label: "Byline Directory",
+    match: (pathname) => pathname === "/wiki/reporters" || pathname === "/wiki/reporter",
+  },
+  {
+    description: "Research media records, ownership, reporter networks, and evidence",
+    href: "/wiki/ownership",
+    icon: Network,
+    label: "Intelligence Atlas",
+    match: (pathname) =>
+      pathname.startsWith("/wiki") &&
+      !pathname.startsWith("/wiki/review") &&
+      !pathname.startsWith("/wiki/reporters") &&
+      !pathname.startsWith("/wiki/reporter"),
+  },
+];
 
 const LIBRARY_NAVIGATION: readonly RouteNavigationItem[] = [
     {
@@ -71,40 +111,7 @@ const LIBRARY_NAVIGATION: readonly RouteNavigationItem[] = [
     },
     { description: "Follow current source updates", icon: Radio, key: "live-news", label: "Live" },
   ],
-  WIKI_NAVIGATION: readonly RouteNavigationItem[] = [
-    {
-      description: "Investigate a question with sources and live tool activity",
-      href: "/search",
-      icon: Search,
-      label: "Research",
-      match: (pathname) => pathname === "/search",
-    },
-    {
-      description: "Review pending claims, entity merges, alias links, and identity matches",
-      href: "/wiki/review",
-      icon: ClipboardCheck,
-      label: "Review Queue",
-      match: (pathname) => pathname === "/wiki/review" || pathname.startsWith("/wiki/review/"),
-    },
-    {
-      description: "Browse outlet-scoped byline records and profiles",
-      href: "/wiki/reporters",
-      icon: Users,
-      label: "Byline Directory",
-      match: (pathname) => pathname === "/wiki/reporters" || pathname === "/wiki/reporter",
-    },
-    {
-      description: "Research media records, ownership, reporter networks, and evidence",
-      href: "/wiki/ownership",
-      icon: Network,
-      label: "Intelligence Atlas",
-      match: (pathname) =>
-        pathname.startsWith("/wiki") &&
-        !pathname.startsWith("/wiki/review") &&
-        !pathname.startsWith("/wiki/reporters") &&
-        !pathname.startsWith("/wiki/reporter"),
-    },
-  ],
+  WIKI_NAVIGATION = ALL_WIKI_NAVIGATION.filter((item) => !APP_BUILD || item.webOnly !== true),
   isViewMode = (value: string | null): value is ViewMode => {
     for (const item of VIEW_NAVIGATION) {
       if (item.key === value) {

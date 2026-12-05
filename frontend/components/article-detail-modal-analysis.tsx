@@ -14,6 +14,7 @@ import {
   ModalFactCheckSuggestions,
   getFactCheckReadyLabel,
 } from "./article-detail-modal-analysis-fact-check";
+import { APP_BUILD } from "@/lib/app-build";
 
 const ModalAiBiasHeader = () => (
   <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
@@ -185,7 +186,7 @@ const ModalAiStatusBlocks = ({
   const error = getAiAnalysisError(aiAnalysisRequested, aiAnalysis);
   return (
     <>
-      {!aiAnalysisRequested && (
+      {!aiAnalysisRequested && !APP_BUILD && (
         <div className="rounded-sm border border-white/10 bg-white/5 p-5 text-sm text-muted-foreground">
           <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
             AI Analysis
