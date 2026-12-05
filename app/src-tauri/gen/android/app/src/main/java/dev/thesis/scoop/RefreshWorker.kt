@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -37,7 +37,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : Worker(context
         .setRequiredNetworkType(NetworkType.CONNECTED)
         .setRequiresBatteryNotLow(true)
         .build()
-      val request = PeriodicWorkRequestBuilder<RefreshWorker>(1, TimeUnit.HOURS)
+      // The Java builder: work-runtime's inline Kotlin builder needs JVM target 11.
+      val request = PeriodicWorkRequest.Builder(RefreshWorker::class.java, 1, TimeUnit.HOURS)
         .setConstraints(constraints)
         .build()
       WorkManager.getInstance(context)

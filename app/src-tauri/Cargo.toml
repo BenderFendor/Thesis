@@ -27,12 +27,12 @@ llm = ["thesis-server/llm"]
 tauri = { version = "2.13", features = [] }
 serde_json = "1"
 thesis-server = { path = "../../backend/crates/thesis-server", default-features = false }
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "time"] }
+tracing = "0.1"
 
 # The WorkManager worker calls into the library over JNI (src/background.rs).
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
-tracing = "0.1"
 
 # The backend's vendored crates (backend/vendor/README.md); this workspace must patch the
 # same versions.

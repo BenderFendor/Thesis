@@ -119,12 +119,16 @@ pub fn start(
     let log_level = crate::background::log_level();
     let (stop, stopped) = oneshot::channel::<()>();
     tauri::async_runtime::spawn(async move {
+        crate::background::claim_database_for_server().await;
         let shutdown = async move {
             let _ = stopped.await;
         };
         let result = thesis_server::run(config, log_level, shutdown)
             .await
             .map_err(|error| error.to_string());
+        if let Err(error) = &result {
+            tracing::error!(%error, "the server stopped");
+        }
         on_exit(result);
     });
     Ok(Server { stop: Some(stop) })

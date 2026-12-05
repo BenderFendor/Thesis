@@ -82,9 +82,14 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   shutdown test fixed (see known-errors). Source line limits still fail on 27 files
   that were over before this branch; `thesis-api/src/lib.rs` (2,629 lines) grew by 9 for
   the preferences route and its OpenAPI entries, which the central derive requires.
-- Open in phase 6: WorkManager RSS refresh (one-shot refresh API, JNI export,
-  Kotlin worker, the app taking the database over from a running worker) and the
-  foreground service. Blocked on testing: no phone or emulator is attached.
+- Android audit (`docs/plans/android/02-audit.md`) items 1 to 16 fixed, `7712364` to
+  `f58cc86`; status table in the audit. Memory (debug build, dev data, 5 s after start):
+  424 MB before, 342 MB desktop, 309 MB phone profile; massif peak 321 MB was ort 90 MB,
+  BM25 90 MB (since cut), flat index 50 MB. Phone index payload 12.1 MB to 3.5 MB.
+- Phase 6 WorkManager done in `fc48452`: `JobControl` pauses job runs while the
+  activity is paused; `RefreshWorker` (hourly) runs the refresh in the running server
+  (`refresh_now`) or with no server (`refresh_news`). No foreground service: a refresh
+  takes about 25 s, inside WorkManager's 10-minute limit.
 - `scripts/self-test` after phase 2: every check passes except source line
   limits. All 30 over-limit files were already over at `9f22347`; none are new
   on this branch. Phase 3 rewrites the over-limit `thesis-db` files (`lib.rs`,

@@ -4,6 +4,31 @@ Measured on the S22 Ultra (release APK at `63f8117`, desktop snapshot plus the
 phone's own fetching) and in Chrome at 411 x 882. Ordered by priority. Each item
 names its evidence and the fix.
 
+## Status (2026-12-05)
+
+Every item is fixed; the change log is `docs/Log/2026-12-05-android-audit-fixes.md`.
+
+| Item | Commit |
+| --- | --- |
+| 1 route token | `7712364` |
+| 2, 3 phone jobs, cache, index fields, idle model | `9ae9c7f` |
+| 4 logcat | `f76c209` |
+| 5 page controls in article text | `fccbc4d` |
+| 6 Saved | `44ca1e9` |
+| 7 Latest & Trending shelf | `41c9c55` |
+| 8 app build without AI features | `5e13799` |
+| 9 debug reports | `e8632c4` |
+| 10 World view | `f58cc86` |
+| 11 background pause, WorkManager | `fc48452` |
+| 12, 13, 14 textures, manifest, signing | `e84b1d5` |
+| 15, 16 future dates, HTTPS images | `e3ccf42` |
+
+Item 5 correction: the Al Jazeera labels sit in `div.rich-share` and
+`div.update-reading-list`, not in a `<button>`; the fix matches widget class words
+too. Item 14: `versionCode` was 1000, not 1 (it follows the `tauri.conf.json`
+version); the bundle carries `NEXT_PUBLIC_API_URL` from `.env.local` (a loopback
+address the app overrides with `window.thesisApiUrl`), not the host suffix.
+
 ## Priority 1: security, battery, memory, correctness
 
 1. **Other apps can read and change the app's data.** The server listens on the

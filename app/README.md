@@ -63,6 +63,17 @@ npx tauri android build --debug --apk --target aarch64
 adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 ```
 
+### Background work
+
+The server's jobs pause when the activity pauses (Tauri `WindowEvent::Suspended`) and
+resume with it (`src/background.rs`, `thesis_server::JobControl`). `RefreshWorker.kt`
+(WorkManager, hourly, on a network, battery not low) calls `refreshNews` over JNI: in a
+process whose server is running it runs that server's RSS refresh; in a process
+WorkManager started alone it refreshes once with no server
+(`thesis_server::refresh_news`). Runs appear in `job_runs` as `rss_refresh`. To run the
+worker now: `adb shell cmd jobscheduler run -f dev.thesis.scoop <job id>` (the id is in
+`adb shell dumpsys jobscheduler dev.thesis.scoop`).
+
 ### Release build and signing
 
 A release APK (`npx tauri android build --apk --target aarch64`) is signed with the

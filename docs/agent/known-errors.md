@@ -1123,3 +1123,13 @@ picks at random, so a run could start after shutdown began (and the test's count
 never decremented by the dropped run, read 2). Fixed with `biased;` so cancellation wins
 in `take_slot`, `wait` and `execute`: 0 failures in 60 runs.
 
+
+## Android app stuck on the splash page after the first launch of a new version
+
+Seen 2026-12-05: the server logged its profile line, then nothing, and never listened.
+WorkManager runs a newly scheduled periodic job at once, so `RefreshWorker` started while
+the server was still migrating and, finding no server refresh yet, opened the database
+itself: two migrations at once, and the server's failed (`run` returned an error that only
+the splash page showed). Fixed in `app/src-tauri/src/background.rs`: a process-wide lock
+that the no-server refresh holds throughout and the server claims before starting; the
+worker then waits for the server's refresh. The server's stop error is now logged.

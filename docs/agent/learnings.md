@@ -1345,3 +1345,20 @@ characters per full line, inside the 45 to 75 range (Bringhurst, Baymard; Dyson 
 55 best for comprehension). Measure characters per line on rendered full lines, not on one
 paragraph, whose short last line skews the mean.
 
+
+# 2026-12-05 — Android background work goes through Tauri's window events
+
+Tauri 2 raises `WindowEvent::Suspended` and `Resumed` from the Android activity's `onPause`
+and `onResume` (mobile only; the first `onResume` is skipped), so pausing the server's jobs
+needs no Kotlin lifecycle code. A WorkManager worker can start the process without the
+activity: load the library in the worker, keep logging initialisation idempotent
+(`tracing_subscriber::...::init` panics the second time), and reach a server that is
+already running through a process-wide handle instead of opening a second one. Tauri's
+generated R8 rule keeps `native` methods of every class in the app package.
+
+# 2026-12-05 — Procedural globe detail must stay above a few pixels
+
+A dot grid of 540 x 270 on a 245 px phone globe put about one dot per screen pixel and
+aliased into stripes; 180 x 90 (2 degrees) reads as dots at phone and desktop sizes. On a
+globe with a box shorter than the screen, the camera altitude must shrink with the box
+height (FOV is vertical): apparent size scales with `box height / (1 + altitude)`.
