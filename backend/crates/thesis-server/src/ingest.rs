@@ -29,11 +29,21 @@ use crate::persist::persist_cache;
 pub(crate) struct RssRefreshProvider {
     state: CacheStreamState,
     aliases: Arc<CountryAliases>,
+    /// Feed URLs fetched at once; `None` fetches every feed at once.
+    feed_fetches: Option<usize>,
 }
 
 impl RssRefreshProvider {
-    pub(crate) fn new(state: CacheStreamState, aliases: Arc<CountryAliases>) -> Self {
-        Self { state, aliases }
+    pub(crate) fn new(
+        state: CacheStreamState,
+        aliases: Arc<CountryAliases>,
+        feed_fetches: Option<usize>,
+    ) -> Self {
+        Self {
+            state,
+            aliases,
+            feed_fetches,
+        }
     }
 }
 
@@ -41,8 +51,10 @@ impl CacheRefreshProvider for RssRefreshProvider {
     fn launch(&self, observer: CacheRefreshObserver) -> Result<(), CacheStreamError> {
         let state = self.state.clone();
         let aliases = Arc::clone(&self.aliases);
+        let feed_fetches = self.feed_fetches;
         tokio::spawn(async move {
-            let snapshot = refresh_once(&state, configured_catalog(), &aliases, &observer).await;
+            let catalog = configured_catalog();
+            let snapshot = refresh_once(&state, catalog, &aliases, &observer, feed_fetches).await;
             let _ = observer.finish(Ok(RefreshResult { snapshot }));
         });
         Ok(())
@@ -133,6 +145,7 @@ async fn refresh_once(
     sources: &[SourceCatalogEntry],
     aliases: &CountryAliases,
     observer: &CacheRefreshObserver,
+    feed_fetches: Option<usize>,
 ) -> CacheSnapshot {
     let previous = state.snapshot();
     let timeout_ms = adaptive_fetch_timeout_ms(&previous.source_stats);
@@ -144,7 +157,10 @@ async fn refresh_once(
         })
         .filter(|request| !request.urls.is_empty())
         .collect();
-    let concurrency = requests.iter().map(|r| r.urls.len()).sum::<usize>().max(1);
+    let every_feed = requests.iter().map(|r| r.urls.len()).sum::<usize>();
+    let concurrency = feed_fetches
+        .map_or(every_feed, |limit| limit.min(every_feed))
+        .max(1);
     let result = parse_sources(
         requests,
         concurrency,

@@ -27,6 +27,10 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const DEFAULT_CHROMA_TIMEOUT_SECONDS: u64 = 15;
 const SERVICE_USER_AGENT: &str = "ThesisRustShadow/0.1";
+/// Whether this build has the `llm` feature. Without it no LLM client is ever built, whatever
+/// keys the environment holds, so the server makes no LLM calls and those routes report that no
+/// LLM is configured.
+const LLM_BUILD: bool = cfg!(feature = "llm");
 
 /// One process-owned HTTP client and the typed upstream clients built from its clones.
 #[derive(Clone)]
@@ -88,8 +92,12 @@ impl ProviderClients {
 
         Ok(Self {
             chroma: ChromaClient::new(client.clone(), chroma_config),
-            queue_digest: QueueDigestHttpProvider::from_env(client.clone(), llm_logs.clone()),
-            chat: ChatCompletionClient::from_env(client.clone(), llm_logs.clone()),
+            queue_digest: LLM_BUILD
+                .then(|| QueueDigestHttpProvider::from_env(client.clone(), llm_logs.clone()))
+                .flatten(),
+            chat: LLM_BUILD
+                .then(|| ChatCompletionClient::from_env(client.clone(), llm_logs.clone()))
+                .flatten(),
             safe_http: SafeHttpFetcher::new(),
             llm_logs,
             http: client,

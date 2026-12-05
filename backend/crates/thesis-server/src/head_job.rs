@@ -29,16 +29,18 @@ pub(crate) const HEAD_METADATA_JOB: JobSpec = JobSpec {
 };
 
 const BATCH_SIZE: i64 = 300;
-const TOTAL_CONCURRENCY: usize = 48;
 const PER_DOMAIN_CONCURRENCY: usize = 5;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(4);
 const MAX_REDIRECTS: u8 = 3;
 const HEAD_BYTES: usize = 100_000;
 const HTML_TYPES: [&str; 2] = ["text/html", "application/xhtml+xml"];
 
+/// Fetch the heads of waiting articles, `concurrency` pages at once (the profile's head fetches)
+/// and at most `PER_DOMAIN_CONCURRENCY` from one domain.
 pub(crate) async fn head_metadata_run(
     database: Database,
     fetcher: SafeHttpFetcher,
+    concurrency: usize,
 ) -> Result<JobReport, JobError> {
     let candidates = database
         .head_fetch_candidates(BATCH_SIZE)
@@ -64,7 +66,7 @@ pub(crate) async fn head_metadata_run(
                 fetch_one(fetcher, candidate).await
             }
         })
-        .buffer_unordered(TOTAL_CONCURRENCY)
+        .buffer_unordered(concurrency.max(1))
         .collect()
         .await;
 

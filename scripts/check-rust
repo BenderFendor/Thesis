@@ -8,6 +8,9 @@ cargo fmt --manifest-path backend/Cargo.toml --all -- --check
 python3 tools/sql-check.py
 cargo clippy --offline --locked --manifest-path backend/Cargo.toml \
     --workspace --all-targets --features thesis-server/local-embeddings -- -D warnings
+# The Android app builds the server without its default `llm` feature.
+cargo clippy --offline --locked --manifest-path backend/Cargo.toml \
+    -p thesis-server --no-default-features --all-targets -- -D warnings
 cargo test --offline --locked --manifest-path backend/Cargo.toml --workspace \
     --features thesis-server/local-embeddings
 cargo build --offline --locked --manifest-path backend/Cargo.toml \

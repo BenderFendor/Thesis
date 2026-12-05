@@ -120,11 +120,19 @@ Each phase ends with `scripts/self-test` green for what it touches.
    `scripts/runlocal-database` replaces the PostgreSQL launchers and imports an
    earlier PostgreSQL database once. Every route was compared with the PostgreSQL
    server on copies of the same data (`docs/agents/traces/android-sqlite.md`).
-4. Server library, LLM feature gate and performance profile.
-   - `thesis-server` gains `lib.rs` with `run`; `main.rs` stays a thin binary.
-   - Cargo feature `llm` (default on for desktop) gates the `providers/` LLM
-     modules.
-   - Job concurrency and parser threads come from a profile (desktop, phone).
+4. Server library, LLM feature gate and performance profile. Done.
+   - `thesis_server::run(config, log_level, shutdown)`; `RuntimeConfig::from_lookup`
+     lets the app pass settings without the process environment. `main.rs` is a
+     thin binary.
+   - Cargo feature `llm` (default on): without it `ProviderClients` never builds
+     the chat or queue-digest client, so LLM routes report no LLM configured.
+     The client code still compiles (no stub API to keep in step); `check-rust`
+     runs Clippy on that build.
+   - `Profile` (`THESIS_PROFILE=desktop|phone`, `THESIS_JOB_SLOTS`): job runs at
+     once (supervisor semaphore; the timeout starts once a run has a slot), feed
+     fetches per RSS refresh, rayon parser threads and HEAD fetches. Desktop keeps
+     the earlier behaviour; phone runs 1 job, 8 feed fetches, 2 threads, 8 HEAD
+     fetches.
 5. Frontend for the app: static export, query-parameter routes for the six
    dynamic pages, 2D map view beside the globe.
 6. Tauri app (scaffold done early in `app/`: splash, wait, navigate; debug APK

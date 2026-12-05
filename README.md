@@ -33,7 +33,11 @@ retried. `THESIS_RUST_INGESTION=0` starts the server without RSS refresh or any
 job that fetches outside data. The LittleSis import reads bundled files in
 `backend/data/littlesis/` and downloads them only when ingestion is on. Use `backend`,
 `frontend`, `release`, or `frontend-release` to run individual targets.
-`RUST_PROFILE=release` selects the optimized backend. Export configuration
+`RUST_PROFILE=release` selects the optimized backend. `THESIS_PROFILE=phone` runs one
+background job at a time with fewer fetches and parser threads (the Android app's setting);
+the default `desktop` profile lets every job run when it is due. `THESIS_JOB_SLOTS=N` caps
+concurrent job runs under either profile. The server's `llm` Cargo feature (on by default)
+enables the remote LLM features; a build without it never makes LLM calls. Export configuration
 before launching to override settings. The native server also reads `backend/.env` for optional API keys.
 
 `./runlocal.sh killall` stops only processes recorded by this launcher.

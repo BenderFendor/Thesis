@@ -23,7 +23,7 @@ npm --prefix frontend run build
 node tools/export-openapi.mjs --check
 ```
 
-`check-rust` runs formatting, the SQL check, strict Clippy, tests, the model-enabled native build,
+`check-rust` runs formatting, the SQL check, strict Clippy (also on the server without its `llm` feature, as the Android app builds it), tests, the model-enabled native build,
 and contract validation once. Cargo uses one queue rather than competing builds.
 Four test threads bound concurrent test database creation; override
 `RUST_TEST_THREADS` to measure another workload.

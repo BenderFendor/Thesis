@@ -1,15 +1,19 @@
 //! Supervisor for background jobs: schedule, timeout, backoff, a run ledger and clean shutdown.
 //!
-//! Each job runs in its own task, one run at a time. Every run is recorded in the ledger
-//! (`job_runs`), including runs that failed, timed out or were cut off by shutdown.
+//! Each job runs in its own task, one run at a time. With a run limit (the profile's job
+//! slots), a due run waits for a free slot first; its timeout starts once it has one. Every run
+//! is recorded in the ledger (`job_runs`), including runs that failed, timed out or were cut off
+//! by shutdown.
 
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::request_trace::RuntimeMetrics;
 use serde_json::{json, Value};
 use thesis_db::{Database, JobRunOutcome, JobRunStatus};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
@@ -98,6 +102,7 @@ pub(crate) struct Supervisor<L: RunLedger> {
     cancel: CancellationToken,
     tasks: JoinSet<()>,
     metrics: RuntimeMetrics,
+    slots: Option<Arc<Semaphore>>,
 }
 
 impl<L: RunLedger> Supervisor<L> {
@@ -107,7 +112,15 @@ impl<L: RunLedger> Supervisor<L> {
             cancel: CancellationToken::new(),
             tasks: JoinSet::new(),
             metrics,
+            slots: None,
         }
+    }
+
+    /// Let at most `slots` runs, across every job spawned afterwards, be in progress at once.
+    /// `None` leaves runs unlimited.
+    pub(crate) fn limit_runs(mut self, slots: Option<usize>) -> Self {
+        self.slots = slots.map(|slots| Arc::new(Semaphore::new(slots.max(1))));
+        self
     }
 
     pub(crate) fn metrics(&self) -> RuntimeMetrics {
@@ -126,10 +139,11 @@ impl<L: RunLedger> Supervisor<L> {
         let ledger = self.ledger.clone();
         let cancel = self.cancel.clone();
         let metrics = self.metrics.clone();
+        let slots = self.slots.clone();
 
         let job = move |token| -> JobFuture { Box::pin(job(token)) };
         self.tasks
-            .spawn(run_job(spec, ledger, cancel, metrics, job));
+            .spawn(run_job(spec, ledger, cancel, metrics, slots, job));
     }
 
     /// Stop admitting runs, cancel in-flight ones, and wait up to `deadline` before aborting.
@@ -155,6 +169,7 @@ async fn run_job<L: RunLedger>(
     ledger: L,
     cancel: CancellationToken,
     metrics: RuntimeMetrics,
+    slots: Option<Arc<Semaphore>>,
     job: impl Fn(CancellationToken) -> JobFuture,
 ) {
     if !wait(&cancel, spec.start_delay).await {
@@ -162,6 +177,9 @@ async fn run_job<L: RunLedger>(
     }
     let mut failures = 0u32;
     loop {
+        let Some(slot) = take_slot(&cancel, slots.as_ref()).await else {
+            return;
+        };
         let end = execute(
             &spec,
             &ledger,
@@ -170,6 +188,7 @@ async fn run_job<L: RunLedger>(
             job(cancel.child_token()),
         )
         .await;
+        drop(slot);
 
         failures = if end.failed {
             failures.saturating_add(1)
@@ -184,6 +203,20 @@ async fn run_job<L: RunLedger>(
         if !wait(&cancel, next).await {
             return;
         }
+    }
+}
+
+/// A free run slot, or `Some(None)` when runs are unlimited; `None` when shutdown came first.
+async fn take_slot(
+    cancel: &CancellationToken,
+    slots: Option<&Arc<Semaphore>>,
+) -> Option<Option<OwnedSemaphorePermit>> {
+    let Some(slots) = slots else {
+        return Some(None);
+    };
+    tokio::select! {
+        () = cancel.cancelled() => None,
+        permit = Arc::clone(slots).acquire_owned() => permit.ok().map(Some),
     }
 }
 
@@ -455,8 +488,31 @@ mod tests {
         );
     }
 
-    #[test]
+    #[tokio::test]
+    async fn one_slot_runs_jobs_one_at_a_time() {
+        let ledger = MemoryLedger::default();
+        let mut supervisor = Supervisor::new(ledger.clone()).limit_runs(Some(1));
+        let running = Arc::new(AtomicU32::new(0));
+        let most = Arc::new(AtomicU32::new(0));
+        for _ in 0..3 {
+            let (running, most) = (Arc::clone(&running), Arc::clone(&most));
+            supervisor.spawn(spec(MS(0), MS(1), MS(500)), move |_| {
+                let (running, most) = (Arc::clone(&running), Arc::clone(&most));
+                async move {
+                    let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+                    most.fetch_max(now, Ordering::SeqCst);
+                    tokio::time::sleep(MS(5)).await;
+                    running.fetch_sub(1, Ordering::SeqCst);
+                    Ok(JobReport::skipped("done"))
+                }
+            });
+        }
+        wait_until(|| ledger.finished().len() >= 9).await;
+        supervisor.shutdown(MS(200)).await;
+        assert_eq!(most.load(Ordering::SeqCst), 1);
+    }
 
+    #[test]
     fn backoff_doubles_up_to_the_cap() {
         let spec = spec(MS(0), HOUR, MS(1));
         assert_eq!(backoff(&spec, 1), MS(5));

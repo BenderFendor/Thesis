@@ -19,7 +19,10 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   counts, 0 foreign key violations, `integrity_check` ok, 21 s, 111 MB SQLite file.
   FTS5 "election" matched 675 articles, as PostgreSQL `to_tsvector` did.
 - App shell (phase 6 scaffold) done early: `app/`, see `app/README.md`.
-- Phase 3 (`thesis-db` port) done; see the phase 3 section. Next: phase 4.
+- Phase 3 (`thesis-db` port) done; see the phase 3 section. Commit `33f5d1a`.
+- Phase 4 (server library, `llm` feature, profile) done; see the plan. Smoke run:
+  `THESIS_PROFILE=phone` on a copy of the local data logged the phone profile,
+  served `/news/index` and stopped cleanly on SIGINT. Next: phase 5.
 - `scripts/self-test` after phase 2: every check passes except source line
   limits. All 30 over-limit files were already over at `9f22347`; none are new
   on this branch. Phase 3 rewrites the over-limit `thesis-db` files (`lib.rs`,

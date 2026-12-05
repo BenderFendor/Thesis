@@ -149,8 +149,12 @@ fn wiki(database: &Database, clients: &ProviderClients) -> WikiState {
 
 /// Cache stream state whose refresh worker runs the Rust RSS pipeline and whose updates
 /// reach `/ws` clients.
-pub(crate) fn build_cache(hub: WebSocketHub) -> CacheStreamState {
+pub(crate) fn build_cache(hub: WebSocketHub, feed_fetches: Option<usize>) -> CacheStreamState {
     let state = CacheStreamState::new().with_update_publisher(Arc::new(hub));
-    let provider = RssRefreshProvider::new(state.clone(), crate::debug_setup::country_aliases());
+    let provider = RssRefreshProvider::new(
+        state.clone(),
+        crate::debug_setup::country_aliases(),
+        feed_fetches,
+    );
     state.with_refresh_provider(Arc::new(provider))
 }

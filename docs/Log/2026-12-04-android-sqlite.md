@@ -1,4 +1,4 @@
-# 2026-12-04: Android app and SQLite backend, phases 1 to 3
+# 2026-12-04: Android app and SQLite backend, phases 1 to 4
 
 Plan: `docs/plans/android/00-plan.md`. Branch: `android-sqlite`.
 
@@ -43,3 +43,8 @@ Compared with the PostgreSQL server on the same data, 87 routes return identical
 responses and the rest differ only in volatile fields or in order among ties that
 had no defined order. `/news/country/US` returned 500 on PostgreSQL and works on
 SQLite.
+
+Phase 4: the server is a library (`thesis_server::run`) that the binary and the
+apps call. `THESIS_PROFILE=phone` runs one background job at a time with fewer
+fetches and threads; `THESIS_JOB_SLOTS` caps concurrent job runs on any profile.
+Building `thesis-server` without its default `llm` feature removes every LLM call.

@@ -3,6 +3,8 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use crate::profile::Profile;
+
 const DEFAULT_BIND_ADDRESS: &str = "127.0.0.1:8120";
 const DEFAULT_SHUTDOWN_TIMEOUT_SECONDS: u64 = 30;
 const DEFAULT_READINESS_INTERVAL_SECONDS: u64 = 5;
@@ -12,10 +14,10 @@ const MAX_READINESS_INTERVAL_SECONDS: u64 = 60;
 /// SQLite database (`sqlite:` URL or file path), never included in debug output: the path
 /// can name the user's home directory.
 #[derive(Clone)]
-pub(crate) struct DatabaseUrl(String);
+pub struct DatabaseUrl(String);
 
 impl DatabaseUrl {
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -26,9 +28,9 @@ impl fmt::Debug for DatabaseUrl {
     }
 }
 
-/// Validated settings for the opt-in Rust host runtime.
+/// Validated settings for the server.
 #[derive(Clone)]
-pub(crate) struct RuntimeConfig {
+pub struct RuntimeConfig {
     pub(crate) database_url: DatabaseUrl,
     pub(crate) bind_address: SocketAddr,
     pub(crate) shutdown_timeout: Duration,
@@ -36,6 +38,8 @@ pub(crate) struct RuntimeConfig {
     /// Whether RSS refresh and the jobs that fetch outside data run (`THESIS_RUST_INGESTION`,
     /// default on). Database-only and local-model jobs run either way.
     pub(crate) ingestion_enabled: bool,
+    /// How much work runs at once (`THESIS_PROFILE`, `THESIS_JOB_SLOTS`).
+    pub(crate) profile: Profile,
 }
 
 impl fmt::Debug for RuntimeConfig {
@@ -47,17 +51,20 @@ impl fmt::Debug for RuntimeConfig {
             .field("shutdown_timeout", &self.shutdown_timeout)
             .field("readiness_interval", &self.readiness_interval)
             .field("ingestion_enabled", &self.ingestion_enabled)
+            .field("profile", &self.profile)
             .finish()
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum RuntimeConfigError {
+pub enum RuntimeConfigError {
     MissingDatabaseUrl,
     InvalidDatabaseUrl,
     InvalidBindAddress,
     InvalidShutdownTimeout,
     InvalidReadinessInterval,
+    InvalidProfile,
+    InvalidJobSlots,
 }
 
 impl fmt::Display for RuntimeConfigError {
@@ -72,6 +79,8 @@ impl fmt::Display for RuntimeConfigError {
             Self::InvalidReadinessInterval => {
                 "THESIS_RUST_READINESS_INTERVAL_SECONDS must be between 1 and 60"
             }
+            Self::InvalidProfile => "THESIS_PROFILE must be desktop or phone",
+            Self::InvalidJobSlots => "THESIS_JOB_SLOTS must be a whole number of at least 1",
         })
     }
 }
@@ -79,11 +88,14 @@ impl fmt::Display for RuntimeConfigError {
 impl std::error::Error for RuntimeConfigError {}
 
 impl RuntimeConfig {
-    pub(crate) fn from_env() -> Result<Self, RuntimeConfigError> {
+    /// Settings from the process environment.
+    pub fn from_env() -> Result<Self, RuntimeConfigError> {
         Self::from_lookup(|name| env::var(name).ok())
     }
 
-    fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, RuntimeConfigError> {
+    /// Settings from `get`, which maps an environment variable name to its value. An embedding
+    /// app passes its own values here instead of changing the process environment.
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, RuntimeConfigError> {
         let raw_database_url = get("THESIS_RUST_DATABASE_URL")
             .or_else(|| get("THESIS_DATABASE_URL"))
             .or_else(|| get("DATABASE_URL"))
@@ -112,6 +124,7 @@ impl RuntimeConfig {
             MAX_READINESS_INTERVAL_SECONDS,
         )
         .ok_or(RuntimeConfigError::InvalidReadinessInterval)?;
+        let profile = profile_from(get("THESIS_PROFILE"), get("THESIS_JOB_SLOTS"))?;
 
         Ok(Self {
             database_url: DatabaseUrl(raw_database_url),
@@ -122,7 +135,25 @@ impl RuntimeConfig {
                 get("THESIS_RUST_INGESTION").as_deref(),
                 Some("0" | "false" | "False" | "")
             ),
+            profile,
         })
+    }
+}
+
+fn profile_from(
+    name: Option<String>,
+    job_slots: Option<String>,
+) -> Result<Profile, RuntimeConfigError> {
+    let profile = match name {
+        Some(name) => Profile::named(&name).ok_or(RuntimeConfigError::InvalidProfile)?,
+        None => Profile::default(),
+    };
+    match job_slots {
+        Some(slots) => match slots.trim().parse::<usize>() {
+            Ok(slots) if slots >= 1 => Ok(profile.with_job_slots(slots)),
+            _ => Err(RuntimeConfigError::InvalidJobSlots),
+        },
+        None => Ok(profile),
     }
 }
 
@@ -137,6 +168,7 @@ fn parse_bounded_seconds(raw: Option<String>, default: u64, maximum: u64) -> Opt
 #[cfg(test)]
 mod tests {
     use super::{DatabaseUrl, RuntimeConfig, RuntimeConfigError};
+    use crate::profile::Profile;
 
     fn config_with(database_url: &str) -> RuntimeConfig {
         RuntimeConfig::from_lookup(|name| match name {
@@ -226,6 +258,40 @@ mod tests {
             unbounded_timeout,
             Err(RuntimeConfigError::InvalidShutdownTimeout)
         ));
+    }
+
+    #[test]
+    fn profile_comes_from_its_name_and_a_job_slot_override() {
+        let config = |name: Option<&str>, slots: Option<&str>| {
+            RuntimeConfig::from_lookup(|key| match key {
+                "THESIS_RUST_DATABASE_URL" => Some("thesis.sqlite".to_owned()),
+                "THESIS_PROFILE" => name.map(str::to_owned),
+                "THESIS_JOB_SLOTS" => slots.map(str::to_owned),
+                _ => None,
+            })
+        };
+        assert_eq!(
+            config(None, None).expect("default").profile,
+            Profile::DESKTOP
+        );
+        assert_eq!(
+            config(Some("phone"), None).expect("phone").profile,
+            Profile::PHONE
+        );
+        assert_eq!(
+            config(None, Some("3")).expect("slots").profile,
+            Profile::DESKTOP.with_job_slots(3)
+        );
+        assert!(matches!(
+            config(Some("watch"), None),
+            Err(RuntimeConfigError::InvalidProfile)
+        ));
+        for slots in ["0", "two", "-1"] {
+            assert!(matches!(
+                config(None, Some(slots)),
+                Err(RuntimeConfigError::InvalidJobSlots)
+            ));
+        }
     }
 
     #[test]

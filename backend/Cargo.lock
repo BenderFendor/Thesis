@@ -4287,6 +4287,7 @@ dependencies = [
  "feed-rs",
  "flate2",
  "futures-util",
+ "rayon",
  "reqwest",
  "serde",
  "serde_json",

@@ -36,6 +36,8 @@ Configuration:
   THESIS_RUST_BIND    Backend socket address (default 0.0.0.0:<BACKEND_PORT>)
   RUST_PROFILE       dev or release (default dev)
   RUST_FEATURES      Cargo features (default local-embeddings; empty disables the local model)
+  THESIS_PROFILE     desktop (default: every job may run at once) or phone (one at a time)
+  THESIS_JOB_SLOTS   Background job runs allowed at once; overrides the profile
   CARGO_BUILD_JOBS   Cargo build concurrency
   SCOOP_DATA_DIR     Durable model/data directory (default ~/.local/share/scoop)
   SCOOP_OPERATOR     Review decision operator (default current user)
