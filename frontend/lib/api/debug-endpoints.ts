@@ -10,6 +10,7 @@ import type {
   StorageDriftReport,
 } from "./types";
 import { api, query } from "./client";
+import { debugReportsWanted, stopDebugReports } from "@/lib/debug-reports";
 import {
   ApiObjectResponseSchema,
   CacheDebugResponseSchema,
@@ -128,14 +129,18 @@ const fetchStorageDrift = (sampleLimit = 50): Promise<StorageDriftReport> =>
   api(`/debug/storage/drift${query({ sample_limit: sampleLimit })}`, StorageDriftReportSchema);
 
 const sendFrontendDebugReport = async (payload: FrontendDebugReportPayload): Promise<void> => {
+  if (!debugReportsWanted()) {
+    return;
+  }
   try {
     await api("/debug/logs/frontend", ApiObjectResponseSchema, {
       body: JSON.stringify(payload),
       headers: { "Content-Type": "application/json" },
       method: "POST",
     });
-  } catch (error) {
-    console.error("Failed to send frontend debug report:", error);
+  } catch {
+    // The server has no debug routes (or refuses this origin): stop asking.
+    stopDebugReports();
   }
 };
 

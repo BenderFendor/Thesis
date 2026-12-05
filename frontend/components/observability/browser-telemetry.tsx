@@ -1,6 +1,7 @@
 "use client";
 
 import { API_BASE_URL } from "@/lib/api";
+import { debugReportsWanted, stopDebugReports } from "@/lib/debug-reports";
 import { useEffect } from "react";
 
 interface BrowserEvidence {
@@ -206,6 +207,9 @@ const BrowserTelemetry = (): undefined => {
   ): Promise<void> => {
     const body = JSON.stringify(buildPayload(batch, sessionId)),
       endpoint = `${API_BASE_URL}/debug/logs/frontend`;
+    if (!debugReportsWanted()) {
+      return;
+    }
     try {
       if (
         preferBeacon &&
@@ -213,17 +217,24 @@ const BrowserTelemetry = (): undefined => {
       ) {
         return;
       }
-      await globalThis.fetch(endpoint, {
+      const response = await globalThis.fetch(endpoint, {
         body,
         headers: { "Content-Type": "application/json" },
         keepalive: true,
         method: "POST",
       });
+      if (!response.ok) {
+        stopDebugReports();
+      }
     } catch {
-      // Debug telemetry must never create a user-visible failure loop.
+      // No debug routes, or this origin is refused: stop sending rather than fail every flush.
+      stopDebugReports();
     }
   },
   setupBrowserTelemetry = (): (() => void) => {
+    if (!debugReportsWanted()) {
+      return noopCleanup;
+    }
     let disconnectTimings = noopCleanup,
       flushing = false;
     const bufferedEvents: BrowserEvidence[] = [],

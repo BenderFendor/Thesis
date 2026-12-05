@@ -20,14 +20,12 @@ import type {
   StreamEventOptions,
   StreamMetrics,
 } from "./performance-logger-model";
+import { debugReportsWanted } from "./debug-reports";
 
 // Configuration
 const FLUSH_INTERVAL_MS = 30_000;
 const MAX_EVENTS = 500;
 const SLOW_THRESHOLD_MS = 3000;
-  const ENABLE_AGENTIC_LOGGING =
-    process.env.NEXT_PUBLIC_ENABLE_AGENTIC_LOGGING === "true" ||
-    process.env.NODE_ENV === "development";
   const IGNORED_ERROR_MESSAGES = [
     "ResizeObserver loop completed with undelivered notifications.",
     "ResizeObserver loop limit exceeded",
@@ -124,8 +122,7 @@ const logFlushSummary = (sessionId: string, eventCount: number): void => {
   console.debug(`[PerfLog] Session ${sessionId}: ${eventCount} events captured`);
 };
 
-const canFlushFrontendDebugEvents = (): boolean =>
-  ENABLE_AGENTIC_LOGGING && globalThis.window !== undefined;
+const canFlushFrontendDebugEvents = (): boolean => debugReportsWanted();
 
 class FrontendPerformanceLogger {
   private readonly events: PerformanceEvent[] = [];
