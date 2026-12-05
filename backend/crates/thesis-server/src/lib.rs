@@ -53,7 +53,7 @@ mod wikidata_api;
 mod wikidata_job;
 mod wiring;
 
-pub use config::{DatabaseUrl, RuntimeConfig, RuntimeConfigError};
+pub use config::{ApiToken, DatabaseUrl, RuntimeConfig, RuntimeConfigError};
 pub use embedder::data_dir;
 pub use logging::LogLevelController;
 pub use profile::{Profile, ProfileName};
@@ -190,6 +190,7 @@ pub async fn run(
         ),
         streams,
     );
+    let app = serve::behind_token(app, config.api_token.as_ref());
     let listener = TcpListener::bind(config.bind_address).await?;
     tracing::info!(bind_address = %config.bind_address, "Rust API service listening");
 

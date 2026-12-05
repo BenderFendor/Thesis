@@ -1,9 +1,11 @@
 //! Scoop app for desktop and Android.
 //!
 //! The app runs the Scoop server in-process (`server.rs`) on a loopback port chosen at launch
-//! and opens the main window on the bundled splash page. Every page gets the server's address
-//! as `window.thesisApiUrl` before its scripts run. On first run, with no database yet, the
-//! splash page offers to download a desktop snapshot or to start empty (`first_run.rs`).
+//! and opens the main window on the bundled splash page. Every page gets the server's address,
+//! with a secret path prefix made at launch, as `window.thesisApiUrl` before its scripts run:
+//! other apps on the device can reach the port but not the routes. On first run, with no
+//! database yet, the splash page offers to download a desktop snapshot or to start empty
+//! (`first_run.rs`).
 //! Once the server accepts connections the window opens the bundled frontend.
 
 mod first_run;
@@ -36,6 +38,7 @@ enum Phase {
 struct AppState {
     directories: server::Directories,
     address: SocketAddr,
+    token: thesis_server::ApiToken,
     window: WebviewWindow,
     phase: Mutex<Phase>,
 }
@@ -70,13 +73,18 @@ fn open_when_ready(window: &WebviewWindow, address: SocketAddr) {
 fn launch(state: &AppState) -> Result<Phase, String> {
     let (stopped_sender, stopped) = mpsc::channel();
     let window = state.window.clone();
-    let server = server::start(&state.directories, state.address, move |result| {
-        // A server that stops on its own leaves the splash page waiting; say why.
-        if let Err(error) = result {
-            show_status(&window, &format!("The news server stopped: {error}"));
-        }
-        let _ = stopped_sender.send(());
-    })?;
+    let server = server::start(
+        &state.directories,
+        state.address,
+        &state.token,
+        move |result| {
+            // A server that stops on its own leaves the splash page waiting; say why.
+            if let Err(error) = result {
+                show_status(&window, &format!("The news server stopped: {error}"));
+            }
+            let _ = stopped_sender.send(());
+        },
+    )?;
     let window = state.window.clone();
     let address = state.address;
     std::thread::spawn(move || open_when_ready(&window, address));
@@ -97,7 +105,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     };
     directories.prepare()?;
     let address = server::free_address()?;
-    let api_url = serde_json::Value::String(format!("http://{address}")).to_string();
+    let token = thesis_server::ApiToken::generate();
+    let api_url =
+        serde_json::Value::String(format!("http://{address}/{}", token.as_str())).to_string();
     let window = WebviewWindowBuilder::from_config(app.handle(), &window_config)?
         .initialization_script(format!("window.thesisApiUrl = {api_url};"))
         .build()?;
@@ -105,6 +115,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState {
         directories,
         address,
+        token,
         window,
         phase: Mutex::new(Phase::FirstRun),
     };

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 
-use thesis_server::{Profile, RuntimeConfig};
+use thesis_server::{ApiToken, Profile, RuntimeConfig};
 use tokio::sync::oneshot;
 
 /// Pages the app serves come from these origins (Linux and macOS, then Windows and Android),
@@ -71,11 +71,16 @@ fn set_process_environment(directories: &Directories) {
     }
 }
 
-fn runtime_config(database: &Path, address: SocketAddr) -> Result<RuntimeConfig, String> {
+fn runtime_config(
+    database: &Path,
+    address: SocketAddr,
+    token: &ApiToken,
+) -> Result<RuntimeConfig, String> {
     let settings = HashMap::from([
         ("THESIS_RUST_DATABASE_URL", database.display().to_string()),
         ("THESIS_RUST_BIND", address.to_string()),
         ("THESIS_PROFILE", profile().name.to_string()),
+        ("THESIS_RUST_API_TOKEN", token.as_str().to_owned()),
     ]);
     RuntimeConfig::from_lookup(|name| settings.get(name).cloned())
         .map_err(|error| format!("server settings are invalid: {error}"))
@@ -98,14 +103,16 @@ impl Directories {
     }
 }
 
-/// Start the server on `address` on the Tauri async runtime. `on_exit` receives the error if
+/// Start the server on `address`, every route under `/<token>`, on the Tauri async runtime.
+/// `on_exit` receives the error if
 /// it stops on its own. Call [`Directories::prepare`] first.
 pub fn start(
     directories: &Directories,
     address: SocketAddr,
+    token: &ApiToken,
     on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
 ) -> Result<Server, String> {
-    let config = runtime_config(&directories.database(), address)?;
+    let config = runtime_config(&directories.database(), address, token)?;
     let log_level = thesis_server::init_logging();
     let (stop, stopped) = oneshot::channel::<()>();
     tauri::async_runtime::spawn(async move {

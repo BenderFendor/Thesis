@@ -28,6 +28,42 @@ impl fmt::Debug for DatabaseUrl {
     }
 }
 
+/// Secret path prefix every route is served under (`THESIS_RUST_API_TOKEN`). The app makes a
+/// new one each launch, so other processes on the device cannot use the loopback server.
+/// Never included in debug output.
+#[derive(Clone)]
+pub struct ApiToken(String);
+
+impl ApiToken {
+    /// 32 to 128 characters from `A-Z a-z 0-9 - _`, so it is one URL path segment as is.
+    pub fn parse(raw: &str) -> Option<Self> {
+        let valid = (32..=128).contains(&raw.len())
+            && raw
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+        valid.then(|| Self(raw.to_owned()))
+    }
+
+    /// A new random token: two version-4 UUIDs, 244 random bits.
+    pub fn generate() -> Self {
+        Self(format!(
+            "{}{}",
+            uuid::Uuid::new_v4().simple(),
+            uuid::Uuid::new_v4().simple()
+        ))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for ApiToken {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("[REDACTED]")
+    }
+}
+
 /// Validated settings for the server.
 #[derive(Clone)]
 pub struct RuntimeConfig {
@@ -40,6 +76,7 @@ pub struct RuntimeConfig {
     pub(crate) ingestion_enabled: bool,
     /// How much work runs at once (`THESIS_PROFILE`, `THESIS_JOB_SLOTS`).
     pub(crate) profile: Profile,
+    pub(crate) api_token: Option<ApiToken>,
 }
 
 impl fmt::Debug for RuntimeConfig {
@@ -52,6 +89,7 @@ impl fmt::Debug for RuntimeConfig {
             .field("readiness_interval", &self.readiness_interval)
             .field("ingestion_enabled", &self.ingestion_enabled)
             .field("profile", &self.profile)
+            .field("api_token", &self.api_token)
             .finish()
     }
 }
@@ -65,6 +103,7 @@ pub enum RuntimeConfigError {
     InvalidReadinessInterval,
     InvalidProfile,
     InvalidJobSlots,
+    InvalidApiToken,
 }
 
 impl fmt::Display for RuntimeConfigError {
@@ -81,6 +120,9 @@ impl fmt::Display for RuntimeConfigError {
             }
             Self::InvalidProfile => "THESIS_PROFILE must be desktop or phone",
             Self::InvalidJobSlots => "THESIS_JOB_SLOTS must be a whole number of at least 1",
+            Self::InvalidApiToken => {
+                "THESIS_RUST_API_TOKEN must be 32 to 128 letters, digits, - or _"
+            }
         })
     }
 }
@@ -125,6 +167,9 @@ impl RuntimeConfig {
         )
         .ok_or(RuntimeConfigError::InvalidReadinessInterval)?;
         let profile = profile_from(get("THESIS_PROFILE"), get("THESIS_JOB_SLOTS"))?;
+        let api_token = get("THESIS_RUST_API_TOKEN")
+            .map(|raw| ApiToken::parse(&raw).ok_or(RuntimeConfigError::InvalidApiToken))
+            .transpose()?;
 
         Ok(Self {
             database_url: DatabaseUrl(raw_database_url),
@@ -136,6 +181,7 @@ impl RuntimeConfig {
                 Some("0" | "false" | "False" | "")
             ),
             profile,
+            api_token,
         })
     }
 }
@@ -298,5 +344,39 @@ mod tests {
     fn database_url_debug_is_redacted_without_a_runtime_config() {
         let url = DatabaseUrl("/home/reader/secret/thesis.sqlite".to_owned());
         assert_eq!(format!("{url:?}"), "[REDACTED]");
+    }
+
+    #[test]
+    fn the_api_token_is_validated_and_never_printed() {
+        let token = super::ApiToken::generate();
+        assert_eq!(token.as_str().len(), 64);
+        let config = RuntimeConfig::from_lookup(|name| match name {
+            "THESIS_RUST_DATABASE_URL" => Some("thesis.sqlite".to_owned()),
+            "THESIS_RUST_API_TOKEN" => Some(token.as_str().to_owned()),
+            _ => None,
+        })
+        .expect("runtime config");
+        assert_eq!(
+            config.api_token.as_ref().map(super::ApiToken::as_str),
+            Some(token.as_str())
+        );
+        assert!(!format!("{config:?}").contains(token.as_str()));
+        for refused in [
+            "short",
+            "has/slash/0123456789abcdef0123456789",
+            &"a".repeat(129),
+        ] {
+            let error = RuntimeConfig::from_lookup(|name| match name {
+                "THESIS_RUST_DATABASE_URL" => Some("thesis.sqlite".to_owned()),
+                "THESIS_RUST_API_TOKEN" => Some(refused.to_owned()),
+                _ => None,
+            })
+            .err();
+            assert_eq!(
+                error,
+                Some(RuntimeConfigError::InvalidApiToken),
+                "{refused}"
+            );
+        }
     }
 }
