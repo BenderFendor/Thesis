@@ -304,6 +304,21 @@
         ],
         "import/no-unassigned-import": "off"
       }
+    },
+    {
+      "files": [
+        "app/splash/*.js"
+      ],
+      "rules": {
+        "no-underscore-dangle": [
+          "error",
+          {
+            "allow": [
+              "__TAURI__"
+            ]
+          }
+        ]
+      }
     }
   ]
 }

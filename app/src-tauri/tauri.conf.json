@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "identifier": "dev.thesis.scoop",
   "build": {
-    "frontendDist": "../splash"
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "scripts/build-frontend",
+    "beforeDevCommand": "scripts/build-frontend"
   },
   "app": {
     "windows": [
@@ -14,12 +16,28 @@
         "width": 1400,
         "height": 900,
         "minWidth": 360,
-        "minHeight": 600
+        "minHeight": 600,
+        "url": "splash/index.html",
+        "create": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'"
-    }
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: https: http:",
+        "media-src": "'self' blob: https:",
+        "font-src": "'self' data:",
+        "connect-src": "'self' http://127.0.0.1:* ws://127.0.0.1:*",
+        "frame-src": "https:",
+        "worker-src": "'self' blob:"
+      },
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,

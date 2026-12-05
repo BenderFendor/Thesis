@@ -148,13 +148,34 @@ Each phase ends with `scripts/self-test` green for what it touches.
      (`components/country-map.tsx`, d3-geo Natural Earth projection) draws the
      same counts and colours as the globe, needs no WebGL, and has a country
      picker for keyboards and small countries.
-6. Tauri app (scaffold done early in `app/`: splash, wait, navigate; debug APK
-   builds): desktop first, then Android (`aarch64-linux-android`, NDK 27.2).
-   The server starts in-process on `127.0.0.1`; Android uses a foreground service
-   while open and WorkManager for scheduled RSS refresh. Leave
-   `frontend/public/3dmodel/*.blend` and `*.glb` (38 MB, unreferenced) out of the
-   bundle.
-7. Snapshot export on desktop and first-run download and import on Android.
+6. Tauri app: desktop done, Android in progress.
+   - `app/src-tauri/src/server.rs` starts `thesis_server::run` in-process on a free
+     `127.0.0.1` port with the `embeddings` feature and without `llm`; the phone
+     profile on Android. Data in the app data directory, caches in the app cache
+     directory, `CORS_ORIGINS` set to the app origins.
+   - Every page gets `window.thesisApiUrl`. The window opens on the bundled splash
+     page and moves to the frontend once the server accepts connections. On exit
+     the app stops the server and waits up to 10 s for its jobs.
+   - `app/scripts/build-frontend` builds the static export into `app/dist` and
+     leaves out `frontend/public/3dmodel/*.blend` and `*.glb` (38 MB, unreferenced).
+   - The Android library builds for `aarch64-linux-android` (NDK 27.2); `fastembed`
+     uses rustls so no OpenSSL is cross-built.
+   - Open: WorkManager for scheduled RSS refresh (a one-shot refresh entry point
+     called over JNI from a Kotlin worker; opening the app takes the database over
+     from a running worker) and a foreground service while a refresh runs. Needs
+     the phone attached over `adb` to test.
+7. Snapshot export on desktop and first-run download and import. Done.
+   - `thesis-server snapshot export <file>` writes `VACUUM INTO` a new file.
+     `thesis-server snapshot share [--bind <addr>]` serves one such copy on port
+     8765 under a random 12-hex-digit code, refuses all requests after 20 wrong
+     codes, stops after 30 minutes or Ctrl-C and deletes the copy.
+   - First run (`app/src-tauri/src/first_run.rs`, `app/splash/`): with no database
+     the splash page asks for the share address or starts empty. The download goes
+     to a `.download` file, must pass `quick_check` and have a schema no newer than
+     the app's, and is then renamed into place; an existing database is never
+     replaced.
+   - The MiniLM model is not in the snapshot; the server downloads it (87 MB) into
+     the data directory in the background on its first start.
 
 ## Risks
 

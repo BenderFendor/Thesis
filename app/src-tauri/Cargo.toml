@@ -16,9 +16,23 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+default = ["embeddings"]
+# Semantic search with the local MiniLM model (ONNX Runtime, downloaded at build time).
+embeddings = ["thesis-server/local-embeddings"]
+# Remote LLM features; they need an API key, so the app leaves them out by default.
+llm = ["thesis-server/llm"]
+
 [dependencies]
 tauri = { version = "2.13", features = [] }
 serde_json = "1"
+thesis-server = { path = "../../backend/crates/thesis-server", default-features = false }
+tokio = { version = "1", features = ["sync"] }
+
+# The backend's vendored crates (backend/vendor/README.md); this workspace must patch the
+# same versions.
+[patch.crates-io]
+sqlx-sqlite = { path = "../../backend/vendor/sqlx-sqlite" }
 
 [profile.release]
 lto = true

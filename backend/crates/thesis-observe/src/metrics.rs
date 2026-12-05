@@ -154,7 +154,7 @@ fn round_percent(value: f64) -> f64 {
 }
 
 fn read_cpu_counters() -> Option<CpuCounters> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let stat = fs::read_to_string("/proc/stat").ok()?;
         let cpu_line = stat.lines().find(|line| line.starts_with("cpu "))?;
@@ -184,7 +184,7 @@ fn read_cpu_counters() -> Option<CpuCounters> {
             logical_cpu_count: logical_cpu_count_from_stat(&stat),
         })
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }
@@ -198,16 +198,16 @@ fn parse_process_ticks(stat: &str) -> Option<u64> {
     Some(user.saturating_add(system))
 }
 
+/// From `/proc/stat` where it is readable (Android apps may not read it), otherwise what
+/// the standard library reports.
 fn logical_cpu_count() -> Option<usize> {
-    #[cfg(target_os = "linux")]
-    {
-        let contents = fs::read_to_string("/proc/stat").ok()?;
-        logical_cpu_count_from_stat(&contents)
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        std::thread::available_parallelism().ok().map(usize::from)
-    }
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let from_proc = fs::read_to_string("/proc/stat")
+        .ok()
+        .and_then(|contents| logical_cpu_count_from_stat(&contents));
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let from_proc = None;
+    from_proc.or_else(|| std::thread::available_parallelism().ok().map(usize::from))
 }
 
 fn logical_cpu_count_from_stat(stat: &str) -> Option<usize> {
@@ -222,7 +222,7 @@ fn logical_cpu_count_from_stat(stat: &str) -> Option<usize> {
 }
 
 fn physical_cpu_count() -> Option<usize> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let contents = fs::read_to_string("/proc/cpuinfo").ok()?;
         let mut identifiers = BTreeSet::new();
@@ -245,14 +245,14 @@ fn physical_cpu_count() -> Option<usize> {
         }
         (!identifiers.is_empty()).then_some(identifiers.len())
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }
 }
 
 fn process_status() -> ProcessStatus {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let Ok(contents) = fs::read_to_string("/proc/self/status") else {
             return ProcessStatus::default();
@@ -275,14 +275,14 @@ fn process_status() -> ProcessStatus {
         }
         status
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         ProcessStatus::default()
     }
 }
 
 fn process_io() -> (Option<u64>, Option<u64>) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let Ok(contents) = fs::read_to_string("/proc/self/io") else {
             return (None, None);
@@ -298,27 +298,27 @@ fn process_io() -> (Option<u64>, Option<u64>) {
         }
         (read, written)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         (None, None)
     }
 }
 
 fn open_file_descriptor_count() -> Option<usize> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         fs::read_dir("/proc/self/fd")
             .ok()
             .map(|entries| entries.filter_map(Result::ok).count().saturating_sub(1))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }
 }
 
 fn memory_info() -> (Option<u64>, Option<u64>) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let Ok(contents) = fs::read_to_string("/proc/meminfo") else {
             return (None, None);
@@ -328,7 +328,7 @@ fn memory_info() -> (Option<u64>, Option<u64>) {
             meminfo_value(&contents, "MemAvailable"),
         )
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         (None, None)
     }
@@ -358,7 +358,7 @@ fn memory_used_percent(total: Option<u64>, available: Option<u64>) -> Option<f64
 }
 
 fn swap_info() -> (Option<u64>, Option<f64>) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let Ok(contents) = fs::read_to_string("/proc/meminfo") else {
             return (None, None);
@@ -378,14 +378,14 @@ fn swap_info() -> (Option<u64>, Option<f64>) {
             _ => (None, None),
         }
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         (None, None)
     }
 }
 
 fn load_average() -> Option<Vec<f64>> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let contents = fs::read_to_string("/proc/loadavg").ok()?;
         let mut values = contents.split_whitespace().take(3).map(str::parse::<f64>);
@@ -395,7 +395,7 @@ fn load_average() -> Option<Vec<f64>> {
             values.next()?.ok()?,
         ])
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }
@@ -422,7 +422,7 @@ fn disk_usage() -> Option<(u64, u64, u64, f64)> {
     Some((total, used, free, percent))
 }
 fn disk_io() -> Option<(u64, u64, u64, u64)> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         if !Path::new("/sys/class/block").is_dir() {
             return None;
@@ -459,14 +459,14 @@ fn disk_io() -> Option<(u64, u64, u64, u64)> {
         }
         found.then_some(total)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }
 }
 
 fn network_io() -> Option<(u64, u64, u64, u64)> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let contents = fs::read_to_string("/proc/net/dev").ok()?;
         let mut total = (0_u64, 0_u64, 0_u64, 0_u64);
@@ -498,7 +498,7 @@ fn network_io() -> Option<(u64, u64, u64, u64)> {
         }
         found.then_some(total)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }

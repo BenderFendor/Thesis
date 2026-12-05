@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Build the static frontend and assemble the app's bundled pages in app/dist:
+# the export (frontend/out) plus the splash page in dist/splash. Tauri runs this before
+# `tauri build` and `tauri dev` (tauri.conf.json).
+#
+# The Blender sources and GLB models in frontend/public/3dmodel are not referenced by any
+# page, so they stay out of the app.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+dist="$ROOT/app/dist"
+
+npm --prefix "$ROOT/frontend" run --silent build:app
+rm -rf -- "$dist"
+cp -a "$ROOT/frontend/out" "$dist"
+find "$dist/3dmodel" -type f \( -name '*.blend' -o -name '*.blend1' -o -name '*.glb' \) -delete
+mkdir -p "$dist/splash"
+# The page only; tsconfig.json and globals.d.ts exist for the type check.
+cp -a "$ROOT/app/splash/index.html" "$ROOT/app/splash/splash.css" "$ROOT/app/splash/splash.js" "$dist/splash/"
+printf 'Bundled pages: %s (%s)\n' "$dist" "$(du -sh "$dist" | cut -f1)" >&2

@@ -35,6 +35,7 @@ mod research_documents;
 mod review;
 mod schema;
 mod search_index;
+mod snapshot;
 mod source_ratings;
 mod spine;
 mod verification_cache;
@@ -119,6 +120,7 @@ pub use review::{
 };
 pub use schema::{MigrationError, MigrationReport, MigrationSource, SchemaReadinessError};
 pub use search_index::{SearchIndexArticle, SearchIndexArticleWithRevision};
+pub use snapshot::{inspect_snapshot, newest_migration, SnapshotSummary};
 pub use source_ratings::SourceRatingWrite;
 pub use spine::{stable_hash, SpineDocument, SpineStatement, StatementObject, StatementOutcome};
 /// The SQLx version whose types (`Error`, `types::Json`) appear in this crate's API.

@@ -1,9 +1,39 @@
-//! `thesis-server [migrate | --openapi]`: serve until Ctrl-C or SIGTERM, apply the migrations,
-//! or print the OpenAPI contract. Settings come from the environment and `backend/.env`.
+//! `thesis-server [migrate | --openapi | snapshot export <file> | snapshot share [--bind <addr>]]`:
+//! serve until Ctrl-C or SIGTERM, apply the migrations, print the OpenAPI contract, write a
+//! snapshot of the database to a file, or serve a snapshot for the Android app to download
+//! (`thesis_server::snapshot`). Settings come from the environment and `backend/.env`.
 
 use std::env;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::Path;
 
+use thesis_server::snapshot::{self, SHARE_PORT};
 use thesis_server::{RuntimeConfig, ServerError};
+
+const USAGE: &str = "usage: thesis-server snapshot export <file> | snapshot share [--bind <addr>]";
+
+async fn snapshot_command(arguments: &[String]) -> Result<(), ServerError> {
+    let config = RuntimeConfig::from_env()?;
+    match arguments {
+        [command, file] if command == "export" => {
+            let summary = snapshot::export(&config, Path::new(file)).await?;
+            println!(
+                "wrote {file}: {} articles, schema {}",
+                summary.articles, summary.latest_migration
+            );
+            Ok(())
+        }
+        [command, rest @ ..] if command == "share" => {
+            let bind = match rest {
+                [] => SocketAddr::from((Ipv4Addr::UNSPECIFIED, SHARE_PORT)),
+                [flag, address] if flag == "--bind" => address.parse()?,
+                _ => return Err(USAGE.into()),
+            };
+            snapshot::share(&config, &thesis_server::data_dir(), bind, shutdown_signal()).await
+        }
+        _ => Err(USAGE.into()),
+    }
+}
 
 #[tokio::main]
 async fn main() -> Result<(), ServerError> {
@@ -24,6 +54,13 @@ async fn main() -> Result<(), ServerError> {
             report.source, report.latest_version
         );
         return Ok(());
+    }
+
+    if arguments
+        .first()
+        .is_some_and(|argument| argument == "snapshot")
+    {
+        return snapshot_command(&arguments[1..]).await;
     }
 
     let log_level = thesis_server::init_logging();

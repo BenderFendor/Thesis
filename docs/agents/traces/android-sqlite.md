@@ -26,7 +26,34 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
 - Phase 5 (frontend for the app) done; see the plan. Checked in Chrome against the
   SQLite server with the static export: the map fits the world at 412x915
   (mobile) and selecting France opens its panel; the Globe/Map switch sits below
-  the page banner at 412 and 930 px and centred at 1440 px. Next: phase 6.
+  the page banner at 412 and 930 px and centred at 1440 px.
+- Phase 6 desktop done: the app runs `thesis_server::run` in-process
+  (`app/src-tauri/src/server.rs`) on a free loopback port, injects
+  `window.thesisApiUrl` and serves the static export from `app/dist`. Checked with
+  `WebKitWebDriver` in a headless Sway session (`app/README.md`): first run with a
+  snapshot (progress 34/71/99/100 %, server up in about 1 s, 16,638 articles shown,
+  images load), wrong code (404 shown, form usable, no database left), start
+  empty (0 articles), relaunch (straight to the frontend). Closing the window
+  records the running `rss_refresh` as failed and retryable ("cancelled by
+  shutdown") and the database passes `quick_check`.
+- Phase 7 done: `thesis-server snapshot export <file>` and `snapshot share`
+  (`thesis-server/src/snapshot.rs`, `VACUUM INTO` in `thesis-db/src/snapshot.rs`).
+  The 111 MB local database exports to 100 MB in under 1 s. The first-run splash
+  (`app/src-tauri/src/first_run.rs`) downloads, checks (`quick_check`, schema not
+  newer than the app) and installs it. Test:
+  `snapshot::tests::a_shared_snapshot_installs_once_with_its_code`.
+- Android: `fastembed` now uses rustls without image models, so OpenSSL is no
+  longer cross-built (it failed in `openssl-sys`); the backend lock lost 81
+  packages and gained none.
+- Splash page: linted (both Oxlint configs) and type-checked by
+  `npm --prefix frontend run lint`. `no-underscore-dangle` allows `__TAURI__` in
+  `app/splash` only: Tauri fixes that global's name. `thesis-observe` now reads
+  `/proc` on Android too (it was dead code there; 7 warnings).
+- Checks: `scripts/check-rust` passed; `scripts/self-test` fails only on source
+  line limits (the same 27 earlier files); app Clippy, tests and `cargo fmt` pass.
+- Open in phase 6: WorkManager RSS refresh (one-shot refresh API, JNI export,
+  Kotlin worker, the app taking the database over from a running worker) and the
+  foreground service. Blocked on testing: no phone or emulator is attached.
 - `scripts/self-test` after phase 2: every check passes except source line
   limits. All 30 over-limit files were already over at `9f22347`; none are new
   on this branch. Phase 3 rewrites the over-limit `thesis-db` files (`lib.rs`,
@@ -153,3 +180,8 @@ PostgreSQL copy.
   2026-09-10 stash instead. Git aborted the tracked part but wrote 5 untracked
   files; they were removed after a byte comparison with `stash@{0}^3`, which is
   kept. Copy the file to scratch instead.
+- Driving the app in a headless Sway session with `wtype` or
+  `swaymsg seat - cursor`: the webview never received the input. `WebKitWebDriver`
+  with `TAURI_WEBVIEW_AUTOMATION=true` works.
+- `kill $(pgrep -f 'target/debug/scoop-app')` killed the shell again (exit 144);
+  `pgrep -x scoop-app` matches the process name only.

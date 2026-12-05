@@ -127,6 +127,24 @@
       "env": {
         "node": true
       }
+    },
+    {
+      "files": [
+        "**/app/splash/*.js"
+      ],
+      "env": {
+        "browser": true
+      },
+      "rules": {
+        "no-underscore-dangle": [
+          "error",
+          {
+            "allow": [
+              "__TAURI__"
+            ]
+          }
+        ]
+      }
     }
   ]
 }

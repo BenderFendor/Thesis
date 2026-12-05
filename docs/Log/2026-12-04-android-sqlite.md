@@ -1,4 +1,4 @@
-# 2026-12-04: Android app and SQLite backend, phases 1 to 5
+# 2026-12-04: Android app and SQLite backend, phases 1 to 7
 
 Plan: `docs/plans/android/00-plan.md`. Branch: `android-sqlite`.
 
@@ -55,3 +55,16 @@ source debug page now take their entity from a query parameter, for example
 `/wiki/source?name=Reuters`; the web build redirects the earlier path-style URLs.
 The globe view has a Globe/Map switch. The map is a flat SVG world map with the
 globe's coverage colours and a country picker; it needs no WebGL.
+
+Phase 6 (desktop): the app runs the server inside its own process on a free
+loopback port and shows the bundled static frontend; nothing else needs to run.
+The database and model live in the app data directory, caches in the app cache
+directory. Closing the window stops the server and its jobs. The Android build no
+longer needs OpenSSL: local semantic search downloads its model over rustls.
+The Android background refresh is not written yet.
+
+Phase 7: `thesis-server snapshot share` serves a compact copy of the desktop
+database on the local network under a one-time code for up to 30 minutes, and
+`thesis-server snapshot export <file>` writes it to a file. On first run the app
+asks for the address the share prints, or starts empty. It checks the download
+before installing it and never replaces an existing database.

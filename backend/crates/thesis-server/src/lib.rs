@@ -47,12 +47,14 @@ mod runtime_debug;
 mod semantic_search;
 mod semaxis_scorer;
 mod serve;
+pub mod snapshot;
 mod wiki_index_job;
 mod wikidata_api;
 mod wikidata_job;
 mod wiring;
 
 pub use config::{DatabaseUrl, RuntimeConfig, RuntimeConfigError};
+pub use embedder::data_dir;
 pub use logging::LogLevelController;
 pub use profile::{Profile, ProfileName};
 

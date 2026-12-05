@@ -21,7 +21,7 @@ pub(crate) const MODEL_NAME: &str = "all-MiniLM-L6-v2";
 
 /// Where model files and other durable state live: `SCOOP_DATA_DIR`, else
 /// `~/.local/share/scoop`. Never the temp directory, which is wiped.
-pub(crate) fn data_dir() -> PathBuf {
+pub fn data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("SCOOP_DATA_DIR").filter(|dir| !dir.is_empty()) {
         return PathBuf::from(dir);
     }

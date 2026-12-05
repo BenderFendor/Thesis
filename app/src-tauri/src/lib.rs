@@ -1,24 +1,43 @@
-//! Scoop app shell for desktop and Android.
+//! Scoop app for desktop and Android.
 //!
-//! The main window opens on the bundled splash page (`app/splash`), waits until
-//! the app server accepts connections, then navigates to it. The server address
-//! is `THESIS_APP_URL` at build time; the default is the frontend that
-//! `./runlocal.sh` starts. Phase 4 of `docs/plans/android/00-plan.md` replaces
-//! the wait for an external server with the in-process server.
+//! The app runs the Scoop server in-process (`server.rs`) on a loopback port chosen at launch
+//! and opens the main window on the bundled splash page. Every page gets the server's address
+//! as `window.thesisApiUrl` before its scripts run. On first run, with no database yet, the
+//! splash page offers to download a desktop snapshot or to start empty (`first_run.rs`).
+//! Once the server accepts connections the window opens the bundled frontend.
+
+mod first_run;
+mod server;
 
 use std::net::{SocketAddr, TcpStream};
+use std::sync::mpsc;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{Manager, Url, WebviewWindow};
+use tauri::{App, AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder};
 
-const DEFAULT_APP_URL: &str = "http://127.0.0.1:3000/";
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 const RETRY_DELAY: Duration = Duration::from_millis(500);
+/// How long the app waits on exit for the server to drain requests and stop its jobs.
+const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The address the main window opens once it accepts connections.
-fn app_url() -> Result<Url, String> {
-    let raw = option_env!("THESIS_APP_URL").unwrap_or(DEFAULT_APP_URL);
-    Url::parse(raw).map_err(|error| format!("THESIS_APP_URL `{raw}` is not a URL: {error}"))
+/// Where the app is in starting its server.
+enum Phase {
+    /// No database yet: the splash page asks how to start.
+    FirstRun,
+    /// A snapshot is downloading.
+    Installing,
+    Running {
+        server: server::Server,
+        stopped: mpsc::Receiver<()>,
+    },
+}
+
+struct AppState {
+    directories: server::Directories,
+    address: SocketAddr,
+    window: WebviewWindow,
+    phase: Mutex<Phase>,
 }
 
 /// Replace the splash page status line; ignored until the page has loaded.
@@ -27,46 +46,109 @@ fn show_status(window: &WebviewWindow, text: &str) {
     let _ = window.eval(format!("window.setStatus && window.setStatus({literal})"));
 }
 
-fn reachable(addresses: &[SocketAddr]) -> bool {
-    addresses
-        .iter()
-        .any(|address| TcpStream::connect_timeout(address, CONNECT_TIMEOUT).is_ok())
-}
-
-/// Wait for the server, then point the window at it. Runs on its own thread.
-fn open_when_ready(window: &WebviewWindow, target: &Url) {
-    let addresses = match target.socket_addrs(|| None) {
-        Ok(addresses) => addresses,
-        Err(error) => {
-            show_status(window, &format!("Cannot resolve {target}: {error}"));
-            return;
-        }
-    };
+/// Wait until the server accepts connections, then open the frontend. Runs on its own
+/// thread. The server binds its port only after migrating and loading its cache, so an open
+/// port means it is ready.
+fn open_when_ready(window: &WebviewWindow, address: SocketAddr) {
     let started = Instant::now();
-    while !reachable(&addresses) {
+    while TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).is_err() {
         let waited = started.elapsed().as_secs();
-        show_status(window, &format!("Waiting for {target} ({waited} s)"));
+        show_status(window, &format!("Starting the news server ({waited} s)"));
         std::thread::sleep(RETRY_DELAY);
     }
-    if let Err(error) = window.navigate(target.clone()) {
-        show_status(window, &format!("Could not open {target}: {error}"));
+    let opened = window
+        .url()
+        .map_err(|error| error.to_string())
+        .and_then(|splash| splash.join("/").map_err(|error| error.to_string()))
+        .and_then(|home| window.navigate(home).map_err(|error| error.to_string()));
+    if let Err(error) = opened {
+        show_status(window, &format!("Could not open the app: {error}"));
+    }
+}
+
+/// Start the server and open the frontend once it is ready.
+fn launch(state: &AppState) -> Result<Phase, String> {
+    let (stopped_sender, stopped) = mpsc::channel();
+    let window = state.window.clone();
+    let server = server::start(&state.directories, state.address, move |result| {
+        // A server that stops on its own leaves the splash page waiting; say why.
+        if let Err(error) = result {
+            show_status(&window, &format!("The news server stopped: {error}"));
+        }
+        let _ = stopped_sender.send(());
+    })?;
+    let window = state.window.clone();
+    let address = state.address;
+    std::thread::spawn(move || open_when_ready(&window, address));
+    Ok(Phase::Running { server, stopped })
+}
+
+fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    let window_config = app
+        .config()
+        .app
+        .windows
+        .first()
+        .ok_or("tauri.conf.json defines no window")?
+        .clone();
+    let directories = server::Directories {
+        data: app.path().app_data_dir()?,
+        cache: app.path().app_cache_dir()?,
+    };
+    directories.prepare()?;
+    let address = server::free_address()?;
+    let api_url = serde_json::Value::String(format!("http://{address}")).to_string();
+    let window = WebviewWindowBuilder::from_config(app.handle(), &window_config)?
+        .initialization_script(format!("window.thesisApiUrl = {api_url};"))
+        .build()?;
+    let first_run = !directories.database().exists();
+    let state = AppState {
+        directories,
+        address,
+        window,
+        phase: Mutex::new(Phase::FirstRun),
+    };
+    if !first_run {
+        let running = launch(&state)?;
+        *state.phase.lock().map_err(|_| "app state is poisoned")? = running;
+    }
+    app.manage(state);
+    Ok(())
+}
+
+/// Stop the server and give it time to finish its jobs before the process ends.
+fn stop_server(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let Ok(mut phase) = state.phase.lock() else {
+        return;
+    };
+    if let Phase::Running { server, stopped } = &mut *phase {
+        server.stop();
+        let _ = stopped.recv_timeout(STOP_TIMEOUT);
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let result = tauri::Builder::default()
-        .setup(|app| {
-            let window = app
-                .get_webview_window("main")
-                .ok_or("the main window is missing from tauri.conf.json")?;
-            let target = app_url()?;
-            std::thread::spawn(move || open_when_ready(&window, &target));
-            Ok(())
-        })
-        .run(tauri::generate_context!());
-    if let Err(error) = result {
-        eprintln!("Scoop app failed to start: {error}");
-        std::process::exit(1);
+    let app = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            first_run::startup_state,
+            first_run::install_snapshot,
+            first_run::start_empty
+        ])
+        .setup(setup)
+        .build(tauri::generate_context!());
+    match app {
+        Ok(app) => app.run(|handle, event| {
+            if let RunEvent::Exit = event {
+                stop_server(handle);
+            }
+        }),
+        Err(error) => {
+            eprintln!("Scoop app failed to start: {error}");
+            std::process::exit(1);
+        }
     }
 }
