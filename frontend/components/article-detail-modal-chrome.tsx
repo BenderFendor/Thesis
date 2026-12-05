@@ -9,7 +9,7 @@ import type { RefObject } from "react";
 import { formatArticleDate } from "@/lib/date-formatters";
 import { isUsableImage } from "@/lib/article-image";
 import { motion } from "framer-motion";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { ModalHeroSourceLinks, ModalHeroVisual } from "./article-detail-modal-hero-parts";
 
 type ArticleNavigationDirection = "prev" | "next";
@@ -58,7 +58,7 @@ const EMPTY_COUNT = 0,
           size="sm"
           onClick={handleNavigationClick}
           data-direction="prev"
-          className="h-11 w-11 rounded-full border-0 bg-transparent px-0 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-8 md:w-auto md:rounded-md md:border md:border-border/40 md:bg-card/60 md:px-4"
+          className="pointer-events-auto h-11 w-11 rounded-full border-0 bg-black/45 backdrop-blur-md px-0 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-8 md:w-auto md:rounded-md md:border md:border-border/40 md:bg-card/60 md:px-4"
           title="Previous (ArrowLeft)"
           aria-label="Previous article"
         >
@@ -70,7 +70,7 @@ const EMPTY_COUNT = 0,
           size="sm"
           onClick={handleNavigationClick}
           data-direction="next"
-          className="h-11 w-11 rounded-full border-0 bg-transparent px-0 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-8 md:w-auto md:rounded-md md:border md:border-border/40 md:bg-card/60 md:px-4"
+          className="pointer-events-auto h-11 w-11 rounded-full border-0 bg-black/45 backdrop-blur-md px-0 text-xs uppercase tracking-wider text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-8 md:w-auto md:rounded-md md:border md:border-border/40 md:bg-card/60 md:px-4"
           title="Next (ArrowRight)"
           aria-label="Next article"
         >
@@ -93,26 +93,31 @@ const EMPTY_COUNT = 0,
         size="icon"
         onClick={onClose}
         aria-label="Close article"
-        className="h-11 w-11 rounded-full border-0 bg-transparent text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-9 md:w-9 md:rounded-md md:border md:border-border/40 md:bg-card/60"
+        className="pointer-events-auto h-11 w-11 rounded-full border-0 bg-black/45 backdrop-blur-md text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-9 md:w-9 md:rounded-md md:border md:border-border/40 md:bg-card/60"
       >
         <X className="h-4 w-4" />
       </Button>
     </div>
   ),
+  // On phones the controls float over the hero as round buttons, and a thin gold line shows
+  // reading progress; from md up they are a solid bar.
   ModalHeaderControls = ({
     onNavigate,
     onArticleNavigate,
     isExpanded,
     onToggleExpanded,
     onClose,
+    progress,
   }: Readonly<{
     onNavigate?: (direction: ArticleNavigationDirection) => void;
     onArticleNavigate: (direction: ArticleNavigationDirection) => void;
     isExpanded: boolean;
     onToggleExpanded: () => void;
     onClose: () => void;
+    progress: number;
   }>) => (
-    <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/40 bg-background/75 px-2 pb-1 pt-[calc(0.25rem+var(--safe-top))] backdrop-blur-xl md:p-4">
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 bg-gradient-to-b from-black/55 to-transparent px-3 pb-6 pt-[calc(0.5rem+var(--safe-top))] md:pointer-events-auto md:sticky md:border-b md:border-border/40 md:bg-background/75 md:bg-none md:p-4 md:backdrop-blur-xl">
+      <ModalPhoneProgress progress={progress} />
       <ModalArticleNavigation onNavigate={onNavigate} onArticleNavigate={onArticleNavigate} />
       <ModalHeaderExpand isExpanded={isExpanded} onToggleExpanded={onToggleExpanded} />
       <ModalHeaderClose onClose={onClose} />
@@ -122,13 +127,13 @@ const EMPTY_COUNT = 0,
     isExpanded,
     onToggleExpanded,
   }: Readonly<{ isExpanded: boolean; onToggleExpanded: () => void }>) => (
-    <div className="flex flex-1 items-center justify-center">
+    <div className="flex flex-1 items-center justify-center max-md:hidden">
       <Button
         variant="ghost"
         size="icon"
         onClick={onToggleExpanded}
         aria-label={getExpandLabel(isExpanded)}
-        className="h-11 w-11 rounded-full border-0 bg-transparent text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-9 md:w-9 md:rounded-md md:border md:border-border/40 md:bg-card/60"
+        className="pointer-events-auto h-11 w-11 rounded-full border-0 bg-black/45 backdrop-blur-md text-foreground transition-all duration-300 ease-out hover:bg-card active:scale-95 md:h-9 md:w-9 md:rounded-md md:border md:border-border/40 md:bg-card/60"
       >
         <ModalExpandIcon isExpanded={isExpanded} />
       </Button>
@@ -199,7 +204,7 @@ const EMPTY_COUNT = 0,
     );
   },
   ModalHeroContent = (props: ModalHeroDetailsProps) => (
-    <div className="relative flex flex-col justify-end pt-44 md:absolute md:inset-0 md:pt-0">
+    <div className="relative flex min-h-[60dvh] flex-col justify-end pt-24 md:absolute md:inset-0 md:min-h-0 md:pt-0">
       <ModalHeroDetails
         article={props.article}
         isExpanded={props.isExpanded}
@@ -250,7 +255,7 @@ const EMPTY_COUNT = 0,
     onOpenReporterWiki: () => void;
     onClose: () => void;
   }>) => (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground max-md:flex-col max-md:items-start max-md:gap-y-2 max-md:font-mono max-md:text-xs max-md:uppercase max-md:tracking-wider">
       <span className="inline-flex items-center gap-3 max-md:basis-full">
         <ModalHeroSourceLinks
           article={article}
@@ -304,7 +309,7 @@ const EMPTY_COUNT = 0,
         <span className="max-md:hidden">•</span>
         <button
           type="button"
-          className="transition-colors hover:text-primary hover:underline max-md:min-h-11"
+          className="transition-colors hover:text-primary hover:underline max-md:-my-3 max-md:py-3 max-md:text-left max-md:uppercase"
           onClick={handleReporterClick}
           title="Open reporter wiki preview"
         >
@@ -333,6 +338,14 @@ const EMPTY_COUNT = 0,
           Translated from {article.originalLanguage.toUpperCase()}
         </Badge>
       </>
+    );
+  },
+  ModalPhoneProgress = ({ progress }: Readonly<{ progress: number }>) => {
+    const style = useMemo(() => ({ transform: `scaleX(${progress})` }), [progress]);
+    return (
+      <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 md:hidden">
+        <div className="h-full origin-left bg-primary transition-transform duration-150" style={style} />
+      </div>
     );
   },
   ModalProgressRail = ({
@@ -367,7 +380,7 @@ const EMPTY_COUNT = 0,
   }: Readonly<{ summary: string; isExpanded: boolean }>) => (
     <div className={getSummaryClassName(isExpanded)}>
       <p
-        className={`text-foreground/80 leading-relaxed italic ${getSummaryTextClassName(isExpanded)}`}
+        className={`text-foreground/75 leading-normal md:text-foreground/80 md:leading-relaxed md:italic ${getSummaryTextClassName(isExpanded)}`}
       >
         {summary}
       </p>
@@ -447,24 +460,25 @@ const EMPTY_COUNT = 0,
   },
   getModalHeroTitleClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
-      return "mb-4 font-serif text-[2rem] leading-[1.12] text-foreground text-balance md:mb-6 md:text-6xl md:leading-tight";
+      return "mb-5 font-serif text-[2.125rem] leading-[1.08] text-foreground text-balance md:mb-6 md:text-6xl md:leading-tight";
     }
-    return "mb-4 font-serif text-[1.75rem] leading-[1.15] text-foreground text-balance md:mb-6 md:text-4xl md:leading-tight";
+    return "mb-5 font-serif text-[2rem] leading-[1.1] text-foreground text-balance md:mb-6 md:text-4xl md:leading-tight";
   },
   getProgressStyle = (progress: number) => ({
     height: `${Math.max(progress * PROGRESS_MAX, PROGRESS_MINIMUM_HEIGHT)}%`,
   }),
   getSummaryClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
-      return "mb-8 border-l-4 border-primary bg-card/50 px-4 py-3 md:mb-12 md:px-6 md:py-4";
+      return "mb-8 md:mb-12 md:border-l-4 md:border-primary md:bg-card/50 md:px-6 md:py-4";
     }
-    return "mb-6 border-l-4 border-primary bg-card/50 px-4 py-3 md:mb-8 md:px-5 md:py-4";
+    // Phones: a plain lead paragraph, the first thing read after the headline.
+    return "mb-8 md:border-l-4 md:border-primary md:bg-card/50 md:px-5 md:py-4";
   },
   getSummaryTextClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
       return "text-xl md:text-2xl";
     }
-    return "text-[1.0625rem] md:text-lg";
+    return "text-[1.1875rem] md:text-lg";
   };
 
 export { ModalHeaderControls, ModalHero, ModalProgressRail, ModalSummaryQuote };

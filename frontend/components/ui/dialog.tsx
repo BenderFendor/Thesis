@@ -120,6 +120,19 @@ const DialogDescription: React.FC<React.ComponentProps<typeof DialogDescriptionP
     return React.createElement(DialogDescriptionPrimitive, descriptionProps);
   };
 
+/**
+ * Radix's open auto-focus handler for a dialog that should take focus itself instead of its
+ * first button, so a reader or sheet opens without a focus ring on a control. The panel needs
+ * `tabIndex={-1}`.
+ * @param {Event} event Radix's open auto-focus event, dispatched on the panel.
+ */
+const focusOpenedPanel = (event: Readonly<Event>): void => {
+  event.preventDefault();
+  if (event.currentTarget instanceof HTMLElement) {
+    event.currentTarget.focus();
+  }
+};
+
 export {
   Dialog,
   DialogContent,
@@ -127,4 +140,5 @@ export {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  focusOpenedPanel,
 };

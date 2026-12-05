@@ -93,6 +93,7 @@ const ScrollActiveView = (
   <DynamicFeedView
     key={`${props.categoryId}-scroll`}
     articles={props.articles}
+    positionKey={props.categoryId}
     loading={props.loading}
     totalCount={props.totalCount}
     debugMode={props.debugMode}

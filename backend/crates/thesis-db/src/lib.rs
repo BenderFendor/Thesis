@@ -27,6 +27,7 @@ mod news;
 mod news_by_country;
 mod outlet_qids;
 mod ownership_interest;
+mod preferences;
 pub mod proof_corpus_replay;
 mod publications;
 mod reading_queue;

@@ -8,7 +8,7 @@ import { useFavorites } from "@/hooks/use-favorites";
 import { useLikedArticles } from "@/hooks/use-liked-articles";
 import { useScrollPersonalization } from "@/hooks/use-scroll-personalization";
 import { useFeedActionHandlers } from "./feed-action-handlers";
-import { useFeedRankingState } from "./feed-ranking-state";
+import { usePlacedFeedRanking } from "./feed-ranking-state";
 import { useFeedScrollNavigation } from "./feed-scroll";
 
 interface FeedViewProps {
@@ -16,6 +16,8 @@ interface FeedViewProps {
   readonly loading: boolean;
   readonly totalCount?: number;
   readonly debugMode?: boolean;
+  /** Names this feed (its category) so it keeps its own place for the session. */
+  readonly positionKey?: string;
 }
 
 const useFeedViewData = (articles: readonly NewsArticle[]) => {
@@ -107,10 +109,11 @@ const useFeedViewActions = ({
 
 type FeedViewModel = ReturnType<typeof useFeedViewData> &
   ReturnType<typeof useFeedViewModalState> &
-  ReturnType<typeof useFeedRankingState> &
+  ReturnType<typeof usePlacedFeedRanking>["ranking"] &
   ReturnType<typeof useFeedViewActions> & {
     readonly debugMode: boolean;
     readonly loading: boolean;
+    readonly resetOrder: () => void;
     readonly totalCount?: number;
   };
 
@@ -118,14 +121,26 @@ const useFeedViewController = ({
   articles,
   debugMode = false,
   loading,
+  positionKey = "all",
   totalCount,
 }: DeepReadonly<FeedViewProps>): FeedViewModel => {
-  const data = useFeedViewData(articles);
-  const ranking = useFeedRankingState({ rankedArticles: data.rankedArticles });
+  const personalized = useFeedViewData(articles);
+  const placed = usePlacedFeedRanking(personalized.rankedArticles, positionKey);
+  const data = { ...personalized, rankedArticles: placed.rankedArticles };
+  const { ranking } = placed;
   const modal = useFeedViewModalState();
   const actions = useFeedViewActions({ data, modal, ranking });
 
-  return { ...data, ...modal, ...ranking, ...actions, debugMode, loading, totalCount };
+  return {
+    ...data,
+    ...modal,
+    ...ranking,
+    ...actions,
+    debugMode,
+    loading,
+    resetOrder: placed.resetOrder,
+    totalCount,
+  };
 };
 
 export type { FeedViewModel, FeedViewProps };

@@ -1323,3 +1323,25 @@ every timestamp column, enforced by a `CHECK (... GLOB ...)`, and a test that re
 back. Keep PostgreSQL's precision (microseconds): fewer digits creates ties that reorder results.
 For a backend port, diff every route against the old server on copies of the same data; unordered
 queries (no `ORDER BY`) show up as order-only differences and should get one.
+
+# 2026-12-05 — A ranked feed must not reorder what the reader has seen
+
+The phone feed re-ranks whenever its input changes: a refetch of the news index, a like, or a
+favourite (the `isFavorite` callback changes identity). With a fixed scroll offset, a new order
+puts a different story under the reader's thumb, which reads as the feed jumping or resetting.
+`components/feed-position.ts` keeps every story already reached in place and lets the ranking
+order only the stories after them; the reached order and current story are kept per category in
+`sessionStorage`, so the feed reopens on the same story after a tab switch. Any change to that
+order must also reset the active story (`startOver`): the ranking follows the active story's id,
+and when a refresh moved it to the end the feed rendered all ~2,000 stories up to it and froze.
+
+# 2026-12-05 — Reader type on phones, measured
+
+At 411 CSS px, Outfit 16 px with 20 px gutters gave 48 characters a line; Outfit's x-height is
+0.48 em (Times 0.46, Arial 0.54, measured with canvas `measureText`). Adobe's MobileHCI 2023
+study found mobile readers set type about 10 % larger than the desktop baseline (Times 17 px), so
+the phone body is now 17.5 px (Times-equivalent 18.7 px) on a 1.6 line height: about 47
+characters per full line, inside the 45 to 75 range (Bringhurst, Baymard; Dyson 2004 found about
+55 best for comprehension). Measure characters per line on rendered full lines, not on one
+paragraph, whose short last line skews the mean.
+

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { DeepReadonly } from "@/lib/deep-readonly";
+import { FeedHoldRefresh } from "./feed-hold-refresh";
 import { RankingPanel } from "./feed-ranking-panel";
 import { FeedEmptyState, FeedLoadingState, FeedResults } from "./feed-rendering";
 import type { FeedViewModel } from "./feed-view-controller";
@@ -48,6 +49,7 @@ interface FeedViewContentModel {
   readonly topicsLoaded: FeedViewModel["topicsLoaded"];
   readonly totalCount?: FeedViewModel["totalCount"];
   readonly loading: FeedViewModel["loading"];
+  readonly resetOrder: FeedViewModel["resetOrder"];
 }
 
 interface FeedViewContentProps {
@@ -138,6 +140,7 @@ const FeedReadyView = (props: DeepReadonly<FeedViewContentProps>) => {
     <div className="relative flex-1 h-full min-h-0 w-full overflow-hidden bg-background">
       <FeedRankingOverlay model={model} />
       <FeedResultList model={model} />
+      <FeedHoldRefresh containerRef={model.containerRef} resetOrder={model.resetOrder} />
       <FeedArticleModal model={model} />
     </div>
   );

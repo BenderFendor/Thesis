@@ -1,54 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
 import { SourceResearchPanel } from "@/components/source-research-panel";
+import { JsonResponse } from "@/test-utils/json-response";
 import { renderWithQueryClient } from "@/test-utils/render-with-query-client";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-
-type ResponseBytes = Uint8Array<ArrayBuffer>;
-
-class ErrorResponse implements Response {
-  readonly body = new ReadableStream<ResponseBytes>();
-  readonly bodyUsed = false;
-  readonly headers = new Headers();
-  readonly ok = false;
-  readonly redirected = false;
-  readonly status: number;
-  readonly statusText = "";
-  readonly type: ResponseType = "default";
-  readonly url = "";
-
-  constructor(status: number) {
-    this.status = status;
-  }
-
-  arrayBuffer(): Promise<ArrayBuffer> {
-    return Promise.resolve(new ArrayBuffer(EMPTY_BYTE_LENGTH));
-  }
-
-  blob(): Promise<Blob> {
-    return Promise.resolve(new Blob());
-  }
-
-  bytes(): Promise<ResponseBytes> {
-    return Promise.resolve(new Uint8Array<ArrayBuffer>(new ArrayBuffer(EMPTY_BYTE_LENGTH)));
-  }
-
-  clone(): Response {
-    return new ErrorResponse(this.status);
-  }
-
-  formData(): Promise<FormData> {
-    return Promise.resolve(new FormData());
-  }
-
-  json(): Promise<Record<string, never>> {
-    return Promise.resolve({});
-  }
-
-  text(): Promise<string> {
-    return Promise.resolve("");
-  }
-}
 
 interface FetchRestore {
   readonly previousFetch: typeof fetch;
@@ -56,11 +11,10 @@ interface FetchRestore {
 }
 
 const CACHE_MISS_STATUS = 404,
-  EMPTY_BYTE_LENGTH = 0,
   SERVICE_UNAVAILABLE_STATUS = 503,
   installErrorResponse = (status: number): FetchRestore => {
     const previousFetch = globalThis.fetch;
-    globalThis.fetch = () => Promise.resolve(new ErrorResponse(status));
+    globalThis.fetch = () => Promise.resolve(new JsonResponse({}, status));
     return {
       previousFetch,
       restore: () => {

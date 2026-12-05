@@ -121,7 +121,7 @@ const MobileHeader = ({ header }: Readonly<{ header: HeaderBarProps }>): ReactEl
     setOpen(true);
   }, []);
   return (
-    <header className={cn("z-40 flex h-14 items-center justify-between pl-5 pr-2 md:hidden", surfaceClass(IMMERSIVE_VIEWS.has(header.currentView)))}>
+    <header className={cn("z-40 flex h-[4.25rem] items-center justify-between pl-5 pr-2 pt-3 md:hidden", surfaceClass(IMMERSIVE_VIEWS.has(header.currentView)))}>
       <h1 className="font-serif text-[1.75rem] leading-none text-foreground">{VIEW_TITLES[header.currentView]}</h1>
       <FilterButton header={header} onClick={handleOpen} />
       <FilterSheet header={header} onOpenChange={setOpen} open={open} />

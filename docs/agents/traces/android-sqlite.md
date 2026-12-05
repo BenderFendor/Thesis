@@ -64,6 +64,19 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   reopened app hung on the splash (fixed in `first_run::startup_state`); `hf-hub`
   panicked for lack of `HOME` (fixed in `MainActivity.kt`). Both checked after
   reinstall: relaunch opens the Feed, no panic in logcat.
+- Mobile UI phase 3 (reader), first pass `09e9228`: full-screen reader and story
+  viewer, Back closes overlays (`hooks/use-back-to-close.ts`).
+- Mobile UI phase 3, second pass: feed keeps its place (`components/feed-position.ts`),
+  hold-to-refresh (`components/feed-hold-refresh*.ts*`), favourite sources in the
+  database (`thesis-api/src/preferences.rs`, `lib/favorite-sources-sync.ts`), immersive
+  reader on phones. Evidence: Chrome 411x882 - Back after opening story 6 keeps story 6
+  (scrollTop 4110 before and after); Feed -> Browse -> Feed reopens on the same story;
+  a full pull held 3 s refreshes, 4 seen stories move to the end, 60 sections render;
+  reader body 17.5/28 px, 46.7 characters per full line, no horizontal overflow.
+  Failed first: the refresh froze the page (ranking followed the old active story to
+  the end, rendering ~2,000 sections); fixed with `startOver` and a regression test.
+  Desktop favourites came from Firefox local storage for `localhost:3000` (15 ids);
+  desktop likes and bookmarks are empty in both the PostgreSQL and SQLite data.
 - Open in phase 6: WorkManager RSS refresh (one-shot refresh API, JNI export,
   Kotlin worker, the app taking the database over from a running worker) and the
   foreground service. Blocked on testing: no phone or emulator is attached.

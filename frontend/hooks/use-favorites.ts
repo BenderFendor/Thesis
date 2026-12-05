@@ -1,13 +1,13 @@
 "use client";
 
+import { saveFavorites, syncFavoritesOnce } from "@/lib/favorite-sources-sync";
 import {
   STORAGE_KEYS,
   createStorageSchema,
   getStorageSnapshot,
-  saveToStorage,
   subscribeToStorageKey,
 } from "@/lib/storage";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 const EMPTY_FAVORITE_IDS: string[] = [],
@@ -19,7 +19,7 @@ const EMPTY_FAVORITE_IDS: string[] = [],
     } else {
       updated.add(sourceId);
     }
-    saveToStorage(STORAGE_KEYS.FAVORITE_SOURCES, [...updated]);
+    saveFavorites([...updated]);
   },
   updateMultipleFavorites = (
     favoriteIds: readonly string[],
@@ -34,11 +34,14 @@ const EMPTY_FAVORITE_IDS: string[] = [],
         updated.delete(id);
       }
     });
-    saveToStorage(STORAGE_KEYS.FAVORITE_SOURCES, [...updated]);
+    saveFavorites([...updated]);
   },
   useFavorites = () => {
+    useEffect(() => {
+      void syncFavoritesOnce();
+    }, []);
     const clearFavorites = useCallback(() => {
-        saveToStorage(STORAGE_KEYS.FAVORITE_SOURCES, []);
+        saveFavorites([]);
       }, []),
       favoriteIds = useSyncExternalStore(
         (onChange) => subscribeToStorageKey(STORAGE_KEYS.FAVORITE_SOURCES, onChange),

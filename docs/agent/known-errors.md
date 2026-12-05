@@ -1105,3 +1105,12 @@ Seen 2026-12-05 (Next 16, Turbopack dev): a variable added to `:root` in
 were generated; touching the file did not help. Check the served stylesheet with
 `fetch(document.querySelector('link[rel=stylesheet]').href)` before debugging CSS.
 Fix: stop `next dev`, remove `frontend/.next/dev/cache/turbopack`, start it again.
+
+## Dev feed empty after restarting `thesis-server`
+
+Seen 2026-12-05: the frontend on `localhost:3100` showed "No coverage found" and the
+console listed CORS errors for every API call. The restarted server lacked the old process's
+`CORS_ORIGINS`. Start the dev API with
+`CORS_ORIGINS=http://localhost:3100,http://127.0.0.1:3100`; read `/proc/<pid>/environ`
+before killing a dev server to keep its settings.
+

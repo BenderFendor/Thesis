@@ -36,6 +36,7 @@ mod news_cache_tests;
 pub mod news_research;
 /// Schema-hidden process resource-observability endpoints.
 pub mod observability;
+mod preferences;
 pub mod profile_path;
 mod profiling;
 pub use profiling::ProfilingState;
@@ -623,6 +624,10 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
             "/api/liked/{article_id}",
             get(library::get_liked_article).delete(library::delete_liked_article),
         )
+        .route(
+            "/api/preferences/favorite-sources",
+            get(preferences::get_favorite_sources).put(preferences::put_favorite_sources),
+        )
         .route("/news/ranked", post(ranking::post_ranked_articles))
         .route("/compare/articles", post(comparison::post_compare_articles))
         .merge(wiki::router_with_indexing(sidecars.wiki))
@@ -833,6 +838,8 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         highlights::update_highlight,
         highlights::delete_highlight,
         library::list_bookmarks,
+        preferences::get_favorite_sources,
+        preferences::put_favorite_sources,
         library::create_bookmark,
         library::get_bookmark,
         library::update_bookmark,
@@ -975,6 +982,8 @@ pub fn router_with_sidecars(database: Database, mut sidecars: RouterSidecars) ->
         highlights::UpdateHighlightRequest,
         highlights::HighlightResponse,
         library::BookmarkCreateRequest,
+        preferences::FavoriteSources,
+        preferences::FavoriteSourcesUpdate,
         library::BookmarkEntry,
         library::BookmarkListResponse,
         library::LikedEntry,

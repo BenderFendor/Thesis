@@ -122,6 +122,13 @@ const EMPTY_COUNT = 0,
       );
     }
   },
+  /**
+   * Text reduced for comparison: lowercase, single spaces, no trailing ellipsis.
+   * @param {string | undefined} text The text.
+   * @returns {string} The comparable form.
+   */
+  comparableText = (text: string | undefined): string =>
+    (text ?? "").toLowerCase().replaceAll(/\s+/gu, " ").trim().replace(/(?:\.\.\.|…)$/u, "").trim(),
   getArticleHost = (url?: string): string | undefined => {
     if (url === undefined || !isExtractableUrl(url)) {
       return void 0;
@@ -184,9 +191,10 @@ const EMPTY_COUNT = 0,
   },
   getModalReaderTitleClassName = (isExpanded: boolean): string => {
     if (isExpanded) {
-      return "mb-6 font-bold font-serif text-3xl text-foreground";
+      return "mb-6 font-bold font-serif text-3xl text-foreground max-md:sr-only";
     }
-    return "mb-6 font-bold font-serif text-xl text-foreground";
+    // Phones: the body follows the lead paragraph directly; the heading stays for screen readers.
+    return "mb-6 font-bold font-serif text-xl text-foreground max-md:sr-only";
   },
   getOfflineSyncStatus = (): ModalHighlightSyncStatus => {
     if (globalThis.navigator.onLine) {
@@ -340,10 +348,12 @@ const EMPTY_COUNT = 0,
     content: string | undefined,
     fullArticleText: string | undefined,
   ) => {
-    const contentText = (content ?? "").trim(),
-      fullText = (fullArticleText ?? "").trim(),
-      summaryText = (summary ?? "").trim();
-    return Boolean(summaryText && summaryText !== fullText && summaryText !== contentText);
+    const summaryText = comparableText(summary);
+    if (summaryText === "") {
+      return false;
+    }
+    // Feeds often use the first paragraph as the summary; showing it twice reads as clutter.
+    return ![content, fullArticleText].some((text) => comparableText(text).startsWith(summaryText));
   },
   syncCreatedHighlight = async (
     item: Readonly<LocalHighlight>,

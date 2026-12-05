@@ -37,7 +37,7 @@ const ModalHeroSourceLinks = ({
       <button
         type="button"
         onClick={handleSourceClick}
-        className="font-medium transition-colors hover:text-primary hover:underline max-md:min-h-11"
+        className="font-medium transition-colors hover:text-primary hover:underline max-md:-my-3 max-md:py-3 max-md:uppercase max-md:text-primary"
       >
         {article.source}
       </button>
@@ -57,9 +57,9 @@ const ModalHeroVisual = ({ image }: Readonly<{ image: string | undefined }>) => 
         alt=""
         fill
         sizes="100vw"
-        className="h-full w-full object-cover opacity-70"
+        className="h-full w-full object-cover opacity-90 md:opacity-70"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/55 to-black/10 md:via-background/80 md:to-transparent" />
     </>
   );
 };

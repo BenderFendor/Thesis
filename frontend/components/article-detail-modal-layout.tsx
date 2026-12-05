@@ -5,7 +5,7 @@ import type {
   ArticleDetailDialogColumnsProps,
 } from "../lib/article-detail-modal-types";
 import type { DeepReadonly } from "@/lib/deep-readonly";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, focusOpenedPanel } from "@/components/ui/dialog";
 import { ModalActions, ModalAiCleanNote, ModalTags } from "./article-detail-modal-actions";
 import {
   ModalArticleReader,
@@ -82,7 +82,9 @@ const ArticleDetailDialogBody = ({
       <Dialog open={bodyProps.isOpen} onOpenChange={bodyHandlers.handleDialogOpenChange}>
         <DialogContent
           showCloseButton={false}
-          className={`${getDialogBodyClassName(bodyProps.isExpanded)} gap-0 overflow-hidden border-0 bg-background p-0 shadow-2xl shadow-black/60 md:border md:border-border/50 md:bg-background/95`}
+          onOpenAutoFocus={focusOpenedPanel}
+          tabIndex={-1}
+          className={`${getDialogBodyClassName(bodyProps.isExpanded)} gap-0 overflow-hidden border-0 outline-none bg-background p-0 shadow-2xl shadow-black/60 md:border md:border-border/50 md:bg-background/95`}
         >
           <DialogTitle className="sr-only">{bodyProps.currentArticle.title}</DialogTitle>
           <ArticleDetailDialogOverlays bodyProps={bodyProps} />
@@ -104,8 +106,9 @@ const ArticleDetailDialogBody = ({
   }: Readonly<ArticleDetailDialogChromeProps>) => {
     const bodyHandlers = getBodyHandlers(bodyProps);
     return (
-      <div className="flex h-full flex-col overflow-hidden">
+      <div className="relative flex h-full flex-col overflow-hidden">
         <ModalHeaderControls
+          progress={bodyProps.articleScrollProgress}
           onNavigate={bodyHandlers.handleNavigate}
           onArticleNavigate={onNavigateArticle}
           isExpanded={bodyProps.isExpanded}

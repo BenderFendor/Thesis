@@ -3,6 +3,7 @@
 export type * from "./types";
 export * from "./endpoints-browse";
 export * from "./endpoints-library";
+export * from "./endpoints-preferences";
 export * from "./endpoints-search";
 export * from "./endpoints-research";
 export * from "./endpoints-bylines";

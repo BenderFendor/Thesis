@@ -45,7 +45,11 @@ mobile layout; desktop layouts stay as they are.
 2. Feed: one story per screen with scroll snap, image, source, lean, headline,
    summary, and actions on the image.
 3. Reader: full-screen article view with reading typography, a compact header that
-   hides on scroll, and actions in a bottom bar.
+   hides on scroll, and actions in a bottom bar. Done so far: full-screen reader and
+   story viewer, Back closes overlays, floating round controls over a full-bleed image,
+   17.5 px body at a 1.6 line height, plain lead paragraph, reading-progress line. The
+   Feed keeps its place and refreshes only by a held pull; favourite sources live in
+   the database. Open: actions in a bottom bar.
 4. Browse: single-column cards with the lead story, source and topic grouping.
 5. World: both globes behind a switch, a centred globe and a pull-up stories sheet.
 

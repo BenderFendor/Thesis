@@ -731,6 +731,64 @@
         }
       }
     },
+    "/api/preferences/favorite-sources": {
+      "get": {
+        "tags": [
+          "preferences"
+        ],
+        "operationId": "get_favorite_sources_api_preferences_favorite_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteSources"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "preferences"
+        ],
+        "operationId": "put_favorite_sources_api_preferences_favorite_sources_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteSourcesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteSources"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/queue": {
       "get": {
         "tags": [
@@ -12796,6 +12854,41 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "FavoriteSources": {
+        "type": "object",
+        "description": "The reader's favourite sources.",
+        "required": [
+          "source_ids"
+        ],
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "description": "False until a list has been saved, so a client can offer the list it kept locally."
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Source ids, without duplicates, in the order they were saved."
+          }
+        }
+      },
+      "FavoriteSourcesUpdate": {
+        "type": "object",
+        "description": "A new favourite-source list.",
+        "required": [
+          "source_ids"
+        ],
+        "properties": {
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

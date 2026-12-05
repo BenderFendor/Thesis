@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import type { ReactElement } from "react";
 import { Content, Description, Overlay, Portal, Root, Title } from "@radix-ui/react-dialog";
 
+import { focusOpenedPanel } from "@/components/ui/dialog";
 import { useBackToClose } from "@/hooks/use-back-to-close";
 
 type SheetChildren = Readonly<ReactElement> | readonly Readonly<ReactElement>[];
@@ -29,20 +30,8 @@ const SheetHeading = ({ description, title }: Readonly<SheetTextProps>) => (
   </div>
 );
 
-/**
- * Focus the panel itself when the sheet opens, as native sheets do: no row looks selected
- * and a screen reader starts at the title. Focus stays trapped inside the sheet.
- * @param {Event} event Radix's open auto-focus event, dispatched on the panel.
- */
-const focusPanel = (event: Readonly<Event>): void => {
-  event.preventDefault();
-  if (event.currentTarget instanceof HTMLElement) {
-    event.currentTarget.focus();
-  }
-};
-
 const SheetPanel = ({ children, description, title }: Readonly<SheetPanelProps>) => (
-  <Content onOpenAutoFocus={focusPanel} tabIndex={-1} className="fixed inset-x-0 bottom-0 z-[60] mx-auto flex max-h-[85dvh] max-w-lg flex-col rounded-t-3xl border-t border-white/10 bg-[var(--news-bg-secondary)] pb-[var(--safe-bottom)] shadow-2xl outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom">
+  <Content onOpenAutoFocus={focusOpenedPanel} tabIndex={-1} className="fixed inset-x-0 bottom-0 z-[60] mx-auto flex max-h-[85dvh] max-w-lg flex-col rounded-t-3xl border-t border-white/10 bg-[var(--news-bg-secondary)] pb-[var(--safe-bottom)] shadow-2xl outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom">
     <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20" />
     <SheetHeading description={description} title={title} />
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-1">{children}</div>
