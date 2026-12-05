@@ -50,7 +50,9 @@ mobile layout; desktop layouts stay as they are.
    17.5 px body at a 1.6 line height, no repeated feed summary, reading-progress line. The
    Feed keeps its place and refreshes only by a held pull; favourite sources live in
    the database. Open: actions in a bottom bar.
-4. Browse: single-column cards with the lead story, source and topic grouping.
+4. Browse: source shelves on phones (owner choice 2026-12-05): one sideways row of
+   cards per source, favourites first, "See all" opens two columns. Done for By source;
+   By topic keeps its layout.
 5. World: both globes behind a switch, a centred globe and a pull-up stories sheet.
 
 Each phase is checked in Chrome at 411 x 882 and on the phone, and committed.
