@@ -4,6 +4,7 @@ use thesis_api::debug::{DebugLogLevelProvider, DebugProviderError};
 use tracing_subscriber::{prelude::*, reload, EnvFilter, Registry};
 
 /// Handle to the process log filter; the loopback debug routes read and change the level.
+#[derive(Clone)]
 pub struct LogLevelController {
     handle: reload::Handle<EnvFilter, Registry>,
 }

@@ -13,6 +13,7 @@ use tokio::net::TcpListener;
 use utoipa::OpenApi;
 
 mod alias_job;
+mod background;
 mod byline_job;
 mod catalog;
 mod cluster_job;
@@ -53,6 +54,7 @@ mod wikidata_api;
 mod wikidata_job;
 mod wiring;
 
+pub use background::{refresh_news, JobControl};
 pub use config::{ApiToken, DatabaseUrl, RuntimeConfig, RuntimeConfigError};
 pub use embedder::data_dir;
 pub use logging::LogLevelController;
@@ -132,13 +134,18 @@ pub async fn run(
     if closed > 0 {
         tracing::warn!(closed, "closed job runs left running by a previous process");
     }
-    let mut supervisor = Supervisor::new(database.clone()).limit_runs(profile.job_slots);
+    let mut supervisor = Supervisor::new(database.clone())
+        .limit_runs(profile.job_slots)
+        .gated_by(config.job_control.opened());
     let metrics = supervisor.metrics();
     let streams = cache.sse_registry();
     let search = embedding_job::SearchIndex::new(embedder::LocalEmbedder::start(
         embedder::data_dir().join("models"),
         profile.model_idle_release,
     ));
+    let _refresh_served = config.ingestion_enabled.then(|| {
+        background::serve_refresh(&config.job_control, &cache, &database, &overflow, &metrics)
+    });
     if config.ingestion_enabled {
         spawn_outbound_jobs(
             &mut supervisor,

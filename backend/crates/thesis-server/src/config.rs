@@ -3,6 +3,7 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use crate::background::JobControl;
 use crate::profile::Profile;
 
 const DEFAULT_BIND_ADDRESS: &str = "127.0.0.1:8120";
@@ -77,6 +78,8 @@ pub struct RuntimeConfig {
     /// How much work runs at once (`THESIS_PROFILE`, `THESIS_JOB_SLOTS`).
     pub(crate) profile: Profile,
     pub(crate) api_token: Option<ApiToken>,
+    /// Pauses job runs and serves on-demand refreshes for an embedding app.
+    pub(crate) job_control: JobControl,
 }
 
 impl fmt::Debug for RuntimeConfig {
@@ -90,6 +93,7 @@ impl fmt::Debug for RuntimeConfig {
             .field("ingestion_enabled", &self.ingestion_enabled)
             .field("profile", &self.profile)
             .field("api_token", &self.api_token)
+            .field("job_control", &self.job_control)
             .finish()
     }
 }
@@ -182,7 +186,15 @@ impl RuntimeConfig {
             ),
             profile,
             api_token,
+            job_control: JobControl::default(),
         })
+    }
+
+    /// Let `control` pause this server's job runs and ask it for a refresh.
+    #[must_use]
+    pub fn with_job_control(mut self, control: JobControl) -> Self {
+        self.job_control = control;
+        self
     }
 }
 

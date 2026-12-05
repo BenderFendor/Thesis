@@ -8,6 +8,7 @@
 //! (`first_run.rs`).
 //! Once the server accepts connections the window opens the bundled frontend.
 
+mod background;
 mod first_run;
 mod server;
 
@@ -152,10 +153,21 @@ pub fn run() {
         .setup(setup)
         .build(tauri::generate_context!());
     match app {
-        Ok(app) => app.run(|handle, event| {
-            if let RunEvent::Exit = event {
-                stop_server(handle);
-            }
+        Ok(app) => app.run(|handle, event| match event {
+            RunEvent::Exit => stop_server(handle),
+            // Android: the activity paused (another app, the home screen, the screen off) or
+            // resumed. Jobs wait meanwhile; the WorkManager worker refreshes news.
+            #[cfg(mobile)]
+            RunEvent::WindowEvent {
+                event: tauri::WindowEvent::Suspended,
+                ..
+            } => background::job_control().pause(),
+            #[cfg(mobile)]
+            RunEvent::WindowEvent {
+                event: tauri::WindowEvent::Resumed,
+                ..
+            } => background::job_control().resume(),
+            _ => {}
         }),
         Err(error) => {
             eprintln!("Scoop app failed to start: {error}");

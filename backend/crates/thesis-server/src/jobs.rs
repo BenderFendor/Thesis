@@ -3,7 +3,8 @@
 //! Each job runs in its own task, one run at a time. With a run limit (the profile's job
 //! slots), a due run waits for a free slot first; its timeout starts once it has one. Every run
 //! is recorded in the ledger (`job_runs`), including runs that failed, timed out or were cut off
-//! by shutdown.
+//! by shutdown. While the gate (`JobControl::pause`) is closed no run starts; a run that came
+//! due waits and starts when it opens.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -13,7 +14,7 @@ use std::time::Duration;
 use crate::request_trace::RuntimeMetrics;
 use serde_json::{json, Value};
 use thesis_db::{Database, JobRunOutcome, JobRunStatus};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
@@ -103,6 +104,8 @@ pub(crate) struct Supervisor<L: RunLedger> {
     tasks: JoinSet<()>,
     metrics: RuntimeMetrics,
     slots: Option<Arc<Semaphore>>,
+    /// True while runs may start.
+    gate: watch::Receiver<bool>,
 }
 
 impl<L: RunLedger> Supervisor<L> {
@@ -113,7 +116,14 @@ impl<L: RunLedger> Supervisor<L> {
             tasks: JoinSet::new(),
             metrics,
             slots: None,
+            gate: watch::Sender::new(true).subscribe(),
         }
+    }
+
+    /// Start runs of jobs spawned afterwards only while `gate` holds true.
+    pub(crate) fn gated_by(mut self, gate: watch::Receiver<bool>) -> Self {
+        self.gate = gate;
+        self
     }
 
     /// Let at most `slots` runs, across every job spawned afterwards, be in progress at once.
@@ -140,10 +150,17 @@ impl<L: RunLedger> Supervisor<L> {
         let cancel = self.cancel.clone();
         let metrics = self.metrics.clone();
         let slots = self.slots.clone();
+        let gate = self.gate.clone();
 
         let job = move |token| -> JobFuture { Box::pin(job(token)) };
-        self.tasks
-            .spawn(run_job(spec, ledger, cancel, metrics, slots, job));
+        self.tasks.spawn(run_job(
+            spec,
+            ledger,
+            cancel,
+            Limits { slots, gate },
+            metrics,
+            job,
+        ));
     }
 
     /// Stop admitting runs, cancel in-flight ones, and wait up to `deadline` before aborting.
@@ -164,12 +181,18 @@ impl<L: RunLedger> Supervisor<L> {
     }
 }
 
+/// What a due run waits for before it starts.
+struct Limits {
+    slots: Option<Arc<Semaphore>>,
+    gate: watch::Receiver<bool>,
+}
+
 async fn run_job<L: RunLedger>(
     spec: JobSpec,
     ledger: L,
     cancel: CancellationToken,
+    mut limits: Limits,
     metrics: RuntimeMetrics,
-    slots: Option<Arc<Semaphore>>,
     job: impl Fn(CancellationToken) -> JobFuture,
 ) {
     if !wait(&cancel, spec.start_delay).await {
@@ -177,7 +200,10 @@ async fn run_job<L: RunLedger>(
     }
     let mut failures = 0u32;
     loop {
-        let Some(slot) = take_slot(&cancel, slots.as_ref()).await else {
+        if !wait_open(&cancel, &mut limits.gate).await {
+            return;
+        }
+        let Some(slot) = take_slot(&cancel, limits.slots.as_ref()).await else {
             return;
         };
         let end = execute(
@@ -220,6 +246,35 @@ async fn take_slot(
         () = cancel.cancelled() => None,
         permit = Arc::clone(slots).acquire_owned() => permit.ok().map(Some),
     }
+}
+
+/// Wait until the gate is open; false when shutdown came first. A gate whose control was
+/// dropped counts as open.
+async fn wait_open(cancel: &CancellationToken, gate: &mut watch::Receiver<bool>) -> bool {
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => false,
+        _ = gate.wait_for(|open| *open) => true,
+    }
+}
+
+/// Run `job` once outside any schedule (an app's on-demand refresh) with the job's timeout,
+/// and record it in the ledger. True when it succeeded.
+pub(crate) async fn run_once<L: RunLedger>(
+    spec: &JobSpec,
+    ledger: &L,
+    metrics: RuntimeMetrics,
+    job: impl Future<Output = Result<JobReport, JobError>> + Send + 'static,
+) -> bool {
+    let end = execute(
+        spec,
+        ledger,
+        &CancellationToken::new(),
+        metrics,
+        Box::pin(job),
+    )
+    .await;
+    !end.failed
 }
 
 /// Returns false when shutdown interrupted the wait.
@@ -316,8 +371,9 @@ mod tests {
     use serde_json::json;
     use thesis_db::{JobRunOutcome, JobRunStatus};
 
-    use super::{backoff, JobError, JobReport, JobSpec, RunLedger, Supervisor};
+    use super::{backoff, run_once, JobError, JobReport, JobSpec, RunLedger, Supervisor};
     use crate::request_trace::RuntimeMetrics;
+    use tokio::sync::watch;
 
     type LedgerRow = (String, Option<JobRunOutcome>);
 
@@ -396,6 +452,52 @@ mod tests {
         let exposition = metrics.prometheus_text();
         assert!(
             exposition.contains("background_job_runs_total{job=\"test_job\",status=\"success\"} 1")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_closed_gate_holds_due_runs_until_it_opens() {
+        let ledger = MemoryLedger::default();
+        let (gate, opened) = watch::channel(false);
+        let mut supervisor = Supervisor::new(ledger.clone()).gated_by(opened);
+        supervisor.spawn(spec(MS(0), HOUR, MS(500)), |_| async {
+            Ok(JobReport::success(json!({})))
+        });
+        tokio::time::sleep(MS(50)).await;
+        assert!(ledger.finished().is_empty(), "no run starts while closed");
+        gate.send_replace(true);
+        wait_until(|| ledger.finished().len() == 1).await;
+        supervisor.shutdown(MS(200)).await;
+    }
+
+    #[tokio::test]
+    async fn shutdown_is_not_held_by_a_closed_gate() {
+        let (_gate, opened) = watch::channel(false);
+        let mut supervisor = Supervisor::new(MemoryLedger::default()).gated_by(opened);
+        supervisor.spawn(spec(MS(0), HOUR, MS(500)), |_| async {
+            Ok(JobReport::success(json!({})))
+        });
+        tokio::time::timeout(MS(1000), supervisor.shutdown(MS(5000)))
+            .await
+            .expect("a paused supervisor stops at once");
+    }
+
+    #[tokio::test]
+    async fn a_run_outside_the_schedule_is_recorded() {
+        let ledger = MemoryLedger::default();
+        let job = async { Ok(JobReport::success(json!({ "rows": 1 }))) };
+        assert!(
+            run_once(
+                &spec(MS(0), HOUR, MS(500)),
+                &ledger,
+                RuntimeMetrics::default(),
+                job
+            )
+            .await
+        );
+        assert_eq!(
+            ledger.finished(),
+            vec![("test_job".to_owned(), JobRunStatus::Success, None)]
         );
     }
 

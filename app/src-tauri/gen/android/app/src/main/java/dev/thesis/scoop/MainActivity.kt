@@ -17,6 +17,7 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     hideStatusBar()
+    RefreshWorker.schedule(this)
   }
 
   // Android shows the bars again after dialogs, the recents screen and other apps.

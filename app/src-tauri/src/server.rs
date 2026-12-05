@@ -71,18 +71,21 @@ fn set_process_environment(directories: &Directories) {
     }
 }
 
+/// The server's settings; `listen` adds the address and route token for serving.
 fn runtime_config(
     database: &Path,
-    address: SocketAddr,
-    token: &ApiToken,
+    listen: Option<(SocketAddr, &ApiToken)>,
 ) -> Result<RuntimeConfig, String> {
-    let settings = HashMap::from([
+    let mut settings = HashMap::from([
         ("THESIS_RUST_DATABASE_URL", database.display().to_string()),
-        ("THESIS_RUST_BIND", address.to_string()),
         ("THESIS_PROFILE", profile().name.to_string()),
-        ("THESIS_RUST_API_TOKEN", token.as_str().to_owned()),
     ]);
+    if let Some((address, token)) = listen {
+        settings.insert("THESIS_RUST_BIND", address.to_string());
+        settings.insert("THESIS_RUST_API_TOKEN", token.as_str().to_owned());
+    }
     RuntimeConfig::from_lookup(|name| settings.get(name).cloned())
+        .map(|config| config.with_job_control(crate::background::job_control().clone()))
         .map_err(|error| format!("server settings are invalid: {error}"))
 }
 
@@ -112,8 +115,8 @@ pub fn start(
     token: &ApiToken,
     on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
 ) -> Result<Server, String> {
-    let config = runtime_config(&directories.database(), address, token)?;
-    let log_level = thesis_server::init_logging();
+    let config = runtime_config(&directories.database(), Some((address, token)))?;
+    let log_level = crate::background::log_level();
     let (stop, stopped) = oneshot::channel::<()>();
     tauri::async_runtime::spawn(async move {
         let shutdown = async move {
@@ -125,4 +128,19 @@ pub fn start(
         on_exit(result);
     });
     Ok(Server { stop: Some(stop) })
+}
+
+/// Refresh news once with no server running (the WorkManager worker in a process the
+/// activity has not started). True when refreshed, or when there is no database yet: first
+/// run has not chosen a snapshot.
+#[cfg(target_os = "android")]
+pub async fn refresh_once(directories: &Directories) -> Result<bool, String> {
+    if !directories.database().exists() {
+        return Ok(true);
+    }
+    directories.prepare()?;
+    let config = runtime_config(&directories.database(), None)?;
+    thesis_server::refresh_news(&config)
+        .await
+        .map_err(|error| error.to_string())
 }
