@@ -63,4 +63,4 @@ const BottomSheet = (props: Readonly<BottomSheetProps>): ReactElement => {
   );
 };
 
-export { BottomSheet, type SheetChildren };
+export { BottomSheet };

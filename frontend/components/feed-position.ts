@@ -158,5 +158,4 @@ const useStableFeedOrder = (
   return { articles, markReached, reset, restoredActiveId: saved.activeId };
 };
 
-export type { StableFeedOrder };
 export { keepReachedOrder, seenLast, useStableFeedOrder };

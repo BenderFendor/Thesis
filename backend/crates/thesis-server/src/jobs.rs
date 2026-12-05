@@ -214,7 +214,9 @@ async fn take_slot(
     let Some(slots) = slots else {
         return Some(None);
     };
+    // Biased: once shutdown starts, a slot freed by the cancelled run must not start another.
     tokio::select! {
+        biased;
         () = cancel.cancelled() => None,
         permit = Arc::clone(slots).acquire_owned() => permit.ok().map(Some),
     }
@@ -223,6 +225,7 @@ async fn take_slot(
 /// Returns false when shutdown interrupted the wait.
 async fn wait(cancel: &CancellationToken, duration: Duration) -> bool {
     tokio::select! {
+        biased;
         () = cancel.cancelled() => false,
         () = sleep(duration) => true,
     }
@@ -258,6 +261,7 @@ async fn execute<L: RunLedger>(
         }
     };
     let result = tokio::select! {
+        biased;
         () = cancel.cancelled() => Err(JobError {
             message: "cancelled by shutdown".to_owned(),
             retryable: true,

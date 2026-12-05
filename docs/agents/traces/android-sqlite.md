@@ -77,6 +77,11 @@ static frontend; `scripts/self-test` passes without PostgreSQL.
   the end, rendering ~2,000 sections); fixed with `startOver` and a regression test.
   Desktop favourites came from Firefox local storage for `localhost:3000` (15 ids);
   desktop likes and bookmarks are empty in both the PostgreSQL and SQLite data.
+- Browse shelves `1479264`. Self-test after it: dead code fixed (unused `SheetTrigger`,
+  `SheetChildren`, `StableFeedOrder` exports from this branch); flaky supervisor
+  shutdown test fixed (see known-errors). Source line limits still fail on 27 files
+  that were over before this branch; `thesis-api/src/lib.rs` (2,629 lines) grew by 9 for
+  the preferences route and its OpenAPI entries, which the central derive requires.
 - Open in phase 6: WorkManager RSS refresh (one-shot refresh API, JNI export,
   Kotlin worker, the app taking the database over from a running worker) and the
   foreground service. Blocked on testing: no phone or emulator is attached.

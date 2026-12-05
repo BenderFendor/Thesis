@@ -3,7 +3,6 @@
 import React from "react";
 import {
   Root as SheetRoot,
-  Trigger as SheetTriggerPrimitive,
   Close as SheetClosePrimitive,
   Portal as SheetPortalPrimitive,
   Overlay as SheetOverlayPrimitive,
@@ -18,10 +17,6 @@ type SheetRootProps = Pick<
   React.ComponentProps<typeof SheetRoot>,
   "defaultOpen" | "modal" | "onOpenChange" | "open"
 > & {
-  readonly children?: React.ReactNode;
-};
-
-type SheetTriggerProps = Pick<React.ComponentProps<typeof SheetTriggerPrimitive>, "asChild"> & {
   readonly children?: React.ReactNode;
 };
 
@@ -44,12 +39,6 @@ const Sheet: React.FC<SheetRootProps> = ({ children, defaultOpen, modal, onOpenC
   >
     {children}
   </SheetRoot>
-);
-
-const SheetTrigger: React.FC<SheetTriggerProps> = ({ asChild, children }) => (
-  <SheetTriggerPrimitive data-slot="sheet-trigger" asChild={asChild}>
-    {children}
-  </SheetTriggerPrimitive>
 );
 
 const SheetClose: React.FC<SheetCloseProps> = ({ asChild, children }) => (
@@ -113,7 +102,6 @@ const SheetDescription: React.FC<SheetClassNameProps> = ({ children, className }
 
 export {
   Sheet,
-  SheetTrigger,
   SheetClose,
   SheetContent,
   SheetHeader,

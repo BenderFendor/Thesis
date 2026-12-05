@@ -1114,3 +1114,12 @@ console listed CORS errors for every API call. The restarted server lacked the o
 `CORS_ORIGINS=http://localhost:3100,http://127.0.0.1:3100`; read `/proc/<pid>/environ`
 before killing a dev server to keep its settings.
 
+## `jobs::tests::one_slot_runs_jobs_one_at_a_time` fails about 1 run in 15
+
+Seen 2026-12-05 in `scripts/self-test`: `left: 2, right: 1` at
+`thesis-server/src/jobs.rs`. On shutdown the cancelled run released its slot while a
+waiting job's `tokio::select!` had both the cancellation and the slot ready; `select!`
+picks at random, so a run could start after shutdown began (and the test's counter,
+never decremented by the dropped run, read 2). Fixed with `biased;` so cancellation wins
+in `take_slot`, `wait` and `execute`: 0 failures in 60 runs.
+
