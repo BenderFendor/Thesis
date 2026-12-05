@@ -118,4 +118,3 @@ const WorldSurfaceSwitch = (props: Readonly<WorldSurfaceSwitchProps>) => (
 );
 
 export { WORLD_SURFACE_STORAGE_KEY, WorldSurfaceSwitch, useWorldSurface };
-export type { WorldSurface };
