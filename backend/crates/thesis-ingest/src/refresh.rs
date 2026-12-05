@@ -201,7 +201,16 @@ pub fn normalize_article_image(image: Option<&str>, article_url: &str) -> Option
     } else {
         Url::parse(article_url).ok()?.join(image).ok()?.to_string()
     };
-    is_valid_image_url(&absolute).then_some(absolute)
+    is_valid_image_url(&absolute).then(|| secure_image_url(&absolute))
+}
+
+/// The image over HTTPS. Browsers upgrade plain-HTTP images on secure pages anyway, and the
+/// release Android app allows plain HTTP only to its own loopback server.
+pub fn secure_image_url(url: &str) -> String {
+    match url.get(..7) {
+        Some(scheme) if scheme.eq_ignore_ascii_case("http://") => format!("https://{}", &url[7..]),
+        _ => url.to_owned(),
+    }
 }
 
 /// Python `is_valid_image_url`: reject data URIs, placeholders, and SVG.
@@ -217,6 +226,27 @@ pub fn is_valid_image_url(url: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn plain_http_images_are_requested_over_https() {
+        assert_eq!(
+            normalize_article_image(Some("http://images.euronews.com/a.jpg"), "https://e.org/x"),
+            Some("https://images.euronews.com/a.jpg".to_owned())
+        );
+        assert_eq!(
+            secure_image_url("HTTP://e.org/a.jpg"),
+            "https://e.org/a.jpg"
+        );
+        assert_eq!(
+            secure_image_url("https://e.org/a.jpg"),
+            "https://e.org/a.jpg"
+        );
+        assert_eq!(
+            normalize_article_image(Some("/a.jpg"), "http://e.org/story"),
+            Some("https://e.org/a.jpg".to_owned()),
+            "a relative image on a plain-HTTP page"
+        );
+    }
 
     fn quiet() -> Activity {
         Activity {

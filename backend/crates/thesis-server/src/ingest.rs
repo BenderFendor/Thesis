@@ -218,7 +218,7 @@ async fn refresh_once(
     .await;
 
     let now = Utc::now();
-    let by_source = articles_by_source(&result, sources, aliases);
+    let by_source = articles_by_source(&result, sources, aliases, now);
     let mut stats = Vec::with_capacity(sources.len());
     for entry in sources {
         let name = &entry.name;
@@ -260,6 +260,7 @@ fn build_article(
     item: &ParsedArticle,
     source_info: Option<&SourceCatalogEntry>,
     aliases: &CountryAliases,
+    now: DateTime<Utc>,
 ) -> Value {
     let authors = clean_strings(&item.authors);
     // The article category is the catalog's controlled vocabulary. A feed's own `<category>` is
@@ -278,7 +279,7 @@ fn build_article(
         "title": item.title,
         "link": item.link,
         "description": item.description,
-        "published": item.published,
+        "published": published_by(&item.published, now),
         "source": item.source,
         "author": authors.first(),
         "authors": authors,
@@ -300,6 +301,7 @@ fn articles_by_source(
     result: &ParseResult,
     sources: &[SourceCatalogEntry],
     aliases: &CountryAliases,
+    now: DateTime<Utc>,
 ) -> BTreeMap<String, Vec<Value>> {
     let mut grouped: BTreeMap<String, Vec<Value>> = BTreeMap::new();
     for item in &result.articles {
@@ -307,12 +309,24 @@ fn articles_by_source(
         grouped
             .entry(item.source.clone())
             .or_default()
-            .push(build_article(item, info, aliases));
+            .push(build_article(item, info, aliases, now));
     }
     for articles in grouped.values_mut() {
         articles.sort_by(|a, b| published_of(b).cmp(published_of(a)));
     }
     grouped
+}
+
+/// Leeway for clocks that run a little ahead.
+const FUTURE_LEEWAY: chrono::TimeDelta = chrono::TimeDelta::minutes(5);
+
+/// The feed's date, or `now` when the feed dates the item ahead (a wrong time zone, a scheduled
+/// post): a future date would keep the item above every newer story.
+fn published_by(published: &str, now: DateTime<Utc>) -> String {
+    match parse_published(published) {
+        Some(at) if at > now + FUTURE_LEEWAY => now.to_rfc3339(),
+        _ => published.to_owned(),
+    }
 }
 
 pub(crate) fn parse_published(value: &str) -> Option<DateTime<Utc>> {
@@ -457,6 +471,7 @@ mod tests {
             &parsed("BBC", "2026-01-01T00:00:00+00:00", Some("/i.jpg")),
             Some(&info),
             &aliases(),
+            Utc::now(),
         );
         assert_eq!(article["author"], "Ann");
         assert_eq!(article["authors"], json!(["Ann"]));
@@ -503,6 +518,27 @@ mod tests {
         let stat = source_stat(&entry, Some(&failing), &[], &previous, now);
         assert_eq!(stat["adaptive_reason"], "error_backoff");
         assert_eq!(stat["consecutive_failures"], 2);
+    }
+
+    #[test]
+    fn a_feed_date_ahead_of_the_fetch_becomes_the_fetch_time() {
+        let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00+00:00")
+            .expect("time")
+            .with_timezone(&Utc);
+        assert_eq!(
+            published_by("2026-12-07T08:00:00+00:00", now),
+            now.to_rfc3339()
+        );
+        assert_eq!(
+            published_by("2026-12-05T12:03:00+00:00", now),
+            "2026-12-05T12:03:00+00:00",
+            "a clock a few minutes ahead is left alone"
+        );
+        assert_eq!(
+            published_by("Sat, 05 Dec 2026 11:00:00 +0000", now),
+            "Sat, 05 Dec 2026 11:00:00 +0000"
+        );
+        assert_eq!(published_by("not a date", now), "not a date");
     }
 
     #[test]
@@ -570,7 +606,7 @@ mod tests {
             ],
             ..ParseResult::default()
         };
-        let grouped = articles_by_source(&result, &[], &aliases());
+        let grouped = articles_by_source(&result, &[], &aliases(), Utc::now());
         assert_eq!(grouped["A"][0]["published"], "2026-02-01T00:00:00+00:00");
     }
 }

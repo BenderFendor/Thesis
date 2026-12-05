@@ -152,7 +152,9 @@ fn outcome(
     HeadMetadataWrite {
         article_id,
         error: None,
-        og_image: metadata.og_image,
+        og_image: metadata
+            .og_image
+            .map(|image| thesis_ingest::refresh::secure_image_url(&image)),
         authors: to_json(&metadata.authors),
         accessible_for_free: metadata.accessible_for_free,
         publisher: metadata.publisher.as_ref().map(to_json),
