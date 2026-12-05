@@ -413,7 +413,6 @@ fn cached_article_page_value(article: &CachedNewsArticleResponse) -> Value {
     }
     json!({
         "id": article.id,
-        "article_id": article.id,
         "title": article.title,
         "source": article.source,
         "source_id": source_id,
@@ -423,7 +422,6 @@ fn cached_article_page_value(article: &CachedNewsArticleResponse) -> Value {
         "summary": article.description,
         "content": Value::Null,
         "image": article.image,
-        "image_url": article.image,
         "published_at": article.published,
         "category": article.category,
         "url": article.link,

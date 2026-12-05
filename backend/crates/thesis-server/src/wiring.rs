@@ -15,7 +15,7 @@ use thesis_db::Database;
 use thesis_api::websocket::WebSocketHub;
 
 use crate::embedding_job::SearchIndex;
-use crate::ingest::RssRefreshProvider;
+use crate::ingest::{Overflow, RefreshLimits, RssRefreshProvider};
 use crate::providers::article_analysis::build_article_analysis_sidecars;
 use crate::providers::discovery::build_discovery_state;
 use crate::providers::entity_research::{entity_research_provider, entity_research_state};
@@ -149,12 +149,17 @@ fn wiki(database: &Database, clients: &ProviderClients) -> WikiState {
 
 /// Cache stream state whose refresh worker runs the Rust RSS pipeline and whose updates
 /// reach `/ws` clients.
-pub(crate) fn build_cache(hub: WebSocketHub, feed_fetches: Option<usize>) -> CacheStreamState {
+pub(crate) fn build_cache(
+    hub: WebSocketHub,
+    limits: RefreshLimits,
+    overflow: Overflow,
+) -> CacheStreamState {
     let state = CacheStreamState::new().with_update_publisher(Arc::new(hub));
     let provider = RssRefreshProvider::new(
         state.clone(),
         crate::debug_setup::country_aliases(),
-        feed_fetches,
+        limits,
+        overflow,
     );
     state.with_refresh_provider(Arc::new(provider))
 }

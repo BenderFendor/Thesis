@@ -24,35 +24,83 @@ pub struct Bm25Hit {
     pub score: f64,
 }
 
-#[derive(Default)]
+/// Documents prepared outside the write lock at a time: bounds the memory held by prepared
+/// but not yet inserted documents when the whole corpus loads at startup.
+const UPSERT_BATCH: usize = 512;
+
 struct Document {
     length: usize,
-    frequencies: HashMap<String, u32>,
-    category: Option<String>,
+    /// The document's distinct terms, as ids into `Store::terms`; kept to undo its postings.
+    terms: Box<[u32]>,
+    category: Option<Box<str>>,
 }
 
+/// A document's term counts before its terms have ids.
+struct Prepared {
+    id: i64,
+    length: usize,
+    frequencies: Vec<(String, u32)>,
+    category: Option<Box<str>>,
+}
+
+/// Each distinct term is stored once (`terms`) and referred to by its id everywhere else:
+/// per-document term strings were most of the index's memory.
 #[derive(Default)]
 struct Store {
     documents: BTreeMap<i64, Document>,
-    postings: HashMap<String, HashMap<i64, u32>>,
+    terms: HashMap<Box<str>, u32>,
+    /// Postings of each term id: document id to term frequency.
+    postings: Vec<HashMap<i64, u32>>,
     total_length: usize,
 }
-fn prepare(document: Bm25Document) -> (i64, Document) {
+
+impl Store {
+    fn term_id(&mut self, term: String) -> u32 {
+        if let Some(id) = self.terms.get(term.as_str()) {
+            return *id;
+        }
+        let id = u32::try_from(self.postings.len()).expect("fewer than 2^32 distinct terms");
+        self.terms.insert(term.into_boxed_str(), id);
+        self.postings.push(HashMap::new());
+        id
+    }
+
+    fn insert(&mut self, prepared: Prepared) {
+        remove_document(self, prepared.id);
+        self.total_length += prepared.length;
+        let mut terms = Vec::with_capacity(prepared.frequencies.len());
+        for (term, frequency) in prepared.frequencies {
+            let term_id = self.term_id(term);
+            self.postings[term_id as usize].insert(prepared.id, frequency);
+            terms.push(term_id);
+        }
+        self.documents.insert(
+            prepared.id,
+            Document {
+                length: prepared.length,
+                terms: terms.into_boxed_slice(),
+                category: prepared.category,
+            },
+        );
+    }
+}
+
+fn prepare(document: Bm25Document) -> Prepared {
     let terms = tokenize(&document.text);
     let length = terms.len();
-    let mut frequencies = HashMap::with_capacity(terms.len());
+    let mut counts = HashMap::<String, u32>::new();
     for term in terms {
-        let count = frequencies.entry(term).or_insert(0_u32);
+        let count = counts.entry(term).or_insert(0);
         *count = count.saturating_add(1);
     }
-    (
-        document.id,
-        Document {
-            length,
-            frequencies,
-            category: document.category.map(|category| category.to_lowercase()),
-        },
-    )
+    Prepared {
+        id: document.id,
+        length,
+        frequencies: counts.into_iter().collect(),
+        category: document
+            .category
+            .map(|category| category.to_lowercase().into_boxed_str()),
+    }
 }
 
 fn remove_document(store: &mut Store, id: i64) -> bool {
@@ -60,13 +108,12 @@ fn remove_document(store: &mut Store, id: i64) -> bool {
         return false;
     };
     store.total_length -= document.length;
-    for term in document.frequencies.keys() {
-        let remove_term = store.postings.get_mut(term).is_some_and(|postings| {
-            postings.remove(&id);
-            postings.is_empty()
-        });
-        if remove_term {
-            store.postings.remove(term);
+    for term_id in document.terms.iter() {
+        let postings = &mut store.postings[*term_id as usize];
+        postings.remove(&id);
+        if postings.is_empty() {
+            // The term keeps its id; only the emptied map's storage is released.
+            *postings = HashMap::new();
         }
     }
     true
@@ -93,27 +140,27 @@ impl Bm25Index {
 
     /// Insert or replace documents, returning the number of supplied documents.
     pub fn upsert(&self, documents: impl IntoIterator<Item = Bm25Document>) -> usize {
-        let prepared = documents.into_iter().map(prepare).collect::<Vec<_>>();
-        let supplied = prepared.len();
-        let mut store = self
-            .store
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        for (id, document) in prepared {
-            remove_document(&mut store, id);
-            store.total_length += document.length;
-            for (term, frequency) in &document.frequencies {
-                if let Some(postings) = store.postings.get_mut(term) {
-                    postings.insert(id, *frequency);
-                } else {
-                    store
-                        .postings
-                        .insert(term.clone(), HashMap::from([(id, *frequency)]));
-                }
+        let mut documents = documents.into_iter();
+        let mut supplied = 0;
+        loop {
+            // Tokenize outside the lock so searches are not held up.
+            let batch = documents
+                .by_ref()
+                .take(UPSERT_BATCH)
+                .map(prepare)
+                .collect::<Vec<_>>();
+            if batch.is_empty() {
+                return supplied;
             }
-            store.documents.insert(id, document);
+            supplied += batch.len();
+            let mut store = self
+                .store
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            for prepared in batch {
+                store.insert(prepared);
+            }
         }
-        supplied
     }
 
     /// Remove indexed documents, returning the number that were present.
@@ -152,9 +199,16 @@ impl Bm25Index {
             if !seen_terms.insert(term.as_str()) {
                 continue;
             }
-            let Some(postings) = store.postings.get(term) else {
+            let Some(postings) = store
+                .terms
+                .get(term.as_str())
+                .map(|term_id| &store.postings[*term_id as usize])
+            else {
                 continue;
             };
+            if postings.is_empty() {
+                continue;
+            }
             let document_frequency = postings.len() as f64;
             let idf = (1.0
                 + (document_count as f64 - document_frequency + 0.5) / (document_frequency + 0.5))
@@ -293,5 +347,27 @@ mod tests {
         assert_eq!(index.search("revised", 10, None)[0].id, 2);
         assert_eq!(index.delete(&[9, 99]), 1);
         assert_eq!(index.count(), 1);
+    }
+
+    #[test]
+    fn a_term_whose_last_document_left_can_return_and_batches_cover_every_document() {
+        let index = Bm25Index::new();
+        let corpus = (0..1_300).map(|id| document(id, &format!("common token{id}"), None));
+        assert_eq!(index.upsert(corpus), 1_300);
+        assert_eq!(index.count(), 1_300);
+        assert_eq!(index.search("common", 2_000, None).len(), 1_300);
+        assert_eq!(index.search("token1299", 10, None)[0].id, 1_299);
+
+        index.upsert([document(7, "replaced", None)]);
+        assert!(index.search("token7", 10, None).is_empty());
+        index.upsert([document(8, "token7 again", None)]);
+        assert_eq!(
+            index
+                .search("token7", 10, None)
+                .iter()
+                .map(|hit| hit.id)
+                .collect::<Vec<_>>(),
+            [8]
+        );
     }
 }

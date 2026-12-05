@@ -113,7 +113,10 @@ async fn cached_page_filters_sources_and_paginates() {
     .await;
     assert_eq!(page["total"], 2);
     assert_eq!(page["articles"][0]["title"], "Reuters policy analysis");
-    assert_eq!(page["articles"][0]["article_id"], 2);
+    assert_eq!(page["articles"][0]["id"], 2);
+    // One copy of each field: the id and image were each sent twice.
+    assert!(page["articles"][0].get("article_id").is_none());
+    assert!(page["articles"][0].get("image_url").is_none());
     assert_eq!(page["articles"][0]["summary"], "Second analysis result");
     assert_eq!(page["next_cursor"], serde_json::Value::Null);
     assert_eq!(page["prev_cursor"], serde_json::Value::Null);

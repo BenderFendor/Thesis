@@ -25,24 +25,59 @@ use thesis_search::country_mentions::CountryAliases;
 use crate::jobs::{JobError, JobReport, JobSpec};
 use crate::persist::persist_cache;
 
+/// Articles a refresh found that are older than the newest `cache_articles`: the cache does not
+/// hold them, but the RSS job stores them with the cache, so the limit costs the archive nothing.
+/// Each refresh replaces the previous remainder.
+#[derive(Clone, Default)]
+pub(crate) struct Overflow(Arc<std::sync::Mutex<Vec<Value>>>);
+
+impl Overflow {
+    fn set(&self, articles: Vec<Value>) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = articles;
+    }
+
+    pub(crate) fn take(&self) -> Vec<Value> {
+        std::mem::take(
+            &mut *self
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        )
+    }
+}
+
+/// How much one refresh fetches at once and how much of its result the cache keeps.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RefreshLimits {
+    /// Feed URLs fetched at once; `None` fetches every feed at once.
+    pub(crate) feed_fetches: Option<usize>,
+    /// Newest articles the cache keeps.
+    pub(crate) cache_articles: usize,
+}
+
 /// Launches detached RSS refresh workers for the cache stream.
 pub(crate) struct RssRefreshProvider {
     state: CacheStreamState,
     aliases: Arc<CountryAliases>,
-    /// Feed URLs fetched at once; `None` fetches every feed at once.
-    feed_fetches: Option<usize>,
+    limits: RefreshLimits,
+    overflow: Overflow,
 }
 
 impl RssRefreshProvider {
     pub(crate) fn new(
         state: CacheStreamState,
         aliases: Arc<CountryAliases>,
-        feed_fetches: Option<usize>,
+        limits: RefreshLimits,
+        overflow: Overflow,
     ) -> Self {
         Self {
             state,
             aliases,
-            feed_fetches,
+            limits,
+            overflow,
         }
     }
 }
@@ -51,14 +86,27 @@ impl CacheRefreshProvider for RssRefreshProvider {
     fn launch(&self, observer: CacheRefreshObserver) -> Result<(), CacheStreamError> {
         let state = self.state.clone();
         let aliases = Arc::clone(&self.aliases);
-        let feed_fetches = self.feed_fetches;
+        let limits = self.limits;
+        let overflow = self.overflow.clone();
         tokio::spawn(async move {
             let catalog = configured_catalog();
-            let snapshot = refresh_once(&state, catalog, &aliases, &observer, feed_fetches).await;
+            let mut snapshot =
+                refresh_once(&state, catalog, &aliases, &observer, limits.feed_fetches).await;
+            overflow.set(keep_newest(&mut snapshot.articles, limits.cache_articles));
             let _ = observer.finish(Ok(RefreshResult { snapshot }));
         });
         Ok(())
     }
+}
+
+/// Keep the first `limit` of `articles` (sorted newest first) and return the rest.
+fn keep_newest(articles: &mut Vec<Value>, limit: usize) -> Vec<Value> {
+    if articles.len() <= limit {
+        return Vec::new();
+    }
+    let rest = articles.split_off(limit);
+    articles.shrink_to_fit();
+    rest
 }
 
 fn source_urls(url: &SourceUrlValue) -> Vec<String> {
@@ -98,9 +146,10 @@ async fn refresh_to_completion(state: &CacheStreamState) -> Result<RefreshAdmiss
 pub(crate) async fn rss_refresh_run(
     state: CacheStreamState,
     database: Database,
+    overflow: Overflow,
 ) -> Result<JobReport, JobError> {
     let admission = refresh_to_completion(&state).await?;
-    let stored = persist_cache(&state, &database)
+    let stored = persist_cache(&state, &database, &overflow.take())
         .await
         .map_err(|error| JobError {
             message: format!("could not store refreshed articles: {error}"),
@@ -454,6 +503,16 @@ mod tests {
         let stat = source_stat(&entry, Some(&failing), &[], &previous, now);
         assert_eq!(stat["adaptive_reason"], "error_backoff");
         assert_eq!(stat["consecutive_failures"], 2);
+    }
+
+    #[test]
+    fn the_cache_keeps_the_newest_articles_and_hands_back_the_rest() {
+        let mut articles: Vec<Value> = (0..5).map(|day| json!({"published": day})).collect();
+        assert!(keep_newest(&mut articles, 5).is_empty());
+        let rest = keep_newest(&mut articles, 2);
+        assert_eq!(articles, [json!({"published": 0}), json!({"published": 1})]);
+        assert_eq!(rest.len(), 3);
+        assert_eq!(rest[0], json!({"published": 2}));
     }
 
     #[tokio::test]

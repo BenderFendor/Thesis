@@ -117,8 +117,16 @@ pub async fn run(
     ));
 
     let hub = WebSocketHub::new();
-    let cache = wiring::build_cache(hub.clone(), profile.feed_fetches);
-    let loaded = persist::load_cache(&cache, &database).await?;
+    let overflow = ingest::Overflow::default();
+    let cache = wiring::build_cache(
+        hub.clone(),
+        ingest::RefreshLimits {
+            feed_fetches: profile.feed_fetches,
+            cache_articles: profile.cache_articles,
+        },
+        overflow.clone(),
+    );
+    let loaded = persist::load_cache(&cache, &database, profile.cache_articles).await?;
     tracing::info!(loaded, "article cache loaded from the database");
     let closed = database.close_abandoned_job_runs().await?;
     if closed > 0 {
@@ -129,6 +137,7 @@ pub async fn run(
     let streams = cache.sse_registry();
     let search = embedding_job::SearchIndex::new(embedder::LocalEmbedder::start(
         embedder::data_dir().join("models"),
+        profile.model_idle_release,
     ));
     if config.ingestion_enabled {
         spawn_outbound_jobs(
@@ -138,14 +147,21 @@ pub async fn run(
             &clients,
             &search,
             profile,
+            overflow,
         )?;
     } else {
         tracing::info!(
             "ingestion is off: RSS refresh and jobs that fetch outside data are not started"
         );
     }
-    let download = config.ingestion_enabled.then(|| clients.http.clone());
-    spawn_local_jobs(&mut supervisor, &database, &search, download);
+    if profile.research_jobs {
+        let download = config.ingestion_enabled.then(|| clients.http.clone());
+        let store = database.clone();
+        supervisor.spawn(littlesis_job::LITTLESIS_JOB, move |_| {
+            littlesis_job::littlesis_run(store.clone(), download.clone())
+        });
+    }
+    spawn_local_jobs(&mut supervisor, &database, &search);
     let request_events = request_trace::RequestEvents::with_metrics(metrics.clone());
     let runtime = runtime_debug::ServerRuntime {
         events: request_events.clone(),
@@ -205,12 +221,13 @@ fn spawn_outbound_jobs(
     clients: &ProviderClients,
     search: &embedding_job::SearchIndex,
     profile: Profile,
+    overflow: ingest::Overflow,
 ) -> Result<(), reqwest::Error> {
     {
         let state = cache.clone();
         let store = database.clone();
         supervisor.spawn(ingest::RSS_REFRESH_JOB, move |_| {
-            ingest::rss_refresh_run(state.clone(), store.clone())
+            ingest::rss_refresh_run(state.clone(), store.clone(), overflow.clone())
         });
     }
     {
@@ -220,6 +237,28 @@ fn spawn_outbound_jobs(
             head_job::head_metadata_run(store.clone(), fetcher, profile.head_fetches)
         });
     }
+    if profile.research_jobs {
+        spawn_research_jobs(supervisor, database, clients)?;
+    }
+    {
+        let store = database.clone();
+        let indexer = wiring::build_wiki_indexer(database, clients, search.clone());
+        let runtime_metrics = supervisor.metrics();
+        supervisor.spawn(wiki_index_job::WIKI_INDEX_JOB, move |_| {
+            wiki_index_job::wiki_index_run(store.clone(), indexer.clone(), runtime_metrics.clone())
+        });
+    }
+    Ok(())
+}
+
+/// Ownership, funding and entity research from Wikidata, GLEIF, EDGAR, nonprofit filings and
+/// funding records. The phone profile leaves these to the desktop and takes the results from
+/// its snapshot.
+fn spawn_research_jobs(
+    supervisor: &mut Supervisor<Database>,
+    database: &Database,
+    clients: &ProviderClients,
+) -> Result<(), reqwest::Error> {
     {
         let store = database.clone();
         let http = clients.http.clone();
@@ -279,31 +318,15 @@ fn spawn_outbound_jobs(
             funding_job::funding_run(store.clone(), http.clone())
         });
     }
-    {
-        let store = database.clone();
-        let indexer = wiring::build_wiki_indexer(database, clients, search.clone());
-        let runtime_metrics = supervisor.metrics();
-        supervisor.spawn(wiki_index_job::WIKI_INDEX_JOB, move |_| {
-            wiki_index_job::wiki_index_run(store.clone(), indexer.clone(), runtime_metrics.clone())
-        });
-    }
     Ok(())
 }
 
-/// Jobs that only read and write the database or run the local embedding model. The LittleSis
-/// import reads bundled files and downloads them through `download` only when ingestion is on.
+/// Jobs that only read and write the database or run the local embedding model.
 fn spawn_local_jobs(
     supervisor: &mut Supervisor<Database>,
     database: &Database,
     search: &embedding_job::SearchIndex,
-    download: Option<reqwest::Client>,
 ) {
-    {
-        let store = database.clone();
-        supervisor.spawn(littlesis_job::LITTLESIS_JOB, move |_| {
-            littlesis_job::littlesis_run(store.clone(), download.clone())
-        });
-    }
     {
         let store = database.clone();
         supervisor.spawn(alias_job::ALIAS_LINKING_JOB, move |_| {

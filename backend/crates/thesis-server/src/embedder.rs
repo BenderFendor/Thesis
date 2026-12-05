@@ -4,12 +4,12 @@
 //! 1.00000, top-10 neighbour overlap 1.000, top-1 agreement 1.000, and 383 against 423 texts per
 //! second on the same CPU. Loading takes a few seconds (plus a one-time model download), so it
 //! happens in the background and the embedder reports "still loading" until it is ready. A failed
-//! load (offline first boot, interrupted download) is retried with a growing wait. Builds without
-//! the `local-embeddings` feature report that the model is not part of the build.
+//! load (offline first boot, interrupted download) is retried with a growing wait. The phone
+//! profile releases the model (about 90 MB) after a quiet spell and loads it again on next use.
+//! Builds without the `local-embeddings` feature report that the model is not part of the build.
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
-#[cfg(any(feature = "local-embeddings", test))]
 use std::time::Duration;
 
 use thesis_search::vector::{Embedder, VectorError, VectorFuture};
@@ -65,62 +65,164 @@ enum State {
     Loading,
     #[cfg(feature = "local-embeddings")]
     Ready(Arc<std::sync::Mutex<fastembed::TextEmbedding>>),
+    /// Loaded before and released after a quiet spell; the next use loads it again.
+    #[cfg(feature = "local-embeddings")]
+    Idle,
     Failed(String),
+}
+
+/// What reloading a released model needs.
+#[cfg(feature = "local-embeddings")]
+struct Reload {
+    cache_dir: PathBuf,
+    last_used: std::sync::Mutex<std::time::Instant>,
+    /// One reload at a time; the release also takes it, so it never races a reload.
+    loading: tokio::sync::Mutex<()>,
+}
+
+#[cfg(feature = "local-embeddings")]
+type Engine = Arc<std::sync::Mutex<fastembed::TextEmbedding>>;
+
+#[cfg(feature = "local-embeddings")]
+async fn load_model(cache_dir: PathBuf) -> Result<fastembed::TextEmbedding, String> {
+    tokio::task::spawn_blocking(move || {
+        fastembed::TextEmbedding::try_new(
+            fastembed::TextInitOptions::new(fastembed::EmbeddingModel::AllMiniLML6V2)
+                .with_cache_dir(cache_dir)
+                .with_show_download_progress(false),
+        )
+        .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// An [`Embedder`] whose model loads in the background.
 #[derive(Clone)]
 pub(crate) struct LocalEmbedder {
     state: Arc<RwLock<State>>,
+    #[cfg(feature = "local-embeddings")]
+    reload: Arc<Reload>,
 }
 
 impl LocalEmbedder {
-    /// Start loading the model; model files are cached under `cache_dir`.
+    /// Start loading the model; model files are cached under `cache_dir`. With
+    /// `unload_after`, the model (about 90 MB of memory) is released once unused for that long
+    /// and loaded again, in about a second, by the next embedding or search.
     #[cfg(feature = "local-embeddings")]
-    pub(crate) fn start(cache_dir: PathBuf) -> Self {
+    pub(crate) fn start(cache_dir: PathBuf, unload_after: Option<Duration>) -> Self {
         let embedder = Self {
             state: Arc::new(RwLock::new(State::Loading)),
+            reload: Arc::new(Reload {
+                cache_dir: cache_dir.clone(),
+                last_used: std::sync::Mutex::new(std::time::Instant::now()),
+                loading: tokio::sync::Mutex::new(()),
+            }),
         };
-        let state = Arc::clone(&embedder.state);
-        let set = move |next: State| {
-            *state
-                .write()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()) = next;
-        };
+        let background = embedder.clone();
         tokio::spawn(async move {
-            let load = || {
-                let cache_dir = cache_dir.clone();
-                async move {
-                    tokio::task::spawn_blocking(move || {
-                        fastembed::TextEmbedding::try_new(
-                            fastembed::TextInitOptions::new(
-                                fastembed::EmbeddingModel::AllMiniLML6V2,
-                            )
-                            .with_cache_dir(cache_dir)
-                            .with_show_download_progress(false),
-                        )
-                        .map_err(|error| error.to_string())
-                    })
-                    .await
-                    .map_err(|error| error.to_string())?
-                }
-            };
+            let load = || load_model(cache_dir.clone());
             let report = |reason: String, wait: Duration| {
                 tracing::warn!(%reason, retry_in_seconds = wait.as_secs(), "embedding model did not load");
-                set(State::Failed(format!(
+                background.set(State::Failed(format!(
                     "the embedding model did not load: {reason}; retrying in {} s",
                     wait.as_secs()
                 )));
             };
             let engine = retry_until_loaded(load, report, LOAD_RETRY_INITIAL, LOAD_RETRY_MAX).await;
-            set(State::Ready(Arc::new(std::sync::Mutex::new(engine))));
+            background.set(State::Ready(Arc::new(std::sync::Mutex::new(engine))));
+            if let Some(unload_after) = unload_after {
+                background.release_when_idle(unload_after).await;
+            }
         });
         embedder
     }
 
+    #[cfg(feature = "local-embeddings")]
+    fn set(&self, next: State) {
+        *self
+            .state
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = next;
+    }
+
+    #[cfg(feature = "local-embeddings")]
+    fn touch(&self) {
+        *self
+            .reload
+            .last_used
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = std::time::Instant::now();
+    }
+
+    /// Release the loaded model each time it has gone `unload_after` without use.
+    #[cfg(feature = "local-embeddings")]
+    async fn release_when_idle(&self, unload_after: Duration) {
+        loop {
+            tokio::time::sleep((unload_after / 2).max(Duration::from_secs(1))).await;
+            let quiet = self
+                .reload
+                .last_used
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .elapsed();
+            if quiet < unload_after {
+                continue;
+            }
+            let _loading = self.reload.loading.lock().await;
+            let mut state = self
+                .state
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if matches!(*state, State::Ready(_)) {
+                // A run still embedding keeps its own handle; the model is freed when it ends.
+                *state = State::Idle;
+                tracing::debug!(idle_seconds = quiet.as_secs(), "embedding model released");
+            }
+        }
+    }
+
+    /// The loaded model, `None` when released, or why it cannot be used.
+    #[cfg(feature = "local-embeddings")]
+    fn current(&self) -> Result<Option<Engine>, VectorError> {
+        match &*self
+            .state
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        {
+            State::Ready(engine) => Ok(Some(Arc::clone(engine))),
+            State::Idle => Ok(None),
+            State::Loading => Err(VectorError::Unavailable(
+                "the embedding model is still loading".to_owned(),
+            )),
+            State::Failed(reason) => Err(VectorError::Unavailable(reason.clone())),
+        }
+    }
+
+    /// The loaded model, loading it again if it was released.
+    #[cfg(feature = "local-embeddings")]
+    async fn engine(&self) -> Result<Engine, VectorError> {
+        self.touch();
+        if let Some(engine) = self.current()? {
+            return Ok(engine);
+        }
+        let _loading = self.reload.loading.lock().await;
+        if let Some(engine) = self.current()? {
+            return Ok(engine);
+        }
+        let engine = Arc::new(std::sync::Mutex::new(
+            load_model(self.reload.cache_dir.clone())
+                .await
+                .map_err(VectorError::Backend)?,
+        ));
+        self.set(State::Ready(Arc::clone(&engine)));
+        tracing::debug!("embedding model loaded again");
+        Ok(engine)
+    }
+
     /// Without the feature there is no model to load.
     #[cfg(not(feature = "local-embeddings"))]
-    pub(crate) fn start(_cache_dir: PathBuf) -> Self {
+    pub(crate) fn start(_cache_dir: PathBuf, _unload_after: Option<Duration>) -> Self {
         Self {
             state: Arc::new(RwLock::new(State::Failed(
                 "this build has no local embedding model (build with --features local-embeddings)"
@@ -134,6 +236,12 @@ impl LocalEmbedder {
     pub(crate) fn unavailable(reason: &str) -> Self {
         Self {
             state: Arc::new(RwLock::new(State::Failed(reason.to_owned()))),
+            #[cfg(feature = "local-embeddings")]
+            reload: Arc::new(Reload {
+                cache_dir: PathBuf::new(),
+                last_used: std::sync::Mutex::new(std::time::Instant::now()),
+                loading: tokio::sync::Mutex::new(()),
+            }),
         }
     }
 
@@ -148,7 +256,7 @@ impl LocalEmbedder {
             State::Loading => Some("the embedding model is still loading".to_owned()),
             State::Failed(reason) => Some(reason.clone()),
             #[cfg(feature = "local-embeddings")]
-            State::Ready(_) => None,
+            State::Ready(_) | State::Idle => None,
         }
     }
 
@@ -169,21 +277,9 @@ impl Embedder for LocalEmbedder {
         /// Texts embedded per model call.
         const BATCH_SIZE: usize = 64;
         Box::pin(async move {
-            let engine = match &*self
-                .state
-                .read()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-            {
-                State::Ready(engine) => Arc::clone(engine),
-                State::Loading => {
-                    return Err(VectorError::Unavailable(
-                        "the embedding model is still loading".to_owned(),
-                    ))
-                }
-                State::Failed(reason) => return Err(VectorError::Unavailable(reason.clone())),
-            };
+            let engine = self.engine().await?;
             let texts = texts.to_vec();
-            tokio::task::spawn_blocking(move || {
+            let vectors = tokio::task::spawn_blocking(move || {
                 let mut engine = engine
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -192,7 +288,9 @@ impl Embedder for LocalEmbedder {
                     .map_err(|error| VectorError::Backend(error.to_string()))
             })
             .await
-            .map_err(|error| VectorError::Backend(error.to_string()))?
+            .map_err(|error| VectorError::Backend(error.to_string()))?;
+            self.touch();
+            vectors
         })
     }
 
@@ -252,7 +350,7 @@ mod tests {
 
         use thesis_search::vector::VectorError;
 
-        let embedder = LocalEmbedder::start(PathBuf::from("unused"));
+        let embedder = LocalEmbedder::start(PathBuf::from("unused"), None);
         assert!(!embedder.is_ready());
         assert_eq!(embedder.dimension(), DIMENSION);
         let Err(VectorError::Unavailable(reason)) = embedder.embed(&["text".to_owned()]).await
@@ -269,7 +367,7 @@ mod tests {
     #[ignore = "downloads the model on first run"]
     async fn embeds_related_headlines_closer_than_unrelated_ones() {
         let cache = super::data_dir().join("models");
-        let embedder = LocalEmbedder::start(cache);
+        let embedder = LocalEmbedder::start(cache, None);
         for _ in 0..600 {
             if embedder.is_ready() {
                 break;

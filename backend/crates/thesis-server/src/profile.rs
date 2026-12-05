@@ -6,6 +6,7 @@
 //! parsing work and queue only for writes.
 
 use std::fmt;
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProfileName {
@@ -39,6 +40,14 @@ pub struct Profile {
     pub parser_threads: Option<usize>,
     /// Article pages fetched at once for head metadata.
     pub head_fetches: usize,
+    /// Whether the ownership, funding and entity research jobs (Wikidata, GLEIF, EDGAR,
+    /// nonprofit filings, funding, profiles) run. The phone takes that research from the
+    /// desktop snapshot: on the phone it took most of the job time and blocked news fetching.
+    pub research_jobs: bool,
+    /// Newest articles held in memory and served by the feed index.
+    pub cache_articles: usize,
+    /// Release the embedding model after this long unused; `None` keeps it loaded.
+    pub model_idle_release: Option<Duration>,
 }
 
 impl Profile {
@@ -48,6 +57,9 @@ impl Profile {
         feed_fetches: None,
         parser_threads: None,
         head_fetches: 48,
+        research_jobs: true,
+        cache_articles: 10_000,
+        model_idle_release: None,
     };
 
     pub const PHONE: Self = Self {
@@ -56,6 +68,9 @@ impl Profile {
         feed_fetches: Some(8),
         parser_threads: Some(2),
         head_fetches: 8,
+        research_jobs: false,
+        cache_articles: 3_000,
+        model_idle_release: Some(Duration::from_secs(5 * 60)),
     };
 
     /// `desktop` or `phone`, case-insensitive.

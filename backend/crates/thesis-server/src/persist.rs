@@ -13,8 +13,6 @@ use thesis_reporters::BYLINE_PARSER_VERSION;
 use crate::ingest::parse_published;
 
 const BATCH_SIZE: usize = 500;
-/// Plan 01: articles loaded into the cache at start (`STARTUP_CACHE_ARTICLE_LIMIT`).
-const STARTUP_CACHE_ARTICLES: usize = 10_000;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct PersistCounts {
@@ -69,9 +67,16 @@ fn to_upsert(article: &Value) -> Option<ArticleUpsert> {
 }
 
 /// Rows to store and the number of articles skipped for lacking a publication time.
-fn upsert_rows(articles: &[Value]) -> (Vec<ArticleUpsert>, usize) {
-    let rows: Vec<ArticleUpsert> = articles.iter().filter_map(to_upsert).collect();
-    let skipped = articles.len() - rows.len();
+fn upsert_rows<'a>(articles: impl IntoIterator<Item = &'a Value>) -> (Vec<ArticleUpsert>, usize) {
+    let mut skipped = 0;
+    let rows = articles
+        .into_iter()
+        .filter_map(|article| {
+            let row = to_upsert(article);
+            skipped += usize::from(row.is_none());
+            row
+        })
+        .collect();
     (rows, skipped)
 }
 
@@ -113,12 +118,12 @@ pub(crate) fn rows_for_article(
 /// Byline observation rows per stored article of this refresh, in article order. The same URL
 /// can appear under several sources and is one stored article; as in the upsert, the later
 /// duplicate wins.
-fn observation_rows(
-    articles: &[Value],
+fn observation_rows<'a>(
+    articles: impl IntoIterator<Item = &'a Value>,
     ids: &HashMap<String, i32>,
 ) -> Vec<(i32, Vec<BylineObservationWrite>)> {
     let mut grouped: Vec<(i32, Vec<BylineObservationWrite>)> = articles
-        .iter()
+        .into_iter()
         .filter_map(|article| {
             let article_id = text(article, "link").and_then(|link| ids.get(&link).copied())?;
             let source = text(article, "source").unwrap_or_default();
@@ -137,9 +142,9 @@ fn observation_rows(
 
 /// Redo byline observations only for stored articles that are new, changed source or authors,
 /// or were parsed by an older parser; the others already hold this parser's observations.
-async fn store_observations(
+async fn store_observations<'a>(
     database: &Database,
-    articles: &[Value],
+    articles: impl IntoIterator<Item = &'a Value>,
     ids: &HashMap<String, i32>,
 ) -> Result<usize, sqlx::Error> {
     let stored_ids: Vec<i32> = ids.values().copied().collect();
@@ -176,14 +181,16 @@ async fn store_observations(
 pub(crate) async fn persist_cache(
     state: &CacheStreamState,
     database: &Database,
+    overflow: &[Value],
 ) -> Result<PersistCounts, sqlx::Error> {
     let snapshot = state.snapshot();
-    let (rows, skipped_undated) = upsert_rows(&snapshot.articles);
+    let (rows, skipped_undated) = upsert_rows(snapshot.articles.iter().chain(overflow));
     let mut ids = HashMap::with_capacity(rows.len());
     for batch in rows.chunks(BATCH_SIZE) {
         ids.extend(database.upsert_articles(batch).await?);
     }
-    let observations = store_observations(database, &snapshot.articles, &ids).await?;
+    let observations =
+        store_observations(database, snapshot.articles.iter().chain(overflow), &ids).await?;
     state.assign_article_ids(&ids);
     Ok(PersistCounts {
         persisted: ids.len(),
@@ -217,11 +224,12 @@ fn cached_article(record: &NewsArticleRecord) -> Value {
 pub(crate) async fn load_cache(
     state: &CacheStreamState,
     database: &Database,
+    limit: usize,
 ) -> Result<usize, sqlx::Error> {
     let mut articles = Vec::new();
     let mut last_updated = None;
     let mut cursor = None;
-    while articles.len() < STARTUP_CACHE_ARTICLES {
+    while articles.len() < limit {
         let page = database
             .list_recent_news(RecentNewsRequest {
                 limit: 500,
@@ -239,7 +247,7 @@ pub(crate) async fn load_cache(
             break;
         }
     }
-    articles.truncate(STARTUP_CACHE_ARTICLES);
+    articles.truncate(limit);
     let loaded = articles.len();
     if let Some(last_updated) = last_updated {
         state.replace_cache(CacheSnapshot::new(
@@ -258,7 +266,10 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{observation_rows, upsert_rows};
+    use thesis_api::cache_stream::{CacheSnapshot, CacheStreamState};
+    use thesis_db::Database;
+
+    use super::{load_cache, observation_rows, persist_cache, upsert_rows};
 
     fn cached(link: &str, published: Option<&str>) -> serde_json::Value {
         json!({
@@ -319,5 +330,66 @@ mod tests {
         assert_eq!(grouped.len(), 1);
         assert_eq!(grouped[0].1.len(), 1);
         assert_eq!(grouped[0].1[0].name, "New Name");
+    }
+
+    /// The phone cache holds only the newest articles; the older rest of a refresh is still
+    /// stored, and a restart loads the newest again.
+    #[tokio::test]
+    async fn articles_beyond_the_cache_limit_are_stored_and_the_newest_reload() {
+        let directory = std::env::temp_dir().join(format!("persist-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&directory).expect("scratch directory");
+        let path = directory.join("thesis.sqlite");
+        let database = Database::connect(path.to_str().expect("UTF-8"))
+            .await
+            .expect("database");
+        database.migrate().await.expect("migrations");
+        let dated =
+            |link: &str, day: u32| cached(link, Some(&format!("2026-10-{day:02}T09:00:00+00:00")));
+        let state = CacheStreamState::new();
+        state.replace_cache(CacheSnapshot::new(
+            vec![dated("https://e.org/5", 5), dated("https://e.org/4", 4)],
+            Vec::new(),
+            0.0,
+            "2026-10-05T10:00:00+00:00",
+        ));
+        let overflow = [dated("https://e.org/3", 3), dated("https://e.org/2", 2)];
+
+        let counts = persist_cache(&state, &database, &overflow)
+            .await
+            .expect("stored");
+        assert_eq!(counts.persisted, 4);
+        assert_eq!(
+            database
+                .count_articles_for_source(None)
+                .await
+                .expect("count"),
+            4
+        );
+        assert!(
+            state
+                .snapshot()
+                .articles
+                .iter()
+                .all(|article| article["id"].is_i64()),
+            "the cached articles get their row ids"
+        );
+
+        let restarted = CacheStreamState::new();
+        assert_eq!(
+            load_cache(&restarted, &database, 3).await.expect("loaded"),
+            3
+        );
+        let links: Vec<_> = restarted
+            .snapshot()
+            .articles
+            .iter()
+            .map(|article| article["link"].as_str().unwrap_or_default().to_owned())
+            .collect();
+        assert_eq!(
+            links,
+            ["https://e.org/5", "https://e.org/4", "https://e.org/3"]
+        );
+        database.close().await;
+        let _ = std::fs::remove_dir_all(directory);
     }
 }
