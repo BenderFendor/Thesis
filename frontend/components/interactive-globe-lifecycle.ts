@@ -7,11 +7,13 @@ import {
   MOBILE_LAT_OFFSET,
   MOBILE_OVERVIEW_ALTITUDE,
   ZERO_COUNT,
+  setGlobeStyleUniform,
   setLightingModeUniform,
 } from "./interactive-globe-visuals";
 import type { EarthLightingMode, GlobeInstance } from "./interactive-globe-types";
 import type { GlobeCountryData } from "./interactive-globe-hooks";
 import type {
+  GlobeStyle,
   GlobeUniformView,
   QualityTier,
   TextureReference,
@@ -53,6 +55,12 @@ const useGlobeLighting = (uniforms: GlobeUniformView, lightingMode: EarthLightin
   useEffect(() => {
     setLightingModeUniform(uniforms, lightingMode);
   }, [lightingMode, uniforms]);
+};
+
+const useGlobeStyle = (uniforms: GlobeUniformView, style: GlobeStyle): void => {
+  useEffect(() => {
+    setGlobeStyleUniform(uniforms, style);
+  }, [style, uniforms]);
 };
 
 const updateGlobeCamera = (
@@ -164,4 +172,5 @@ export {
   useGlobeMaterialCleanup,
   useGlobeRendererQuality,
   useGlobeResize,
+  useGlobeStyle,
 };

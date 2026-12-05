@@ -3,6 +3,7 @@ import type { DeepReadonly } from "@/lib/deep-readonly";
 import type { ComponentType, JSXElementConstructor } from "react";
 import type { GlobeProps } from "react-globe.gl";
 import type { Scene } from "three";
+import type { GlobeStyle } from "./interactive-globe-visuals-types";
 
 type EarthLightingMode = "all-lit" | "day-night";
 
@@ -70,6 +71,8 @@ interface InteractiveGlobeProps {
   readonly articles: readonly NewsArticle[];
   readonly countryMetrics?: Readonly<CountryArticleCounts>;
   readonly globeComponent?: InteractiveGlobeComponent;
+  /** The photo Earth unless given. */
+  readonly globeStyle?: GlobeStyle;
   readonly lightingMode: EarthLightingMode;
   readonly onCountrySelect: (countryCode: string | null, countryName?: string | null) => void;
   readonly selectedCountry: string | null;
@@ -79,6 +82,7 @@ interface ReadonlyInteractiveGlobeProps {
   readonly articles: readonly DeepReadonly<NewsArticle>[];
   readonly countryMetrics?: DeepReadonly<CountryArticleCounts>;
   readonly globeComponent?: JSXElementConstructor<GlobeRenderProps>;
+  readonly globeStyle?: GlobeStyle;
   readonly lightingMode: EarthLightingMode;
   readonly onCountrySelect: InteractiveGlobeProps["onCountrySelect"];
   readonly selectedCountry: string | null;

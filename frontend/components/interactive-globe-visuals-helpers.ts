@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Object3D } from "three";
 import type {
   EarthLightingMode,
+  GlobeStyle,
   CountryCountMap,
   MutableCountryCountMap,
   CountryCenter,
@@ -441,6 +442,14 @@ const setLightingModeUniform = (uniforms: GlobeUniformView, lightingMode: EarthL
   Object.assign(uniforms.uLightingMode, { value: LIGHTING_MODE_ALL_LIT });
 };
 
+const setGlobeStyleUniform = (uniforms: GlobeUniformView, style: GlobeStyle): void => {
+  if (style === "dark") {
+    Object.assign(uniforms.uStyle, { value: 1 });
+    return;
+  }
+  Object.assign(uniforms.uStyle, { value: ZERO_COUNT });
+};
+
 const sourceHeatRatio = (count: number, maxCount: number): number => {
   if (count <= ZERO_COUNT || maxCount <= ZERO_COUNT) {
     return ZERO_COUNT;
@@ -477,6 +486,7 @@ export {
   getQualityTier,
   polygonHeat,
   remapCountryCounts,
+  setGlobeStyleUniform,
   setLightingModeUniform,
   updateAnimationUniforms,
 };

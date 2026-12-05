@@ -5,6 +5,8 @@ import type { ShaderMaterial, Texture, TextureLoader, Vector3 } from "three";
 type CountryFeature = CountryFeatureType;
 
 type EarthLightingMode = "all-lit" | "day-night";
+/** The photo Earth or the dark stylised globe. */
+type GlobeStyle = "earth" | "dark";
 type GlobePolygon = NonNullable<GlobeProps["polygonsData"]>[number];
 type TextureLoaderContract = Readonly<Pick<TextureLoader, "loadAsync">>;
 type CountryCountMap = Readonly<Record<string, number>>;
@@ -41,6 +43,8 @@ interface GlobeUniforms {
   readonly uDayTexture: TextureUniform;
   readonly uLightingMode: NumberUniform;
   readonly uNightTexture: TextureUniform;
+  /** 0 draws the photo Earth, 1 the dark globe. */
+  readonly uStyle: NumberUniform;
   readonly uSunDirection: VectorUniform;
   readonly uSurfaceMask: TextureUniform;
   readonly uTime: NumberUniform;
@@ -53,6 +57,7 @@ interface GlobeUniformView {
   readonly uDayTexture: Readonly<{ readonly value: TextureReference }>;
   readonly uLightingMode: Readonly<{ readonly value: number }>;
   readonly uNightTexture: Readonly<{ readonly value: TextureReference }>;
+  readonly uStyle: Readonly<{ readonly value: number }>;
   readonly uSunDirection: Readonly<{
     readonly value: Readonly<Pick<Vector3, "x" | "y" | "z">>;
   }>;
@@ -99,6 +104,7 @@ interface PolygonContext {
 export {
   type EarthLightingMode,
   type GlobePolygon,
+  type GlobeStyle,
   type TextureLoaderContract,
   type CountryCountMap,
   type MutableCountryCountMap,

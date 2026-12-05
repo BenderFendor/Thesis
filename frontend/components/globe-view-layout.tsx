@@ -112,6 +112,7 @@ const WorldSurfaceView = (props: WorldSurfaceViewProps) => {
     <InteractiveGlobe
       articles={props.articles}
       countryMetrics={props.countryMetrics}
+      globeStyle={props.surface}
       onCountrySelect={handleCountrySelect}
       selectedCountry={props.selectedCountry}
       lightingMode={props.lightingMode}
@@ -123,7 +124,8 @@ const GlobeViewLayout = (props: GlobeViewLayoutProps) => {
   const [surface, setSurface] = useWorldSurface();
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--news-bg-primary)]">
-      <div className="absolute inset-0 z-0">
+      {/* Below lg the world centres between the view switch and the stories sheet (28vh). */}
+      <div className="absolute inset-0 z-0 max-lg:bottom-[28vh] max-lg:top-32">
         <WorldSurfaceView
           articles={props.articles}
           countryMetrics={props.countryMetrics}

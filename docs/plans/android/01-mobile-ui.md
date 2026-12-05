@@ -53,6 +53,11 @@ mobile layout; desktop layouts stay as they are.
 4. Browse: source shelves on phones (owner choice 2026-12-05): one sideways row of
    cards per source, favourites first, "See all" opens two columns. Done for By source;
    By topic keeps its layout.
-5. World: both globes behind a switch, a centred globe and a pull-up stories sheet.
+5. World: both globes behind a switch, a centred globe and a pull-up stories sheet. Done:
+   the switch offers Earth (photo), Dark (near-black sea, land as a 2-degree dot grid in
+   sand, sand coastline, gold city lights; one `uStyle` uniform in the same shaders, no
+   clouds) and Map, kept per device. Below `lg` the globe is centred between the switch
+   and the stories sheet (28vh) with the camera moved closer to match. Owner to pick a
+   globe on the phone.
 
 Each phase is checked in Chrome at 411 x 882 and on the phone, and committed.

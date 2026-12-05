@@ -18,9 +18,9 @@ describe("world surface switch", () => {
     globalThis.localStorage.clear();
   });
 
-  it("starts on the globe and keeps the map once chosen", () => {
+  it("starts on the photo Earth and keeps the map once chosen", () => {
     const { unmount } = render(<SurfaceHarness />);
-    expect(screen.getByRole("status")).toHaveTextContent("globe");
+    expect(screen.getByRole("status")).toHaveTextContent("earth");
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
     unmount();
     render(<SurfaceHarness />);
@@ -28,5 +28,21 @@ describe("world surface switch", () => {
     expect(globalThis.localStorage.getItem(WORLD_SURFACE_STORAGE_KEY)).toBe("map");
     expect(screen.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("status")).toHaveTextContent("map");
+  });
+
+  it("keeps the dark globe once chosen", () => {
+    render(<SurfaceHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+
+    expect(globalThis.localStorage.getItem(WORLD_SURFACE_STORAGE_KEY)).toBe("dark");
+    expect(screen.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("dark");
+  });
+
+  it("reads the earlier globe choice as the photo Earth", () => {
+    globalThis.localStorage.setItem(WORLD_SURFACE_STORAGE_KEY, "globe");
+    render(<SurfaceHarness />);
+
+    expect(screen.getByRole("button", { name: "Earth" })).toHaveAttribute("aria-pressed", "true");
   });
 });

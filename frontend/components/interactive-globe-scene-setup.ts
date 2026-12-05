@@ -249,6 +249,7 @@ const createAtmosphereLayer = (context: Readonly<LayerContext>): SceneLayer => {
     transparent: true,
     uniforms: {
       uLightingMode: uniforms.uLightingMode,
+      uStyle: uniforms.uStyle,
       uSunDirection: uniforms.uSunDirection,
     },
     vertexShader: EARTH_VERTEX_SHADER,

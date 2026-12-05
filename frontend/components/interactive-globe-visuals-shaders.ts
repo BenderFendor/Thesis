@@ -1,6 +1,7 @@
 const ATMOSPHERE_FRAGMENT_SHADER = `
   uniform vec3 uSunDirection;
   uniform float uLightingMode;
+  uniform float uStyle;
 
   varying vec2 vUv;
   varying vec3 vWorldPosition;
@@ -33,6 +34,10 @@ const ATMOSPHERE_FRAGMENT_SHADER = `
       lightingMix
     );
 
+    // The dark globe's rim is a faint sand glow instead of blue air.
+    color = mix(color, vec3(0.64, 0.44, 0.17), uStyle * 0.85);
+    alpha *= mix(1.0, 0.45, uStyle);
+
     gl_FragColor = vec4(color, alpha * 0.68);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -44,6 +49,7 @@ const CLOUD_FRAGMENT_SHADER = `
   uniform vec3 uSunDirection;
   uniform float uCloudOffset;
   uniform float uLightingMode;
+  uniform float uStyle;
 
   varying vec2 vUv;
   varying vec3 vWorldPosition;
@@ -60,6 +66,8 @@ const CLOUD_FRAGMENT_SHADER = `
   }
 
   void main() {
+    // The dark globe has no clouds.
+    if (uStyle > 0.5) discard;
     vec3 normal = normalize(vWorldNormal);
     vec3 viewDirection = normalize(cameraPosition - vWorldPosition);
     vec3 sunDirection = normalize(uSunDirection);
@@ -96,12 +104,17 @@ const EARTH_FRAGMENT_SHADER = `
   uniform float uTime;
   uniform float uCloudOffset;
   uniform float uLightingMode;
+  uniform float uStyle;
 
   varying vec2 vUv;
   varying vec3 vWorldPosition;
   varying vec3 vWorldNormal;
 
   #include <common>
+
+  const vec3 SAND = vec3(0.64, 0.44, 0.17); // #d0af73 in linear light
+  const float DOT_ROWS = 90.0; // 2 degrees: wider dots alias on a phone-sized globe
+  const float DOT_COLUMNS = 180.0;
 
   float clamp01(float value) {
     return clamp(value, 0.0, 1.0);
@@ -111,12 +124,44 @@ const EARTH_FRAGMENT_SHADER = `
     return dot(color, vec3(0.2126, 0.7152, 0.0722));
   }
 
+  // Land as a grid of dots spaced evenly on the sphere: each row of latitude holds a whole
+  // number of dots in proportion to its circumference, so rows wrap without a seam.
+  float landDot(vec2 uv) {
+    float row = floor(uv.y * DOT_ROWS);
+    float latitude = ((row + 0.5) / DOT_ROWS - 0.5) * PI;
+    float columns = max(1.0, floor(DOT_COLUMNS * cos(latitude)));
+    vec2 cell = vec2(fract(uv.x * columns), fract(uv.y * DOT_ROWS)) - 0.5;
+    return 1.0 - smoothstep(0.2, 0.34, length(cell));
+  }
+
+  // The dark globe: near-black sea, land dotted in sand, a sand coastline and gold city
+  // lights, darker towards the rim.
+  vec3 darkSurface(vec2 uv, float landMask, float nightMask, float viewFacing) {
+    float land = smoothstep(0.35, 0.65, landMask);
+    float coast = 1.0 - smoothstep(0.0, 0.3, abs(landMask - 0.5));
+    vec3 sea = vec3(0.008, 0.008, 0.01);
+    vec3 ground = mix(vec3(0.028, 0.025, 0.02), SAND * 0.3, landDot(uv));
+    vec3 color = mix(sea, ground, land);
+    color += SAND * coast * 0.4;
+    color += vec3(1.0, 0.72, 0.36) * pow(nightMask, 1.6) * land * 0.85;
+    return color * (0.5 + 0.5 * viewFacing);
+  }
+
   void main() {
     vec3 normal = normalize(vWorldNormal);
     vec3 viewDirection = normalize(cameraPosition - vWorldPosition);
     vec3 sunDirection = normalize(uSunDirection);
 
     vec2 surfaceUv = vUv;
+    if (uStyle > 0.5) {
+      float darkLand = texture2D(uSurfaceMask, surfaceUv).r;
+      float darkNight = texture2D(uNightTexture, surfaceUv).r;
+      float facing = clamp01(dot(normal, viewDirection));
+      gl_FragColor = vec4(darkSurface(surfaceUv, darkLand, darkNight, facing), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      return;
+    }
     vec2 cloudUv = vec2(vUv.x + uCloudOffset, vUv.y);
 
     vec3 dayColor = texture2D(uDayTexture, surfaceUv).rgb;

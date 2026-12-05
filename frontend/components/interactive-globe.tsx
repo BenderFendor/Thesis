@@ -17,6 +17,7 @@ import {
   useGlobeMaterialCleanup,
   useGlobeRendererQuality,
   useGlobeResize,
+  useGlobeStyle,
 } from "./interactive-globe-lifecycle";
 import { useGlobeScene } from "./interactive-globe-scene";
 import type {
@@ -32,6 +33,7 @@ interface GlobeInstanceState {
 interface GlobeRuntimeContext {
   readonly articles: ReadonlyInteractiveGlobeProps["articles"];
   readonly countryMetrics: ReadonlyInteractiveGlobeProps["countryMetrics"];
+  readonly globeStyle: NonNullable<ReadonlyInteractiveGlobeProps["globeStyle"]>;
   readonly lightingMode: ReadonlyInteractiveGlobeProps["lightingMode"];
   readonly selectedCountry: ReadonlyInteractiveGlobeProps["selectedCountry"];
 }
@@ -64,6 +66,7 @@ interface GlobeLifecycleContext {
   readonly countryCenters: ReturnType<typeof useGlobeCountryData>["countryCenters"];
   readonly globeInstance: GlobeInstance | null;
   readonly globeSetup: GlobeSetupView;
+  readonly globeStyle: GlobeRuntimeContext["globeStyle"];
   readonly lightingMode: ReadonlyInteractiveGlobeProps["lightingMode"];
   readonly qualityTier: ReturnType<typeof getQualityTier>;
   readonly selectedCountry: ReadonlyInteractiveGlobeProps["selectedCountry"];
@@ -96,12 +99,14 @@ const useGlobeLifecycle = ({
   countryCenters,
   globeInstance,
   globeSetup,
+  globeStyle,
   lightingMode,
   qualityTier,
   selectedCountry,
   setDimensions,
 }: GlobeLifecycleContext): void => {
   useGlobeLighting(globeSetup.uniforms, lightingMode);
+  useGlobeStyle(globeSetup.uniforms, globeStyle);
   useGlobeCamera(globeInstance, countryCenters, selectedCountry);
   useGlobeResize(containerRef, setDimensions);
   useGlobeRendererQuality(globeInstance, qualityTier);
@@ -153,6 +158,7 @@ const useGlobeRuntimeData = ({
 const useGlobeRuntime = ({
   articles,
   countryMetrics,
+  globeStyle,
   lightingMode,
   selectedCountry,
 }: GlobeRuntimeContext): GlobeRuntime => {
@@ -163,6 +169,7 @@ const useGlobeRuntime = ({
     countryCenters: data.countryCenters,
     globeInstance: environment.globeInstance,
     globeSetup: environment.globeSetup,
+    globeStyle,
     lightingMode,
     qualityTier: environment.qualityTier,
     selectedCountry,
@@ -228,11 +235,18 @@ const InteractiveGlobe = ({
   articles,
   countryMetrics,
   globeComponent: GlobeComponent = GlobeAdapter,
+  globeStyle = "earth",
   onCountrySelect,
   selectedCountry,
   lightingMode,
 }: ReadonlyInteractiveGlobeProps) => {
-  const runtime = useGlobeRuntime({ articles, countryMetrics, lightingMode, selectedCountry });
+  const runtime = useGlobeRuntime({
+    articles,
+    countryMetrics,
+    globeStyle,
+    lightingMode,
+    selectedCountry,
+  });
   const presentation = usePolygonPresentation({
     displayCounts: runtime.displayCounts,
     globeInstance: runtime.globeInstance,

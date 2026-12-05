@@ -213,13 +213,15 @@ const MIN_TEXTURE_EDGE = 1;
 
 const MOBILE_BREAKPOINT = 1024;
 
-const MOBILE_CLICK_ALTITUDE = 2.25;
+// Below lg the globe's box runs from under the view switch to the stories sheet (about half
+// the screen), so the camera sits close.
+const MOBILE_CLICK_ALTITUDE = 0.8;
 
-const MOBILE_FOCUS_ALTITUDE = 2.35;
+const MOBILE_FOCUS_ALTITUDE = 1.1;
 
-const MOBILE_LAT_OFFSET = -18;
+const MOBILE_LAT_OFFSET = -8;
 
-const MOBILE_OVERVIEW_ALTITUDE = 4.25;
+const MOBILE_OVERVIEW_ALTITUDE = 2.2;
 
 const NIGHT_PLACEHOLDER_COLOR = [0, 0, 0, 255] as const;
 
