@@ -12,7 +12,6 @@ import {
   ModalHeaderControls,
   ModalHero,
   ModalProgressRail,
-  ModalSummaryQuote,
 } from "./article-detail-modal-chrome";
 import { getBodyHandlers, getColumnHandlers } from "./article-detail-modal-handlers";
 import { ArticleDetailSidebar } from "./article-detail-modal-sidebar";
@@ -148,12 +147,6 @@ const ArticleDetailDialogBody = ({
           onClose={bodyHandlers.handleClose}
         />
         <div className={getScrollContentClassName(columnProps.isExpanded)}>
-          {columnProps.showSummary && (
-            <ModalSummaryQuote
-              summary={columnProps.currentArticle.summary}
-              isExpanded={columnProps.isExpanded}
-            />
-          )}
           <ArticleDetailDialogColumns columnProps={columnProps} />
           <ModalCompactAiSection
             isExpanded={columnProps.isExpanded}

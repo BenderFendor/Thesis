@@ -374,18 +374,6 @@ const EMPTY_COUNT = 0,
       </div>
     );
   },
-  ModalSummaryQuote = ({
-    summary,
-    isExpanded,
-  }: Readonly<{ summary: string; isExpanded: boolean }>) => (
-    <div className={getSummaryClassName(isExpanded)}>
-      <p
-        className={`text-foreground/75 leading-normal md:text-foreground/80 md:leading-relaxed md:italic ${getSummaryTextClassName(isExpanded)}`}
-      >
-        {summary}
-      </p>
-    </div>
-  ),
   PROGRESS_MAX = 100,
   PROGRESS_MINIMUM_HEIGHT = 8,
   getBiasColor = (bias: string): string => {
@@ -466,21 +454,8 @@ const EMPTY_COUNT = 0,
   },
   getProgressStyle = (progress: number) => ({
     height: `${Math.max(progress * PROGRESS_MAX, PROGRESS_MINIMUM_HEIGHT)}%`,
-  }),
-  getSummaryClassName = (isExpanded: boolean): string => {
-    if (isExpanded) {
-      return "mb-8 md:mb-12 md:border-l-4 md:border-primary md:bg-card/50 md:px-6 md:py-4";
-    }
-    // Phones: a plain lead paragraph, the first thing read after the headline.
-    return "mb-8 md:border-l-4 md:border-primary md:bg-card/50 md:px-5 md:py-4";
-  },
-  getSummaryTextClassName = (isExpanded: boolean): string => {
-    if (isExpanded) {
-      return "text-xl md:text-2xl";
-    }
-    return "text-[1.1875rem] md:text-lg";
-  };
+  });
 
-export { ModalHeaderControls, ModalHero, ModalProgressRail, ModalSummaryQuote };
+export { ModalHeaderControls, ModalHero, ModalProgressRail };
 
 export { ModalArticleReader } from "./article-detail-modal-reader";

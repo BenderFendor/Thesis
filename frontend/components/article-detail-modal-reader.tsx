@@ -122,13 +122,6 @@ const EMPTY_COUNT = 0,
       );
     }
   },
-  /**
-   * Text reduced for comparison: lowercase, single spaces, no trailing ellipsis.
-   * @param {string | undefined} text The text.
-   * @returns {string} The comparable form.
-   */
-  comparableText = (text: string | undefined): string =>
-    (text ?? "").toLowerCase().replaceAll(/\s+/gu, " ").trim().replace(/(?:\.\.\.|…)$/u, "").trim(),
   getArticleHost = (url?: string): string | undefined => {
     if (url === undefined || !isExtractableUrl(url)) {
       return void 0;
@@ -343,18 +336,6 @@ const EMPTY_COUNT = 0,
       }
       return update(highlight);
     }),
-  shouldShowSummary = (
-    summary: string | undefined,
-    content: string | undefined,
-    fullArticleText: string | undefined,
-  ) => {
-    const summaryText = comparableText(summary);
-    if (summaryText === "") {
-      return false;
-    }
-    // Feeds often use the first paragraph as the summary; showing it twice reads as clutter.
-    return ![content, fullArticleText].some((text) => comparableText(text).startsWith(summaryText));
-  },
   syncCreatedHighlight = async (
     item: Readonly<LocalHighlight>,
     current: readonly LocalHighlight[],
@@ -448,6 +429,5 @@ export {
   getRenderedLanguageDiagnostics,
   getReporterName,
   isTextInputFocused,
-  shouldShowSummary,
   syncHighlights,
 };

@@ -164,7 +164,6 @@ interface ArticleDetailDialogBodyProps {
   readonly articleContentRef: Readonly<RefObject<HTMLDivElement | null>>;
   readonly fullArticleText: string | undefined;
   readonly articleLoading: boolean;
-  readonly showSummary: boolean;
   readonly visibleHighlights: readonly Highlight[];
   readonly showHighlights: boolean;
   readonly activeHighlightId: string | undefined;

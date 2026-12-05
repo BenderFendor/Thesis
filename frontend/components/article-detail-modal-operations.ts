@@ -23,7 +23,6 @@ import {
   getArticleWikiContext,
   getArticleWordMetrics,
   getReporterName,
-  shouldShowSummary,
 } from "./article-detail-modal-reader";
 
 const AGENTIC_HISTORY_LIMIT = 5;
@@ -132,7 +131,6 @@ const getArticleDetailArticleState = (article: NewsArticle, fullArticleText: str
     hasReporterWiki: Boolean(reporterName),
     hasSourceWiki: Boolean(article.source.trim()),
     reporterName,
-    showSummary: shouldShowSummary(article.summary, article.content, fullArticleText),
     wordCount,
   };
 };

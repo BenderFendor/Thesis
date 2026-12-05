@@ -47,7 +47,7 @@ mobile layout; desktop layouts stay as they are.
 3. Reader: full-screen article view with reading typography, a compact header that
    hides on scroll, and actions in a bottom bar. Done so far: full-screen reader and
    story viewer, Back closes overlays, floating round controls over a full-bleed image,
-   17.5 px body at a 1.6 line height, plain lead paragraph, reading-progress line. The
+   17.5 px body at a 1.6 line height, no repeated feed summary, reading-progress line. The
    Feed keeps its place and refreshes only by a held pull; favourite sources live in
    the database. Open: actions in a bottom bar.
 4. Browse: single-column cards with the lead story, source and topic grouping.

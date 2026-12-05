@@ -441,7 +441,6 @@ type ModalContentData = Readonly<
     | "languageDiagnosticsLoading"
     | "obsidianMarkdown"
     | "reporterName"
-    | "showSummary"
     | "statusCounts"
     | "visibleHighlights"
     | "wordCount"
